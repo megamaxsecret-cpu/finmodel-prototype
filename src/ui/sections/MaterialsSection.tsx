@@ -71,6 +71,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
   const bomRows: GridRow[] = bomList.map((b, index) => ({
     id: `${bomProduct}|${index}`,
     material: b.material,
+    uom: project.materials.find((m) => m.id === b.material)?.uom ?? '',
     qty: b.qty,
     scrap_pct: b.scrap_pct,
     __delete: 'Удалить',
@@ -84,6 +85,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       options: materialIds,
       width: 150,
     },
+    { field: 'uom', header: 'UoM', width: 70 },
     { field: 'qty', header: 'Кол-во на ед.', editable: true, numeric: true, width: 140 },
     { field: 'scrap_pct', header: 'Scrap, %', editable: true, numeric: true, width: 110 },
     { field: '__delete', header: '', width: 100 },
