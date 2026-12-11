@@ -78,6 +78,15 @@ export interface RoutingItem {
   frv_hours?: number;
 }
 
+export interface TechProcessDocument {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  uploaded_at: string;
+  data_url?: string;
+}
+
 export interface PriceRule {
   index_indicator?: string;
   fx_currency?: string;
@@ -228,6 +237,7 @@ export interface SampleProject {
   materials: Material[];
   bom: Record<string, BomItem[]>;
   routing?: RoutingItem[];
+  tech_process_documents?: TechProcessDocument[];
   payroll: {
     direct: PayrollRole[];
     indirect: PayrollRole[];

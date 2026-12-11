@@ -162,7 +162,9 @@ run_time_min_per_unit, batch_size, operators_count, labor_grade,
 machine_hours_per_unit, cycle_time_net_sec, pieces_per_cycle, oee_pct,
 frv_hours, scrap_pct, is_outsourced, outsource_cost_per_unit, notes`
 
-Ввод: дерево «продукт → операции».
+Ввод: дерево «продукт → операции». Дополнительно на уровне проекта —
+`tech_process_documents` (общий список файлов «Описание технологического
+процесса»): `id, name, size, type, uploaded_at, data_url`.
 
 ### 8. БОМ — `bom`
 

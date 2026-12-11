@@ -1,13 +1,54 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import {
   InputGrid,
   type GridColumn,
   type GridColumnGroup,
   type GridRow,
 } from '../InputGrid';
+import type { TechProcessDocument } from '../../types';
 import { SectionShell, type SectionProps } from './common';
 
 const WEEKS_PER_YEAR = 52;
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
+  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / 1024 ** index;
+  return `${index === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${
+    units[index]
+  }`;
+}
+
+function readFile(file: File): Promise<TechProcessDocument> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve({
+        id:
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        uploaded_at: new Date().toISOString(),
+        data_url: typeof reader.result === 'string' ? reader.result : undefined,
+      });
+    reader.onerror = () =>
+      resolve({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        uploaded_at: new Date().toISOString(),
+      });
+    reader.readAsDataURL(file);
+  });
+}
 
 export function RoutingSection({ project, update }: SectionProps) {
   const [routingProduct, setRoutingProduct] = useState(
@@ -249,6 +290,27 @@ export function RoutingSection({ project, update }: SectionProps) {
     else if (field === '__delete') deleteOperation(rowId);
   };
 
+  const documents = project.tech_process_documents ?? [];
+
+  const onDocumentsSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const uploaded = await Promise.all(files.map(readFile));
+    update((p) => {
+      p.tech_process_documents = [...(p.tech_process_documents ?? []), ...uploaded];
+    });
+    e.target.value = '';
+  };
+
+  const removeDocument = (id: string) => {
+    update((p) => {
+      p.tech_process_documents = (p.tech_process_documents ?? []).filter(
+        (document) => document.id !== id,
+      );
+    });
+  };
+
   return (
     <SectionShell
       title="Техпроцесс"
@@ -303,6 +365,49 @@ export function RoutingSection({ project, update }: SectionProps) {
       {operations.length === 0 && (
         <p className="muted small">Для выбранного продукта пока нет операций.</p>
       )}
+
+      <div className="documents-block">
+        <div className="documents-head">
+          <label className="documents-label" htmlFor="tech-process-documents">
+            Описание технологического процесса
+          </label>
+          <span className="muted small">
+            Общее для всех продуктов · документы любого формата
+          </span>
+        </div>
+
+        <input
+          id="tech-process-documents"
+          type="file"
+          multiple
+          onChange={onDocumentsSelected}
+        />
+
+        {documents.length > 0 && (
+          <ul className="document-list">
+            {documents.map((document) => (
+              <li key={document.id}>
+                {document.data_url ? (
+                  <a href={document.data_url} download={document.name}>
+                    {document.name}
+                  </a>
+                ) : (
+                  <span>{document.name}</span>
+                )}
+                <span className="doc-size">
+                  {formatFileSize(document.size)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDocument(document.id)}
+                >
+                  Удалить
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </SectionShell>
   );
 }

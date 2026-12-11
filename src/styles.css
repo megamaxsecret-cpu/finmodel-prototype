@@ -479,3 +479,78 @@ td.neg {
   width: 100%;
   margin-top: 10px;
 }
+
+.documents-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.documents-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.documents-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.documents-block input[type='file'] {
+  font-size: 13px;
+}
+
+.document-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.document-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.document-list a {
+  color: #1d4ed8;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-list a:hover {
+  text-decoration: underline;
+}
+
+.document-list .doc-size {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.document-list button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.document-list button:hover {
+  background: #fef2f2;
+}
