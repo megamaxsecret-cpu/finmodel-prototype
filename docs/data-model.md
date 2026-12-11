@@ -58,7 +58,7 @@ terminal value, условия грантов).
 | `cost_centers` | id, code, name, type (production/support/commercial/admin), parent_id |
 | `macro_indicators` | id, code, name, type (inflation/fx/rate/index), uom, source |
 | `scenarios` | id, name, volume_multiplier, price_multiplier, cost_multiplier, capex_multiplier, discount_rate_delta_pct |
-| `fx_bases` | валюта → база FX (RUB за 1), используется в правилах цены |
+| `fx_bases` | валюта → база FX по годам (RUB за 1), используется в правилах цены |
 | `currencies`, `uoms` | простые справочники |
 
 `cost_elements` — «позвоночник» модели: через него все затраты мапятся

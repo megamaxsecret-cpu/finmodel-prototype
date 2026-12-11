@@ -214,7 +214,7 @@ export interface SampleProject {
   project: ProjectConfig;
   scenarios?: Scenario[];
   wacc?: WaccConfig;
-  fx_bases?: Record<string, number>;
+  fx_bases?: Record<string, number[]>;
   macro: Record<string, number[]>;
   products: Product[];
   materials: Material[];

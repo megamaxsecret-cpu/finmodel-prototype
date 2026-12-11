@@ -259,33 +259,41 @@ export function MacroSection({ project, update }: SectionProps) {
   };
 
   const fxCurrencies = ['USD', 'EUR', 'CNY'];
-  const fxRows: GridRow[] = fxCurrencies.map((currency) => ({
-    id: currency,
-    currency,
-    base_rate:
-      project.fx_bases?.[currency] ??
-      project.macro[`${currency}_RUB`]?.[0] ??
-      0,
-  }));
+  const fxRows: GridRow[] = fxCurrencies.map((currency) => {
+    const row: GridRow = { id: currency, currency };
+    years.forEach((year, i) => {
+      row[`fx${year}`] =
+        project.fx_bases?.[currency]?.[i] ??
+        project.macro[`${currency}_RUB`]?.[0] ??
+        0;
+    });
+    return row;
+  });
 
   const fxColumns: GridColumn[] = [
     { field: 'currency', header: 'Валюта', width: 100 },
-    {
-      field: 'base_rate',
-      header: 'База FX, RUB за 1',
+    ...years.map((year) => ({
+      field: `fx${year}`,
+      header: String(year),
       editable: true,
       numeric: true,
-      width: 180,
-    },
+      width: 100,
+    })),
   ];
 
   const onFxBaseChange = (currency: string, field: string, value: unknown) => {
-    if (field !== 'base_rate') return;
+    const year = Number(field.slice(2));
     update((p) => {
-      p.fx_bases = {
-        ...(p.fx_bases ?? {}),
-        [currency]: Number(value),
-      };
+      const existing = p.fx_bases?.[currency];
+      const current = Array.isArray(existing)
+        ? existing
+        : years.map(() => p.macro[`${currency}_RUB`]?.[0] ?? 0);
+      const next = [...current];
+      const idx = year - p.project.start_year;
+      if (idx >= 0 && idx < next.length) {
+        next[idx] = Number(value);
+        p.fx_bases = { ...(p.fx_bases ?? {}), [currency]: next };
+      }
     });
   };
 
@@ -296,7 +304,7 @@ export function MacroSection({ project, update }: SectionProps) {
     >
       <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={280} />
 
-      <h4 className="subhead">База FX</h4>
+      <h4 className="subhead">База FX, RUB за 1</h4>
       <InputGrid
         rows={fxRows}
         columns={fxColumns}
@@ -304,8 +312,8 @@ export function MacroSection({ project, update }: SectionProps) {
         height={200}
       />
       <p className="muted small">
-        База FX используется для фактора курса в правилах цен. Если не задана —
-        берётся курс первого года.
+        База FX задаётся по годам. FX-фактор = курс года / база года. Если база
+        не задана — берётся курс первого года.
       </p>
     </SectionShell>
   );

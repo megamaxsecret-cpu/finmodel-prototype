@@ -171,7 +171,10 @@ describe('sample project', () => {
 
   it('uses FX base from macro settings in the price rule', () => {
     const custom = structuredClone(input);
-    custom.fx_bases = { ...(custom.fx_bases ?? {}), USD: 80 };
+    custom.fx_bases = {
+      ...(custom.fx_bases ?? {}),
+      USD: [80, 85, 80, 80, 80, 80, 80, 80, 80, 80],
+    };
 
     const p1 = custom.products.find((p) => p.id === 'P1')!;
     p1.price_rule = {
@@ -188,9 +191,9 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    expect(metric.fxFactor).toBeCloseTo(92 / 80, 4);
+    expect(metric.fxFactor).toBeCloseTo(92 / 85, 4);
     expect(metric.grossPrice).toBeCloseTo(
-      5 * (0.5 * 1.04 + 0.5 * (92 / 80)),
+      5 * (0.5 * 1.04 + 0.5 * (92 / 85)),
       4,
     );
   });

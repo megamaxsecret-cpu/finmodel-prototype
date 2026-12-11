@@ -21,7 +21,7 @@ discount    = project_discount + discount_rate_delta_pct
 
 ```
 index_factor[y] = Π (1 + index[k] / 100)
-fx_factor[y]    = fx_rate[y] / fx_rate[base_year]
+fx_factor[y]    = fx_rate[y] / fx_base[y]
 
 gross_price[y] = base_price
                * (inflatable_share * index_factor[y]
@@ -37,8 +37,8 @@ price[y]           = gross_price[y] - discount_amount[y]
 - `fixed_share = 1 − inflatable_share − fx_share` (не ниже 0);
 - `discount_base` — доля цены, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
-- `fx_rate[base_year]` берётся из `fx_bases` во вкладке «Макро», если не
-  задан override в правиле цены;
+- `fx_base[y]` — база FX по годам из вкладки «Макро»; если задан
+  `base_fx_rate` в правиле цены, он используется как единая база;
 - сценарный множитель цены применяется к gross price;
 - если правило не задано: 100% инфлируемая доля, 0% FX, 0% скидка —
   поведение совпадает с простой индексацией.
