@@ -22,31 +22,6 @@ export function ProductsSection({ project }: SectionProps) {
   );
 }
 
-export function MaterialsSection({ project }: SectionProps) {
-  const bomRows = Object.entries(project.bom).flatMap(([product, items]) =>
-    items.map((b) => [product, b.material, b.qty, b.scrap_pct]),
-  );
-
-  return (
-    <SectionShell
-      title="Материалы и БОМ"
-      hint="Справочник материалов и расход на единицу продукции."
-    >
-      <h4 className="subhead">Материалы</h4>
-      <ReadOnlyTable
-        headers={['Код', 'Название', 'UoM', 'Базовая цена', 'Индекс']}
-        rows={project.materials.map((m) => [m.id, m.name, m.uom, m.base_price, m.index])}
-      />
-
-      <h4 className="subhead">БОМ</h4>
-      <ReadOnlyTable
-        headers={['Продукт', 'Материал', 'Кол-во на ед.', 'Scrap, %']}
-        rows={bomRows}
-      />
-    </SectionShell>
-  );
-}
-
 export function RoutingSection({ project }: SectionProps) {
   const routing = project.routing ?? [];
   return (

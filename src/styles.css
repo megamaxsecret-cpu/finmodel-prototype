@@ -290,6 +290,60 @@ td.neg {
   font-weight: 600;
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.toolbar button {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toolbar .inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.toolbar select {
+  border: 1px solid #d1d5db;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.error-text {
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.action-cell {
+  color: #b91c1c;
+  cursor: pointer;
+  font-weight: 600;
+  text-align: center;
+}
+
 @media (max-width: 900px) {
   .inputs-layout {
     grid-template-columns: 1fr;

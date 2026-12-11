@@ -8,6 +8,7 @@ export interface GridColumn {
   editable?: boolean;
   numeric?: boolean;
   width?: number;
+  options?: string[];
 }
 
 export interface GridRow {
@@ -19,10 +20,17 @@ interface Props {
   rows: GridRow[];
   columns: GridColumn[];
   onCellChange: (rowId: string, field: string, value: unknown) => void;
+  onCellClicked?: (rowId: string, field: string) => void;
   height?: number;
 }
 
-export function InputGrid({ rows, columns, onCellChange, height = 280 }: Props) {
+export function InputGrid({
+  rows,
+  columns,
+  onCellChange,
+  onCellClicked,
+  height = 280,
+}: Props) {
   const columnDefs = useMemo<ColDef[]>(
     () =>
       columns.map((c) => ({
@@ -33,6 +41,9 @@ export function InputGrid({ rows, columns, onCellChange, height = 280 }: Props) 
         width: c.width,
         minWidth: c.width,
         flex: c.width === undefined ? 1 : undefined,
+        cellEditor: c.options ? 'agSelectCellEditor' : undefined,
+        cellEditorParams: c.options ? { values: c.options } : undefined,
+        cellClass: c.field === '__delete' ? 'action-cell' : undefined,
       })),
     [columns],
   );
@@ -46,6 +57,11 @@ export function InputGrid({ rows, columns, onCellChange, height = 280 }: Props) 
         onCellValueChanged={(e) => {
           if (e.colDef.field && e.data && e.data.id) {
             onCellChange(String(e.data.id), e.colDef.field, e.newValue);
+          }
+        }}
+        onCellClicked={(e) => {
+          if (e.colDef.field && e.data && e.data.id) {
+            onCellClicked?.(String(e.data.id), e.colDef.field);
           }
         }}
       />

@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
+
+export function MaterialsSection({ project, update }: SectionProps) {
+  const [bomProduct, setBomProduct] = useState(project.products[0]?.id ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  const materialIds = project.materials.map((m) => m.id);
+  const usedMaterials = new Set(
+    Object.values(project.bom).flatMap((items) => items.map((b) => b.material)),
+  );
+
+  const materialRows: GridRow[] = project.materials.map((m) => ({
+    id: m.id,
+    name: m.name,
+    uom: m.uom,
+    base_price: m.base_price,
+    index: m.index,
+    used: usedMaterials.has(m.id) ? 'Да' : 'Нет',
+    __delete: 'Удалить',
+  }));
+
+  const materialColumns: GridColumn[] = [
+    { field: 'id', header: 'Код', width: 90 },
+    { field: 'name', header: 'Название', editable: true, width: 180 },
+    { field: 'uom', header: 'UoM', editable: true, width: 80 },
+    {
+      field: 'base_price',
+      header: 'Базовая цена',
+      editable: true,
+      numeric: true,
+      width: 140,
+    },
+    { field: 'index', header: 'Индекс', editable: true, options: ['CPI', 'PPI'], width: 100 },
+    { field: 'used', header: 'В БОМ', width: 80 },
+    { field: '__delete', header: '', width: 100 },
+  ];
+
+  const bomList = project.bom[bomProduct] ?? [];
+  const bomRows: GridRow[] = bomList.map((b, index) => ({
+    id: `${bomProduct}|${index}`,
+    material: b.material,
+    qty: b.qty,
+    scrap_pct: b.scrap_pct,
+    __delete: 'Удалить',
+  }));
+
+  const bomColumns: GridColumn[] = [
+    {
+      field: 'material',
+      header: 'Материал',
+      editable: true,
+      options: materialIds,
+      width: 150,
+    },
+    { field: 'qty', header: 'Кол-во на ед.', editable: true, numeric: true, width: 140 },
+    { field: 'scrap_pct', header: 'Scrap, %', editable: true, numeric: true, width: 110 },
+    { field: '__delete', header: '', width: 100 },
+  ];
+
+  const costRows = project.products.map((p) => {
+    const list = project.bom[p.id] ?? [];
+    const cost = list.reduce((sum, b) => {
+      const material = project.materials.find((m) => m.id === b.material);
+      return sum + (material?.base_price ?? 0) * b.qty * (1 + b.scrap_pct / 100);
+    }, 0);
+    return [p.id, p.name, cost];
+  });
+
+  const onMaterialChange = (id: string, field: string, value: unknown) => {
+    update((p) => {
+      const material = p.materials.find((m) => m.id === id);
+      if (!material) return;
+      if (field === 'name') material.name = String(value);
+      else if (field === 'uom') material.uom = String(value);
+      else if (field === 'base_price') material.base_price = Number(value);
+      else if (field === 'index') material.index = String(value);
+    });
+  };
+
+  const onMaterialClick = (id: string, field: string) => {
+    if (field !== '__delete') return;
+    if (usedMaterials.has(id)) {
+      setError(`Нельзя удалить ${id}: материал используется в БОМ`);
+      return;
+    }
+    update((p) => {
+      p.materials = p.materials.filter((m) => m.id !== id);
+    });
+    setError(null);
+  };
+
+  const onBomChange = (rowId: string, field: string, value: unknown) => {
+    const [productId, indexStr] = rowId.split('|');
+    const index = Number(indexStr);
+    update((p) => {
+      const list = p.bom[productId];
+      const item = list?.[index];
+      if (!item) return;
+      if (field === 'material') item.material = String(value);
+      else if (field === 'qty') item.qty = Number(value);
+      else if (field === 'scrap_pct') item.scrap_pct = Number(value);
+    });
+  };
+
+  const onBomClick = (rowId: string, field: string) => {
+    if (field !== '__delete') return;
+    const [productId, indexStr] = rowId.split('|');
+    const index = Number(indexStr);
+    update((p) => {
+      p.bom[productId] = (p.bom[productId] ?? []).filter((_, i) => i !== index);
+    });
+  };
+
+  const addMaterial = () => {
+    const numbers = project.materials
+      .map((m) => Number(m.id.replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n));
+    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
+    const id = `M${next}`;
+    update((p) => {
+      p.materials.push({
+        id,
+        name: `Материал ${next}`,
+        uom: 'kg',
+        base_price: 0,
+        index: 'PPI',
+      });
+    });
+    setError(null);
+  };
+
+  const addBomRow = () => {
+    if (!bomProduct) return;
+    update((p) => {
+      if (!p.bom[bomProduct]) p.bom[bomProduct] = [];
+      p.bom[bomProduct].push({
+        material: p.materials[0]?.id ?? '',
+        qty: 0,
+        scrap_pct: 0,
+      });
+    });
+    setError(null);
+  };
+
+  return (
+    <SectionShell
+      title="Материалы и БОМ"
+      hint="Справочник материалов и расход на единицу. Изменения сразу влияют на COGS и отчёты."
+    >
+      <div className="toolbar">
+        <button onClick={addMaterial}>Добавить материал</button>
+        {error && <span className="error-text">{error}</span>}
+      </div>
+
+      <InputGrid
+        rows={materialRows}
+        columns={materialColumns}
+        onCellChange={onMaterialChange}
+        onCellClicked={onMaterialClick}
+        height={260}
+      />
+
+      <h4 className="subhead">БОМ</h4>
+      <div className="toolbar">
+        <label className="inline-field">
+          Продукт:
+          <select value={bomProduct} onChange={(e) => setBomProduct(e.target.value)}>
+            {project.products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={addBomRow}>Добавить строку</button>
+      </div>
+
+      <InputGrid
+        rows={bomRows}
+        columns={bomColumns}
+        onCellChange={onBomChange}
+        onCellClicked={onBomClick}
+        height={260}
+      />
+
+      <h4 className="subhead">Материалы на единицу (базовые цены)</h4>
+      <ReadOnlyTable
+        headers={['Код', 'Продукт', 'Стоимость материалов']}
+        rows={costRows}
+      />
+    </SectionShell>
+  );
+}

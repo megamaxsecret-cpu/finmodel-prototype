@@ -14,7 +14,6 @@ import {
   FundingSection,
   GrantsSection,
   LaunchSection,
-  MaterialsSection,
   OtherSection,
   OverheadSection,
   ProductsSection,
@@ -25,6 +24,7 @@ import {
   ToolingSection,
   WorkingCapitalSection,
 } from './sections/ReadOnlySections';
+import { MaterialsSection } from './sections/MaterialsSection';
 import type { SectionProps } from './sections/common';
 
 interface Props {
