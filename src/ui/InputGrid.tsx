@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import type { ClipboardEvent as ReactClipboardEvent } from 'react';
 import { AgGridReact } from 'ag-grid-react';
-import type { ColDef } from 'ag-grid-community';
+import type { ColDef, GridApi } from 'ag-grid-community';
 
 // Standard table actions: checkbox / copy / delete.
 // Before adding new table actions, see docs/ui-standards.md.
@@ -20,12 +21,63 @@ export interface GridRow {
   [key: string]: string | number;
 }
 
+export interface CellPaste {
+  rowId: string;
+  field: string;
+  value: string | number;
+}
+
 interface Props {
   rows: GridRow[];
   columns: GridColumn[];
   onCellChange: (rowId: string, field: string, value: unknown) => void;
   onCellClicked?: (rowId: string, field: string) => void;
+  onPasteCells?: (changes: CellPaste[]) => void;
   height?: number;
+}
+
+function parsePastedValue(raw: string): string | number {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  let candidate = trimmed.replace(/\u00A0/g, '').replace(/\s/g, '');
+  if (candidate.endsWith('%')) candidate = candidate.slice(0, -1);
+
+  const negative = candidate.startsWith('(') && candidate.endsWith(')');
+  candidate = candidate.replace(/[()]/g, '');
+  candidate = candidate.replace(/[₽$€¥]/g, '');
+
+  if (!/^-?[\d.,]+$/.test(candidate)) return trimmed;
+
+  const lastComma = candidate.lastIndexOf(',');
+  const lastDot = candidate.lastIndexOf('.');
+
+  if (lastComma >= 0 && lastDot >= 0) {
+    if (lastComma > lastDot) {
+      candidate = candidate.replace(/\./g, '').replace(/,/g, '.');
+    } else {
+      candidate = candidate.replace(/,/g, '');
+    }
+  } else if (lastComma >= 0) {
+    const parts = candidate.split(',');
+    if (parts.length > 2 || (parts[1]?.length === 3 && parts[0].length > 0)) {
+      candidate = candidate.replace(/,/g, '');
+    } else {
+      candidate = candidate.replace(',', '.');
+    }
+  }
+
+  if (!/^-?\d+(\.\d+)?$/.test(candidate)) return trimmed;
+
+  const value = Number(candidate);
+  return negative ? -value : value;
+}
+
+function parseTsv(text: string): string[][] {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rows = normalized.split('\n');
+  if (rows[rows.length - 1] === '') rows.pop();
+  return rows.map((row) => row.split('\t'));
 }
 
 function SelectionCellRenderer(params: { data?: GridRow }) {
@@ -94,8 +146,65 @@ export function InputGrid({
   columns,
   onCellChange,
   onCellClicked,
+  onPasteCells,
   height = 280,
 }: Props) {
+  const gridApiRef = useRef<GridApi | null>(null);
+
+  const handlePaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+      return;
+    }
+
+    const api = gridApiRef.current;
+    if (!api) return;
+
+    const text = event.clipboardData.getData('text/plain');
+    if (!text) return;
+
+    const focused = api.getFocusedCell();
+    if (!focused) return;
+
+    const columnsInOrder = api.getAllDisplayedColumns();
+    const startColumnIndex = columnsInOrder.findIndex(
+      (column) => column.getColId() === focused.column.getColId(),
+    );
+    if (startColumnIndex < 0) return;
+
+    const matrix = parseTsv(text);
+    if (matrix.length === 0) return;
+
+    const changes: CellPaste[] = [];
+    for (let r = 0; r < matrix.length; r++) {
+      const rowNode = api.getDisplayedRowAtIndex(focused.rowIndex + r);
+      const rowData = rowNode?.data as GridRow | undefined;
+      if (!rowData?.id) continue;
+
+      for (let c = 0; c < matrix[r].length; c++) {
+        const column = columnsInOrder[startColumnIndex + c];
+        if (!column) break;
+        changes.push({
+          rowId: String(rowData.id),
+          field: column.getColId(),
+          value: parsePastedValue(matrix[r][c] ?? ''),
+        });
+      }
+    }
+
+    if (changes.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (onPasteCells) {
+      onPasteCells(changes);
+    } else {
+      for (const change of changes) {
+        onCellChange(change.rowId, change.field, change.value);
+      }
+    }
+  };
+
   const columnDefs = useMemo<ColDef[]>(
     () =>
       columns.map((c) => ({
@@ -129,11 +238,18 @@ export function InputGrid({
   );
 
   return (
-    <div className="ag-theme-quartz grid-wrapper" style={{ height }}>
+    <div
+      className="ag-theme-quartz grid-wrapper"
+      style={{ height }}
+      onPasteCapture={handlePaste}
+    >
       <AgGridReact
         rowData={rows}
         columnDefs={columnDefs}
         defaultColDef={{ resizable: true, sortable: false, filter: false }}
+        onGridReady={(e) => {
+          gridApiRef.current = e.api;
+        }}
         onCellValueChanged={(e) => {
           if (e.colDef.field && e.data && e.data.id) {
             onCellChange(String(e.data.id), e.colDef.field, e.newValue);

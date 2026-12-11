@@ -1,5 +1,10 @@
 import type { PayrollRole } from '../../types';
-import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import {
+  InputGrid,
+  type CellPaste,
+  type GridColumn,
+  type GridRow,
+} from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
 
@@ -96,6 +101,33 @@ export function VolumesSection({ project, update }: SectionProps) {
     });
   };
 
+  const applyPaste = (changes: CellPaste[]) => {
+    update((p) => {
+      for (const change of changes) {
+        const product = p.products.find((x) => x.id === change.rowId);
+        if (!product) continue;
+
+        const year = Number(change.field.slice(1));
+        if (!Number.isFinite(year)) continue;
+        const idx = year - p.project.start_year;
+        if (idx < 0) continue;
+
+        const value = Number(change.value);
+        if (!Number.isFinite(value)) continue;
+
+        const series = change.field.startsWith('v')
+          ? product.volume_good
+          : change.field.startsWith('y')
+            ? product.yield_pct
+            : change.field.startsWith('c')
+              ? product.capacity
+              : null;
+
+        if (series && idx < series.length) series[idx] = value;
+      }
+    });
+  };
+
   const baseProductColumns = (): GridColumn[] => [
     { field: 'code', header: 'Код', width: 60, minWidth: 50 },
     { field: 'name', header: 'Продукт', width: 140 },
@@ -174,7 +206,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   return (
     <SectionShell
       title="Объёмы и мощность"
-      hint="Три отдельные таблицы: объёмы клиента, yield и мощности. Все значения редактируются по годам."
+      hint="Три отдельные таблицы: объёмы клиента, yield и мощности. Можно вставить диапазон из Excel: выберите ячейку и нажмите Ctrl+V."
     >
       <h4 className="subhead">Объёмы клиента</h4>
       <InputGrid
@@ -183,6 +215,7 @@ export function VolumesSection({ project, update }: SectionProps) {
         onCellChange={(id, field, value) =>
           updateSeries(id, field, value, 'volume_good')
         }
+        onPasteCells={applyPaste}
         height={220}
       />
 
@@ -193,6 +226,7 @@ export function VolumesSection({ project, update }: SectionProps) {
         onCellChange={(id, field, value) =>
           updateSeries(id, field, value, 'yield_pct')
         }
+        onPasteCells={applyPaste}
         height={220}
       />
 
@@ -203,6 +237,7 @@ export function VolumesSection({ project, update }: SectionProps) {
         onCellChange={(id, field, value) =>
           updateSeries(id, field, value, 'capacity')
         }
+        onPasteCells={applyPaste}
         height={220}
       />
 
