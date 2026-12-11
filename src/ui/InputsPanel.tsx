@@ -25,6 +25,7 @@ import {
 } from './sections/ReadOnlySections';
 import { MaterialsSection } from './sections/MaterialsSection';
 import { ProductsSection } from './sections/ProductsSection';
+import { CapacitySection } from './sections/CapacitySection';
 import type { SectionProps } from './sections/common';
 
 interface Props {
@@ -57,7 +58,8 @@ const groups: NavGroup[] = [
     title: 'Продукт',
     items: [
       { id: 'products', label: 'Продукты', component: ProductsSection },
-      { id: 'volumes', label: 'Объёмы и мощность', component: VolumesSection },
+      { id: 'volumes', label: 'Объёмы', component: VolumesSection },
+      { id: 'capacity', label: 'Мощности', component: CapacitySection },
       { id: 'prices', label: 'Цены и индексация', component: PricesSection },
       { id: 'materials', label: 'Материалы и БОМ', component: MaterialsSection },
       { id: 'routing', label: 'Техпроцесс', component: RoutingSection },
