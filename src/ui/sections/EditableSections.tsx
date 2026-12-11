@@ -1,4 +1,4 @@
-import type { PayrollRole, Product } from '../../types';
+import type { PayrollRole } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
@@ -77,73 +77,134 @@ export function WaccSection({ project }: SectionProps) {
   );
 }
 
-type VolumeMetric = {
-  key: 'volume' | 'capacity' | 'yield' | 'ramp';
-  label: string;
-  pick: (p: Product) => number[];
-};
-
-const volumeMetrics: VolumeMetric[] = [
-  { key: 'volume', label: 'Объём годного выпуска', pick: (p) => p.volume_good },
-  { key: 'capacity', label: 'Мощность', pick: (p) => p.capacity },
-  { key: 'yield', label: 'Yield, %', pick: (p) => p.yield_pct },
-  { key: 'ramp', label: 'Ramp-up, %', pick: (p) => p.ramp_up_pct },
-];
-
 export function VolumesSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
 
-  const rows: GridRow[] = [];
-  for (const product of project.products) {
-    for (const metric of volumeMetrics) {
-      const row: GridRow = {
-        id: `${product.id}|${metric.key}`,
-        label: `${product.name} — ${metric.label}`,
-      };
-      years.forEach((y, i) => {
-        row[`y${y}`] = metric.pick(product)[i] ?? 0;
-      });
-      rows.push(row);
-    }
-  }
-
-  const columns: GridColumn[] = [
-    { field: 'label', header: 'Продукт / показатель', width: 280 },
-    ...years.map((y) => ({
-      field: `y${y}`,
-      header: String(y),
-      editable: true,
-      numeric: true,
-      width: 110,
-    })),
-  ];
-
-  const onChange = (id: string, field: string, value: unknown) => {
-    const [productId, metric] = id.split('|');
+  const updateSeries = (
+    productId: string,
+    field: string,
+    value: unknown,
+    key: 'volume_good' | 'yield_pct' | 'capacity',
+  ) => {
     const year = Number(field.slice(1));
     update((p) => {
       const product = p.products.find((x) => x.id === productId);
       if (!product) return;
       const idx = year - p.project.start_year;
-      if (idx < 0) return;
-      const target =
-        metric === 'volume'
-          ? product.volume_good
-          : metric === 'capacity'
-            ? product.capacity
-            : metric === 'yield'
-              ? product.yield_pct
-              : product.ramp_up_pct;
-      if (idx < target.length) target[idx] = Number(value);
+      const series = product[key];
+      if (idx >= 0 && idx < series.length) series[idx] = Number(value);
     });
   };
+
+  const baseProductColumns = (): GridColumn[] => [
+    { field: 'code', header: 'Код', width: 60, minWidth: 50 },
+    { field: 'name', header: 'Продукт', width: 140 },
+    { field: 'uom', header: 'UoM', width: 70 },
+  ];
+
+  const yearColumns = (prefix: string): GridColumn[] =>
+    years.map((year) => ({
+      field: `${prefix}${year}`,
+      header: String(year),
+      editable: true,
+      numeric: true,
+      width: 90,
+    }));
+
+  const volumeRows: GridRow[] = project.products.map((product) => {
+    const row: GridRow = {
+      id: product.id,
+      customer: product.customer ?? '',
+      code: product.id,
+      name: product.name,
+      uom: product.uom,
+    };
+    years.forEach((year, i) => {
+      row[`v${year}`] = product.volume_good[i] ?? 0;
+    });
+    return row;
+  });
+
+  const volumeColumns: GridColumn[] = [
+    { field: 'customer', header: 'Заказчик', width: 140 },
+    ...baseProductColumns(),
+    ...yearColumns('v'),
+  ];
+
+  const yieldRows: GridRow[] = project.products.map((product) => {
+    const row: GridRow = {
+      id: product.id,
+      code: product.id,
+      name: product.name,
+      uom: product.uom,
+    };
+    years.forEach((year, i) => {
+      row[`y${year}`] = product.yield_pct[i] ?? 0;
+    });
+    return row;
+  });
+
+  const yieldColumns: GridColumn[] = [
+    ...baseProductColumns(),
+    ...yearColumns('y'),
+  ];
+
+  const capacityRows: GridRow[] = project.products.map((product) => {
+    const row: GridRow = {
+      id: product.id,
+      code: product.id,
+      name: product.name,
+      uom: product.uom,
+    };
+    years.forEach((year, i) => {
+      row[`c${year}`] = product.capacity[i] ?? 0;
+    });
+    return row;
+  });
+
+  const capacityColumns: GridColumn[] = [
+    ...baseProductColumns(),
+    ...yearColumns('c'),
+  ];
 
   return (
     <SectionShell
       title="Объёмы и мощность"
-      hint="Объём, мощность, yield и ramp-up по годам. Все поля редактируются."
+      hint="Три отдельные таблицы: объёмы клиента, yield и мощности. Все значения редактируются по годам."
     >
-      <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={380} />
+      <h4 className="subhead">Объёмы клиента</h4>
+      <InputGrid
+        rows={volumeRows}
+        columns={volumeColumns}
+        onCellChange={(id, field, value) =>
+          updateSeries(id, field, value, 'volume_good')
+        }
+        height={220}
+      />
+
+      <h4 className="subhead">Yield</h4>
+      <InputGrid
+        rows={yieldRows}
+        columns={yieldColumns}
+        onCellChange={(id, field, value) =>
+          updateSeries(id, field, value, 'yield_pct')
+        }
+        height={220}
+      />
+
+      <h4 className="subhead">Мощности</h4>
+      <InputGrid
+        rows={capacityRows}
+        columns={capacityColumns}
+        onCellChange={(id, field, value) =>
+          updateSeries(id, field, value, 'capacity')
+        }
+        height={220}
+      />
+
+      <p className="muted small">
+        Ramp-up пока не выводится в этой вкладке — вернёмся к нему отдельно.
+      </p>
     </SectionShell>
   );
 }
