@@ -32,7 +32,9 @@ price[p,y] = base_price[p] * Π_{k=base_year+1..y} (1 + index_price[k])
 volume_gross[p,y] = volume_good[p,y] / (yield_pct[p,y] / 100)
 ```
 - `ramp_up_pct` ограничивает объём относительно мощности;
-- проверка: `volume_good ≤ capacity * utilization`.
+- проверка: `volume_good ≤ capacity * utilization`;
+- объём обнуляется, если продукт архивирован или год вне жизненного цикла:
+  `launch_year ≤ year ≤ end_year`.
 
 ## 3. Выручка
 
@@ -259,7 +261,20 @@ check = Активы - Обязательства - Капитал   (долже
 - НДС к уплате/возмещению — отдельной строкой;
 - дивиденды не моделируются (вся прибыль остаётся в капитале).
 
-## 21. Проверки (валидации)
+## 21. Product 360
+
+```
+revenue[p]                = volume_good[p] * price[p]
+material_cost_per_unit[p] = Σ BOM * volume_gross / volume_good
+material_margin_unit[p]   = price[p] - material_cost_per_unit[p]
+revenue_share[p]          = revenue[p] / revenue_total
+labor_hours_unit[p]       = Σ routing.run_time / 60 * (volume_gross / volume_good)
+machine_hours_unit[p]     = Σ routing.machine_hours * (volume_gross / volume_good)
+```
+
+Метрики считаются по текущему сценарию и выбранному году.
+
+## 22. Проверки (валидации)
 
 - `volume_good ≤ capacity`.
 - `price > 0`, `qty > 0`, `life > 0`.

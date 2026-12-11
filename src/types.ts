@@ -81,6 +81,33 @@ export interface Product {
   volume_good: number[];
   yield_pct: number[];
   ramp_up_pct: number[];
+  product_group?: string;
+  status?: 'active' | 'planned' | 'archived';
+  lifecycle_stage?: 'R&D' | 'ramp-up' | 'mature' | 'phase-out';
+  launch_year?: number;
+  end_year?: number;
+  production_line?: string;
+  is_new?: boolean;
+  notes?: string;
+}
+
+export interface ProductMetric {
+  productId: string;
+  productName: string;
+  volume: number;
+  price: number;
+  revenue: number;
+  materialCostPerUnit: number;
+  materialMarginPerUnit: number;
+  materialMarginPct: number;
+  revenueSharePct: number;
+  laborHoursPerUnit: number;
+  machineHoursPerUnit: number;
+}
+
+export interface ProductMetricYear {
+  year: number;
+  products: ProductMetric[];
 }
 
 export interface Material {
@@ -258,6 +285,7 @@ export interface EngineResult {
   costOfEquityPct: number | null;
   fcff: CashFlowMetrics;
   fcfe: CashFlowMetrics;
+  productMetrics: ProductMetricYear[];
   balance: BalanceRow[];
   totals: {
     revenue: number;

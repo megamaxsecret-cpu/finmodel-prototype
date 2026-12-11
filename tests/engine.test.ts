@@ -118,6 +118,31 @@ describe('sample project', () => {
     expect(result.fcff.npv).toBeCloseTo(manual, 6);
   });
 
+  it('builds product-level metrics', () => {
+    const metrics2026 = result.productMetrics.find((m) => m.year === 2026)!;
+    expect(metrics2026.products).toHaveLength(2);
+
+    const p1 = metrics2026.products.find((p) => p.productId === 'P1')!;
+    const p2 = metrics2026.products.find((p) => p.productId === 'P2')!;
+
+    expect(p1.revenue).toBeCloseTo(300000, 1);
+    expect(p2.revenue).toBeCloseTo(180000, 1);
+    expect(p1.revenueSharePct + p2.revenueSharePct).toBeCloseTo(100, 5);
+    expect(p1.materialMarginPerUnit).toBeGreaterThan(0);
+  });
+
+  it('respects product lifecycle and archived status', () => {
+    const lateInput = structuredClone(input);
+    lateInput.products.find((p) => p.id === 'P2')!.launch_year = 2028;
+    const late = runModel(lateInput);
+    expect(late.rows[0].revenue).toBeCloseTo(300000, 1);
+
+    const archivedInput = structuredClone(input);
+    archivedInput.products.find((p) => p.id === 'P2')!.status = 'archived';
+    const archived = runModel(archivedInput);
+    expect(archived.rows[0].revenue).toBeCloseTo(300000, 1);
+  });
+
   it('produces a balanced balance sheet every year', () => {
     for (const b of result.balance) {
       expect(Math.abs(b.check)).toBeLessThan(1e-6);

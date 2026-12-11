@@ -496,6 +496,22 @@ const groups: TermGroup[] = [
         description: 'Экран проекта в веб-инструменте с вводом и отчётами.',
       },
       {
+        abbr: 'Product 360',
+        full: 'Сводка по продукту',
+        description:
+          'Выручка, материалы, маржа, доля выручки, нормо- и машино-часы по продукту.',
+      },
+      {
+        abbr: 'Lifecycle',
+        full: 'Жизненный цикл',
+        description: 'Стадии продукта: R&D → ramp-up → mature → phase-out.',
+      },
+      {
+        abbr: 'Archived',
+        full: 'Архивный статус',
+        description: 'Продукт исключается из объёмов и расчёта.',
+      },
+      {
         abbr: 'Provenance',
         full: 'Источник данных',
         description: 'Файл, лист, ячейка или версия, откуда взято значение.',

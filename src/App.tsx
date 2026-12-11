@@ -81,7 +81,7 @@ export default function App() {
       {tab === 'reports' ? (
         <ReportsPanel result={result} />
       ) : tab === 'inputs' ? (
-        <InputsPanel project={project} update={update} />
+        <InputsPanel project={project} update={update} result={result} />
       ) : (
         <TechnicalPanel />
       )}

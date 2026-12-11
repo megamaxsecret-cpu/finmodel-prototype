@@ -1,0 +1,346 @@
+import { useState } from 'react';
+import type { Product } from '../../types';
+import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
+import { fmt, yearsOf } from '../utils';
+
+export function ProductsSection({ project, update, result }: SectionProps) {
+  const [selectedId, setSelectedId] = useState(project.products[0]?.id ?? '');
+  const [metricYear, setMetricYear] = useState(project.project.start_year);
+  const [error, setError] = useState<string | null>(null);
+
+  const years = yearsOf(project);
+  const selected =
+    project.products.find((p) => p.id === selectedId) ?? project.products[0];
+
+  const metricYearData = result?.productMetrics.find((m) => m.year === metricYear);
+  const selectedMetric = metricYearData?.products.find(
+    (p) => p.productId === selected?.id,
+  );
+
+  const warnings = (p: Product): string => {
+    const list: string[] = [];
+    if ((project.bom[p.id] ?? []).length === 0) list.push('нет БОМ');
+    if (!(project.routing ?? []).some((r) => r.product === p.id)) {
+      list.push('нет техпроцесса');
+    }
+    if (
+      p.launch_year != null &&
+      p.end_year != null &&
+      p.launch_year > p.end_year
+    ) {
+      list.push('запуск > снятия');
+    }
+    if (
+      p.volume_good.some(
+        (v, i) => v > (p.capacity[i] ?? Number.POSITIVE_INFINITY),
+      )
+    ) {
+      list.push('объём > мощности');
+    }
+    if ((p.status ?? 'active') === 'archived') list.push('архив');
+    return list.join('; ');
+  };
+
+  const rows: GridRow[] = project.products.map((p) => ({
+    id: p.id,
+    code: p.id,
+    name: p.name,
+    group: p.product_group ?? '',
+    uom: p.uom,
+    status: p.status ?? 'active',
+    lifecycle: p.lifecycle_stage ?? 'mature',
+    launch: p.launch_year ?? project.project.start_year,
+    end: p.end_year ?? project.project.end_year,
+    line: p.production_line ?? '',
+    is_new: p.is_new ? 'Да' : 'Нет',
+    warnings: warnings(p),
+    __delete: 'Удалить',
+  }));
+
+  const columns: GridColumn[] = [
+    { field: 'code', header: 'Код', width: 80 },
+    { field: 'name', header: 'Название', editable: true, width: 180 },
+    { field: 'group', header: 'Группа', editable: true, width: 120 },
+    { field: 'uom', header: 'UoM', editable: true, width: 70 },
+    {
+      field: 'status',
+      header: 'Статус',
+      editable: true,
+      options: ['active', 'planned', 'archived'],
+      width: 100,
+    },
+    {
+      field: 'lifecycle',
+      header: 'Стадия',
+      editable: true,
+      options: ['R&D', 'ramp-up', 'mature', 'phase-out'],
+      width: 110,
+    },
+    { field: 'launch', header: 'Запуск', editable: true, numeric: true, width: 80 },
+    { field: 'end', header: 'Снятие', editable: true, numeric: true, width: 80 },
+    { field: 'line', header: 'Линия', editable: true, width: 110 },
+    {
+      field: 'is_new',
+      header: 'Новый',
+      editable: true,
+      options: ['Да', 'Нет'],
+      width: 80,
+    },
+    { field: 'warnings', header: 'Проверки', width: 200 },
+    { field: '__delete', header: '', width: 100 },
+  ];
+
+  const onChange = (id: string, field: string, value: unknown) => {
+    update((p) => {
+      const product = p.products.find((x) => x.id === id);
+      if (!product) return;
+
+      if (field === 'name') product.name = String(value);
+      else if (field === 'group') product.product_group = String(value);
+      else if (field === 'uom') product.uom = String(value);
+      else if (field === 'status') {
+        product.status = String(value) as Product['status'];
+      } else if (field === 'lifecycle') {
+        product.lifecycle_stage = String(value) as Product['lifecycle_stage'];
+      } else if (field === 'launch') product.launch_year = Number(value);
+      else if (field === 'end') product.end_year = Number(value);
+      else if (field === 'line') product.production_line = String(value);
+      else if (field === 'is_new') product.is_new = String(value) === 'Да';
+    });
+  };
+
+  const addProduct = () => {
+    const numbers = project.products
+      .map((p) => Number(p.id.replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n));
+    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
+    const id = `P${next}`;
+
+    update((p) => {
+      p.products.push({
+        id,
+        name: `Продукт ${next}`,
+        uom: 'pcs',
+        base_price: 0,
+        price_index: 'CPI',
+        capacity: years.map(() => 0),
+        volume_good: years.map(() => 0),
+        yield_pct: years.map(() => 100),
+        ramp_up_pct: years.map(() => 100),
+        product_group: 'Новая группа',
+        status: 'planned',
+        lifecycle_stage: 'R&D',
+        launch_year: p.project.start_year,
+        end_year: p.project.end_year,
+        production_line: '',
+        is_new: true,
+        notes: '',
+      });
+      p.bom[id] = [];
+    });
+
+    setSelectedId(id);
+    setError(null);
+  };
+
+  const duplicateProduct = () => {
+    if (!selected) return;
+
+    const numbers = project.products
+      .map((p) => Number(p.id.replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n));
+    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
+    const id = `P${next}`;
+
+    const clone: Product = structuredClone(selected);
+    clone.id = id;
+    clone.name = `${selected.name} (копия)`;
+    clone.capacity = selected.capacity.map(() => 0);
+    clone.volume_good = selected.volume_good.map(() => 0);
+    clone.status = 'planned';
+    clone.is_new = true;
+
+    update((p) => {
+      p.products.push(clone);
+      p.bom[id] = structuredClone(p.bom[selected.id] ?? []);
+
+      const sourceRouting = (p.routing ?? []).filter(
+        (r) => r.product === selected.id,
+      );
+      p.routing = [
+        ...(p.routing ?? []),
+        ...sourceRouting.map((r) => ({ ...r, product: id })),
+      ];
+    });
+
+    setSelectedId(id);
+    setError(null);
+  };
+
+  const archiveProduct = () => {
+    if (!selected) return;
+    update((p) => {
+      const product = p.products.find((x) => x.id === selected.id);
+      if (product) product.status = 'archived';
+    });
+  };
+
+  const deleteProduct = (id: string) => {
+    const product = project.products.find((p) => p.id === id);
+    if (!product) return;
+
+    const hasBom = (project.bom[id] ?? []).length > 0;
+    const hasRouting = (project.routing ?? []).some((r) => r.product === id);
+    if (hasBom || hasRouting) {
+      setError(
+        `Нельзя удалить ${id}: есть БОМ или техпроцесс. Используйте архивирование.`,
+      );
+      return;
+    }
+
+    update((p) => {
+      p.products = p.products.filter((x) => x.id !== id);
+      delete p.bom[id];
+    });
+
+    setSelectedId(project.products.find((p) => p.id !== id)?.id ?? '');
+    setError(null);
+  };
+
+  const onClick = (id: string, field: string) => {
+    if (field === '__delete') deleteProduct(id);
+  };
+
+  const metricRows = metricYearData
+    ? metricYearData.products.map((m) => [
+        m.productId,
+        m.productName,
+        m.volume,
+        m.price,
+        m.revenue,
+        m.materialCostPerUnit,
+        m.materialMarginPerUnit,
+        `${fmt(m.materialMarginPct)}%`,
+        `${fmt(m.revenueSharePct)}%`,
+        m.laborHoursPerUnit,
+        m.machineHoursPerUnit,
+      ])
+    : [];
+
+  return (
+    <SectionShell
+      title="Продукты"
+      hint="Паспорт продукта, жизненный цикл, проверки и сводка Product 360. Цены и объёмы редактируются в своих вкладках."
+    >
+      <div className="toolbar">
+        <label className="inline-field">
+          Продукт:
+          <select
+            value={selected?.id ?? ''}
+            onChange={(e) => setSelectedId(e.target.value)}
+          >
+            {project.products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={addProduct}>Добавить</button>
+        <button onClick={duplicateProduct} disabled={!selected}>
+          Дублировать
+        </button>
+        <button onClick={archiveProduct} disabled={!selected}>
+          Архивировать
+        </button>
+        {error && <span className="error-text">{error}</span>}
+      </div>
+
+      <InputGrid
+        rows={rows}
+        columns={columns}
+        onCellChange={onChange}
+        onCellClicked={onClick}
+        height={340}
+      />
+
+      <h4 className="subhead">Product 360</h4>
+      <div className="toolbar">
+        <label className="inline-field">
+          Год:
+          <select
+            value={metricYear}
+            onChange={(e) => setMetricYear(Number(e.target.value))}
+          >
+            {(result?.years ?? years).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+        {result && (
+          <span className="muted small">
+            Метрики по сценарию: {result.scenarioName}
+          </span>
+        )}
+      </div>
+
+      {selectedMetric && (
+        <FieldList
+          items={[
+            { label: 'Объём', value: fmt(selectedMetric.volume) },
+            { label: 'Цена', value: fmt(selectedMetric.price) },
+            { label: 'Выручка', value: fmt(selectedMetric.revenue) },
+            {
+              label: 'Материалы/ед.',
+              value: fmt(selectedMetric.materialCostPerUnit),
+            },
+            {
+              label: 'Маржа/ед.',
+              value: fmt(selectedMetric.materialMarginPerUnit),
+            },
+            {
+              label: 'Маржа, %',
+              value: `${fmt(selectedMetric.materialMarginPct)}%`,
+            },
+            {
+              label: 'Доля выручки',
+              value: `${fmt(selectedMetric.revenueSharePct)}%`,
+            },
+            {
+              label: 'Нормо-часы/ед.',
+              value: fmt(selectedMetric.laborHoursPerUnit),
+            },
+            {
+              label: 'Маш.-часы/ед.',
+              value: fmt(selectedMetric.machineHoursPerUnit),
+            },
+          ]}
+        />
+      )}
+
+      {metricYearData ? (
+        <ReadOnlyTable
+          headers={[
+            'Код',
+            'Продукт',
+            'Объём',
+            'Цена',
+            'Выручка',
+            'Материалы/ед.',
+            'Маржа/ед.',
+            'Маржа, %',
+            'Доля выручки',
+            'Нормо-часы/ед.',
+            'Маш.-часы/ед.',
+          ]}
+          rows={metricRows}
+        />
+      ) : (
+        <p className="muted">Нет данных за выбранный год.</p>
+      )}
+    </SectionShell>
+  );
+}

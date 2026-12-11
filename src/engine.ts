@@ -6,6 +6,8 @@ import type {
   Scenario,
   BalanceRow,
   CashFlowMetrics,
+  Product,
+  ProductMetricYear,
 } from './types';
 
 function yearsOf(start: number, end: number): number[] {
@@ -40,6 +42,22 @@ function fxRate(input: SampleProject, currency: string, i: number): number {
   if (inverse && inverse[i] != null && inverse[i] !== 0) return 1 / inverse[i];
 
   return 1;
+}
+
+function lifecycleVolume(
+  input: SampleProject,
+  product: Product,
+  year: number,
+  index: number,
+  volumeMul: number,
+): number {
+  if ((product.status ?? 'active') === 'archived') return 0;
+
+  const launch = product.launch_year ?? input.project.start_year;
+  const end = product.end_year ?? input.project.end_year;
+  if (year < launch || year > end) return 0;
+
+  return (product.volume_good[index] ?? 0) * volumeMul;
 }
 
 function laborCost(roles: PayrollRole[], wageFactor: number[], n: number): number[] {
@@ -245,7 +263,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   for (const p of input.products) {
     const arr = new Array<number>(n).fill(0);
     for (let i = 0; i < n; i++) {
-      const effectiveVolume = (p.volume_good[i] ?? 0) * volumeMul;
+      const effectiveVolume = lifecycleVolume(input, p, years[i], i, volumeMul);
       const yieldPct = p.yield_pct[i] ?? 100;
       arr[i] = effectiveVolume / (yieldPct / 100);
       totalVolume[i] += effectiveVolume;
@@ -253,21 +271,35 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     volumeGross.set(p.id, arr);
   }
 
-  // ---- core revenue and materials ----
+  // ---- core revenue and materials (also per product) ----
   const revenueCore = new Array<number>(n).fill(0);
   const materialCost = new Array<number>(n).fill(0);
+  const productRevenue = new Map<string, number[]>();
+  const productMaterialCost = new Map<string, number[]>();
+
   for (const p of input.products) {
     const prices = priceByProduct.get(p.id)!;
     const vg = volumeGross.get(p.id)!;
     const bom = input.bom[p.id] ?? [];
+    const productRevenueSeries = new Array<number>(n).fill(0);
+    const productMaterialSeries = new Array<number>(n).fill(0);
+
     for (let i = 0; i < n; i++) {
-      const effectiveVolume = (p.volume_good[i] ?? 0) * volumeMul;
-      revenueCore[i] += effectiveVolume * prices[i];
+      const effectiveVolume = lifecycleVolume(input, p, years[i], i, volumeMul);
+      const revenueValue = effectiveVolume * prices[i];
+      revenueCore[i] += revenueValue;
+      productRevenueSeries[i] += revenueValue;
+
       for (const b of bom) {
         const mp = materialPrice.get(b.material)?.[i] ?? 0;
-        materialCost[i] += vg[i] * b.qty * (1 + b.scrap_pct / 100) * mp;
+        const materialValue = vg[i] * b.qty * (1 + b.scrap_pct / 100) * mp;
+        materialCost[i] += materialValue;
+        productMaterialSeries[i] += materialValue;
       }
     }
+
+    productRevenue.set(p.id, productRevenueSeries);
+    productMaterialCost.set(p.id, productMaterialSeries);
   }
 
   // ---- other revenue: tooling / R&D services ----
@@ -303,6 +335,60 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       laborHours[i] += ((r.run_time_min_per_unit ?? 0) / 60) * vg[i];
     }
   }
+
+  // ---- product-level metrics ----
+  const productMetrics: ProductMetricYear[] = years.map((year, i) => ({
+    year,
+    products: input.products.map((p) => {
+      const volume = lifecycleVolume(input, p, year, i, volumeMul);
+      const price = priceByProduct.get(p.id)![i];
+      const revenueValue = productRevenue.get(p.id)![i];
+      const materialValue = productMaterialCost.get(p.id)![i];
+      const materialCostPerUnit = volume > 0 ? materialValue / volume : 0;
+      const materialMarginPerUnit = volume > 0 ? price - materialCostPerUnit : 0;
+      const materialMarginPct =
+        volume > 0 && price > 0 ? (materialMarginPerUnit / price) * 100 : 0;
+      const revenueSharePct =
+        revenue[i] > 0 ? (revenueValue / revenue[i]) * 100 : 0;
+
+      const grossVolume = volumeGross.get(p.id)![i];
+      const yieldFactor = volume > 0 ? grossVolume / volume : 0;
+      const productRouting = routing.filter((r) => r.product === p.id);
+
+      const laborHoursPerUnit =
+        volume > 0
+          ? productRouting.reduce(
+              (sum, r) => sum + (r.run_time_min_per_unit ?? 0) / 60,
+              0,
+            ) * yieldFactor
+          : 0;
+
+      const machineHoursPerUnit =
+        volume > 0
+          ? productRouting.reduce(
+              (sum, r) =>
+                sum +
+                (r.machine_hours_per_unit ??
+                  (r.run_time_min_per_unit ?? 0) / 60),
+              0,
+            ) * yieldFactor
+          : 0;
+
+      return {
+        productId: p.id,
+        productName: p.name,
+        volume,
+        price,
+        revenue: revenueValue,
+        materialCostPerUnit,
+        materialMarginPerUnit,
+        materialMarginPct,
+        revenueSharePct,
+        laborHoursPerUnit,
+        machineHoursPerUnit,
+      };
+    }),
+  }));
 
   // ---- labor ----
   const useRouting =
@@ -707,6 +793,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     costOfEquityPct: wacc?.costOfEquityPct ?? null,
     fcff,
     fcfe,
+    productMetrics,
     balance,
     totals: {
       revenue: sum(revenue),

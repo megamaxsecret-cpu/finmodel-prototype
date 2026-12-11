@@ -1,27 +1,6 @@
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { fmt, yearsOf } from '../utils';
 
-export function ProductsSection({ project }: SectionProps) {
-  return (
-    <SectionShell
-      title="Продукты"
-      hint="Номенклатура. Базовая цена редактируется во вкладке «Цены»."
-    >
-      <ReadOnlyTable
-        headers={['Код', 'Название', 'UoM', 'Базовая цена', 'Индекс', 'Объём 2026']}
-        rows={project.products.map((p) => [
-          p.id,
-          p.name,
-          p.uom,
-          p.base_price,
-          p.price_index,
-          p.volume_good[0] ?? 0,
-        ])}
-      />
-    </SectionShell>
-  );
-}
-
 export function RoutingSection({ project }: SectionProps) {
   const routing = project.routing ?? [];
   return (

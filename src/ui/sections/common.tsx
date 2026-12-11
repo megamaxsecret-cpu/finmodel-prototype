@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import type { SampleProject } from '../../types';
+import type { EngineResult, SampleProject } from '../../types';
 import { fmt } from '../utils';
 
 export interface SectionProps {
   project: SampleProject;
   update: (fn: (p: SampleProject) => void) => void;
+  result?: EngineResult;
 }
 
 export function SectionShell({

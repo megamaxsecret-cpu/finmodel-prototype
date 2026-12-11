@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ComponentType } from 'react';
-import type { SampleProject } from '../types';
+import type { EngineResult, SampleProject } from '../types';
 import {
   CapexSection,
   MacroSection,
@@ -16,7 +16,6 @@ import {
   LaunchSection,
   OtherSection,
   OverheadSection,
-  ProductsSection,
   RoutingSection,
   SgaSection,
   TaxesSection,
@@ -25,11 +24,13 @@ import {
   WorkingCapitalSection,
 } from './sections/ReadOnlySections';
 import { MaterialsSection } from './sections/MaterialsSection';
+import { ProductsSection } from './sections/ProductsSection';
 import type { SectionProps } from './sections/common';
 
 interface Props {
   project: SampleProject;
   update: (fn: (p: SampleProject) => void) => void;
+  result: EngineResult;
 }
 
 interface NavItem {
@@ -91,7 +92,7 @@ const groups: NavGroup[] = [
   },
 ];
 
-export function InputsPanel({ project, update }: Props) {
+export function InputsPanel({ project, update, result }: Props) {
   const [active, setActive] = useState('project');
   const allItems = groups.flatMap((g) => g.items);
   const Active = allItems.find((item) => item.id === active)?.component ?? ProjectSection;
@@ -116,7 +117,7 @@ export function InputsPanel({ project, update }: Props) {
       </aside>
 
       <div className="input-content">
-        <Active project={project} update={update} />
+        <Active project={project} update={update} result={result} />
       </div>
     </div>
   );
