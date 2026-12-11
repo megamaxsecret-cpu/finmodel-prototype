@@ -21,6 +21,7 @@
 | `docs/data-model.md` | Полная модель данных: справочники, 26 блоков ввода, связи |
 | `docs/calc-chain.md` | Пошаговая цепочка расчёта с формулами |
 | `docs/prototype-plan.md` | Скоуп, архитектура, milestones, первые шаги |
+| `docs/ui-standards.md` | Стандарт типовых иконок и действий таблиц |
 | `schema/schema.sql` | DDL-черновик хранилища |
 | `data/sample-project.json` | Эталонный пример проекта для движка и тестов |
 

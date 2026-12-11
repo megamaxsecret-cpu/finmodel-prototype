@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
 
+// Standard table actions: checkbox / copy / delete.
+// Before adding new table actions, see docs/ui-standards.md.
+
 export interface GridColumn {
   field: string;
   header: string;
