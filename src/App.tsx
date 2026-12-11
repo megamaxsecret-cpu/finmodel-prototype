@@ -4,13 +4,14 @@ import { runModel } from './engine';
 import type { SampleProject } from './types';
 import { InputsPanel } from './ui/InputsPanel';
 import { ReportsPanel } from './ui/ReportsPanel';
+import { TechnicalPanel } from './ui/TechnicalPanel';
 import { yearsOf } from './ui/utils';
 
 const initial = sampleData as unknown as SampleProject;
 
 export default function App() {
   const [project, setProject] = useState<SampleProject>(() => structuredClone(initial));
-  const [tab, setTab] = useState<'reports' | 'inputs'>('reports');
+  const [tab, setTab] = useState<'reports' | 'inputs' | 'technical'>('reports');
   const [scenarioId, setScenarioId] = useState('base');
 
   const result = useMemo(() => runModel(project, scenarioId), [project, scenarioId]);
@@ -60,6 +61,12 @@ export default function App() {
             Ввод данных
           </button>
           <button
+            className={tab === 'technical' ? 'active' : ''}
+            onClick={() => setTab('technical')}
+          >
+            Техническая
+          </button>
+          <button
             className="ghost"
             onClick={() => {
               setProject(structuredClone(initial));
@@ -73,8 +80,10 @@ export default function App() {
 
       {tab === 'reports' ? (
         <ReportsPanel result={result} />
-      ) : (
+      ) : tab === 'inputs' ? (
         <InputsPanel project={project} update={update} />
+      ) : (
+        <TechnicalPanel />
       )}
     </div>
   );

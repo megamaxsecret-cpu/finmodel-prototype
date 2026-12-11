@@ -355,6 +355,62 @@ td.neg {
   }
 }
 
+.technical-head {
+  margin-bottom: 18px;
+}
+
+.technical-head h2 {
+  margin: 0 0 6px;
+}
+
+.technical-head input {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.term-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 10px;
+}
+
+.term {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px;
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.term-abbr {
+  font-weight: 700;
+  color: #1d4ed8;
+  font-size: 13px;
+}
+
+.term-full {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.term-desc {
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+  .term {
+    grid-template-columns: 1fr;
+  }
+}
+
 .input-section {
   background: #fff;
   border: 1px solid #e5e7eb;
