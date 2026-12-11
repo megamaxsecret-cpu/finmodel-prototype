@@ -25,6 +25,19 @@ interface Props {
   height?: number;
 }
 
+function SelectionCellRenderer(params: { data?: GridRow }) {
+  return (
+    <span className="row-select" title="Выбрать продукт">
+      <input
+        type="checkbox"
+        checked={params.data?.__selected === 1}
+        readOnly
+        tabIndex={-1}
+      />
+    </span>
+  );
+}
+
 function DuplicateCellRenderer() {
   return (
     <span className="icon-action" title="Дублировать">
@@ -93,17 +106,21 @@ export function InputGrid({
         cellEditor: c.options ? 'agSelectCellEditor' : undefined,
         cellEditorParams: c.options ? { values: c.options } : undefined,
         cellClass:
-          c.field === '__delete'
-            ? 'action-cell'
-            : c.field === '__duplicate'
-              ? 'duplicate-cell'
-              : undefined,
-        cellRenderer:
-          c.field === '__duplicate'
-            ? DuplicateCellRenderer
+          c.field === '__select'
+            ? 'select-cell'
             : c.field === '__delete'
-              ? DeleteCellRenderer
-              : undefined,
+              ? 'action-cell'
+              : c.field === '__duplicate'
+                ? 'duplicate-cell'
+                : undefined,
+        cellRenderer:
+          c.field === '__select'
+            ? SelectionCellRenderer
+            : c.field === '__duplicate'
+              ? DuplicateCellRenderer
+              : c.field === '__delete'
+                ? DeleteCellRenderer
+                : undefined,
       })),
     [columns],
   );

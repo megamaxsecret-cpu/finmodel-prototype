@@ -44,6 +44,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
 
   const rows: GridRow[] = project.products.map((p) => ({
     id: p.id,
+    __selected: selected?.id === p.id ? 1 : 0,
     code: p.id,
     name: p.name,
     customer: p.customer ?? '',
@@ -62,6 +63,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   }));
 
   const columns: GridColumn[] = [
+    { field: '__select', header: '', width: 48, minWidth: 40 },
     { field: 'code', header: 'Код', width: 70, minWidth: 50 },
     { field: 'name', header: 'Название', editable: true, width: 150 },
     { field: 'customer', header: 'Заказчик', editable: true, width: 145 },
@@ -210,7 +212,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   };
 
   const onClick = (id: string, field: string) => {
-    if (field === '__duplicate') duplicateProduct(id);
+    if (field === '__select') setSelectedId(id);
+    else if (field === '__duplicate') duplicateProduct(id);
     else if (field === '__delete') deleteProduct(id);
   };
 
@@ -233,22 +236,9 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Продукты"
-      hint="Паспорт продукта, проверки и сводка Product 360. Дублировать и удалять можно иконками в строке продукта."
+      hint="Отметьте строку чекбоксом, затем примените «Дублировать выбранный» или «Архивировать». Дублировать и удалять можно и иконками в строке."
     >
       <div className="toolbar">
-        <label className="inline-field">
-          Продукт:
-          <select
-            value={selected?.id ?? ''}
-            onChange={(e) => setSelectedId(e.target.value)}
-          >
-            {project.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
         <button onClick={addProduct}>Добавить</button>
         <button onClick={() => duplicateProduct(selected?.id)} disabled={!selected}>
           Дублировать выбранный
