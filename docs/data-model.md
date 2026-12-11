@@ -258,6 +258,7 @@ revenue, direct_cost, currency, vat_included, recognition
 | `useful_life_years` | int | |
 | `salvage_value` | numeric | |
 | `commissioning_year` | int | начало амортизации |
+| `payments` | json | график платежей по годам (оснастка) |
 | `vat_recoverable` | bool | |
 | `grant_financed` | bool | |
 | `notes` | text | |

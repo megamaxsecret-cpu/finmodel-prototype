@@ -538,8 +538,18 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const contingencyRate = input.contingency.capex_pct / 100;
   const capex = new Array<number>(n).fill(0);
   for (const c of input.capex) {
-    const i = iy(c.year);
-    if (i >= 0 && i < n) capex[i] += c.amount * capexMul;
+    const hasPaymentSchedule =
+      c.payments != null && Object.values(c.payments).some((v) => v !== 0);
+
+    if (hasPaymentSchedule) {
+      for (let i = 0; i < n; i++) {
+        const payment = c.payments?.[String(years[i])] ?? 0;
+        if (payment !== 0) capex[i] += payment * capexMul;
+      }
+    } else {
+      const i = iy(c.year);
+      if (i >= 0 && i < n) capex[i] += c.amount * capexMul;
+    }
   }
   const contingency = capex.map((v) => v * contingencyRate);
 

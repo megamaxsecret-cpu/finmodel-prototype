@@ -189,6 +189,7 @@ export interface CapexItem {
   amount: number;
   life: number;
   commissioning_year: number;
+  payments?: Record<string, number>;
 }
 
 export interface DebtTranche {
