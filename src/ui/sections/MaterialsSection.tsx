@@ -4,10 +4,15 @@ import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 
 export function MaterialsSection({ project, update }: SectionProps) {
   const [bomProduct, setBomProduct] = useState(project.products[0]?.id ?? '');
+  const [sourceBomProduct, setSourceBomProduct] = useState(
+    project.products.find((p) => p.id !== (project.products[0]?.id ?? ''))?.id ??
+      '',
+  );
   const [selectedMaterialId, setSelectedMaterialId] = useState(
     project.materials[0]?.id ?? '',
   );
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const selectedMaterial =
     project.materials.find((m) => m.id === selectedMaterialId) ??
@@ -218,6 +223,31 @@ export function MaterialsSection({ project, update }: SectionProps) {
       });
     });
     setError(null);
+    setNotice(null);
+  };
+
+  const sourceOptions = project.products.filter((p) => p.id !== bomProduct);
+  const effectiveSourceId = sourceOptions.some(
+    (p) => p.id === sourceBomProduct,
+  )
+    ? sourceBomProduct
+    : (sourceOptions[0]?.id ?? '');
+
+  const copyBom = () => {
+    const source = project.products.find((p) => p.id === effectiveSourceId);
+    const target = project.products.find((p) => p.id === bomProduct);
+    if (!source || !target || source.id === target.id) return;
+
+    const confirmed = window.confirm(
+      `Заменить БОМ продукта «${target.name}» БОМом продукта «${source.name}»?`,
+    );
+    if (!confirmed) return;
+
+    update((p) => {
+      p.bom[target.id] = structuredClone(p.bom[source.id] ?? []);
+    });
+    setError(null);
+    setNotice(`БОМ скопирован из «${source.name}».`);
   };
 
   return (
@@ -263,6 +293,24 @@ export function MaterialsSection({ project, update }: SectionProps) {
           </select>
         </label>
         <button onClick={addBomRow}>Добавить строку</button>
+        <label className="inline-field">
+          Скопировать из:
+          <select
+            value={effectiveSourceId}
+            onChange={(e) => setSourceBomProduct(e.target.value)}
+            disabled={sourceOptions.length === 0}
+          >
+            {sourceOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={copyBom} disabled={!effectiveSourceId}>
+          Скопировать БОМ
+        </button>
+        {notice && <span className="muted small">{notice}</span>}
       </div>
 
       <InputGrid
