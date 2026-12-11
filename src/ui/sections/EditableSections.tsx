@@ -1,4 +1,4 @@
-import type { PayrollRole } from '../../types';
+import { useState } from 'react';
 import {
   InputGrid,
   type CellPaste,
@@ -319,71 +319,200 @@ export function MacroSection({ project, update }: SectionProps) {
   );
 }
 
+const PAYROLL_GROUPS = [
+  { id: 'direct', label: 'Прямой' },
+  { id: 'indirect', label: 'Косвенный' },
+  { id: 'sga', label: 'АУП' },
+] as const;
+
+type PayrollGroupId = (typeof PAYROLL_GROUPS)[number]['id'];
+
 export function PersonnelSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
+  const [group, setGroup] = useState<PayrollGroupId>('direct');
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
-  const rows: GridRow[] = [];
-  const addRoles = (roles: PayrollRole[], group: string) => {
-    for (const role of roles) {
-      const row: GridRow = {
-        id: `${group}-${role.role}`,
-        role: role.role,
-        group,
-        salary: role.monthly_salary,
-      };
-      years.forEach((y, i) => {
-        row[`h${y}`] = role.headcount[i] ?? 0;
-      });
-      rows.push(row);
-    }
-  };
-  addRoles(project.payroll.direct, 'direct');
-  addRoles(project.payroll.indirect, 'indirect');
-  addRoles(project.payroll.sga, 'sga');
+  const roles = project.payroll[group];
+  const selectedRole = roles[selectedIndex];
+
+  const rows: GridRow[] = roles.map((role, index) => {
+    const row: GridRow = {
+      id: `${group}|${index}`,
+      __selected: index === selectedIndex ? 1 : 0,
+      role: role.role,
+      salary: role.monthly_salary,
+      social_pct: role.social_pct,
+      allocation_pct: role.allocation_pct ?? 100,
+      __duplicate: '',
+      __delete: '',
+    };
+    years.forEach((y, i) => {
+      row[`h${y}`] = role.headcount[i] ?? 0;
+    });
+    return row;
+  });
 
   const columns: GridColumn[] = [
-    { field: 'role', header: 'Роль', width: 150 },
-    { field: 'group', header: 'Группа', width: 110 },
-    { field: 'salary', header: 'Оклад/мес', editable: true, numeric: true, width: 120 },
+    { field: '__select', header: '', width: 48, minWidth: 40 },
+    { field: 'role', header: 'Роль', editable: true, width: 190 },
+    {
+      field: 'salary',
+      header: 'Оклад/мес',
+      editable: true,
+      numeric: true,
+      width: 120,
+    },
+    {
+      field: 'social_pct',
+      header: 'Соц. взносы, %',
+      editable: true,
+      numeric: true,
+      width: 140,
+    },
+    {
+      field: 'allocation_pct',
+      header: 'Распределение, %',
+      editable: true,
+      numeric: true,
+      width: 150,
+    },
     ...years.map((y) => ({
       field: `h${y}`,
       header: String(y),
       editable: true,
       numeric: true,
-      width: 100,
+      width: 95,
     })),
+    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
+    { field: '__delete', header: '', width: 60, minWidth: 40 },
   ];
 
-  const onChange = (id: string, field: string, value: unknown) => {
-    const [group, ...rest] = id.split('-');
-    const roleName = rest.join('-');
-    const year = Number(field.slice(1));
+  const onChange = (rowId: string, field: string, value: unknown) => {
+    const [groupId, indexStr] = rowId.split('|');
+    const index = Number(indexStr);
     update((p) => {
-      const roles =
-        group === 'direct'
-          ? p.payroll.direct
-          : group === 'indirect'
-            ? p.payroll.indirect
-            : p.payroll.sga;
-      const role = roles.find((r) => r.role === roleName);
+      const list = p.payroll[groupId as PayrollGroupId];
+      const role = list[index];
       if (!role) return;
-      if (field === 'salary') {
-        role.monthly_salary = Number(value);
-      } else if (field.startsWith('h')) {
-        const idx = year - p.project.start_year;
-        if (idx >= 0 && idx < role.headcount.length) {
+
+      if (field === 'role') role.role = String(value);
+      else if (field === 'salary') role.monthly_salary = Number(value);
+      else if (field === 'social_pct') role.social_pct = Number(value);
+      else if (field === 'allocation_pct') role.allocation_pct = Number(value);
+      else if (field.startsWith('h')) {
+        const idx = Number(field.slice(1)) - p.project.start_year;
+        if (idx >= 0 && idx < years.length) {
           role.headcount[idx] = Number(value);
         }
       }
     });
   };
 
+  const addRole = () => {
+    const index = roles.length;
+    update((p) => {
+      p.payroll[group].push({
+        role: `Новая роль ${index + 1}`,
+        headcount: years.map(() => 0),
+        monthly_salary: 0,
+        social_pct: 30,
+        allocation_pct: 100,
+      });
+    });
+    setSelectedIndex(index);
+  };
+
+  const duplicateRole = (rowId: string) => {
+    const [, indexStr] = rowId.split('|');
+    const source = roles[Number(indexStr)];
+    if (!source) return;
+
+    const newIndex = roles.length;
+    update((p) => {
+      p.payroll[group].push({
+        ...structuredClone(source),
+        role: `${source.role} (копия)`,
+      });
+    });
+    setSelectedIndex(newIndex);
+  };
+
+  const deleteRole = (rowId: string) => {
+    const [, indexStr] = rowId.split('|');
+    const index = Number(indexStr);
+    if (!roles[index]) return;
+
+    update((p) => {
+      p.payroll[group].splice(index, 1);
+    });
+    setSelectedIndex(0);
+  };
+
+  const onClick = (rowId: string, field: string) => {
+    if (field === '__select') {
+      setSelectedIndex(Number(rowId.split('|')[1]));
+    } else if (field === '__duplicate') {
+      duplicateRole(rowId);
+    } else if (field === '__delete') {
+      deleteRole(rowId);
+    }
+  };
+
   return (
     <SectionShell
       title="Персонал"
-      hint="Численность по годам и оклад в месяц (тыс. руб.). Страховые взносы — 30%."
+      hint="Численность по годам, оклад в месяц (тыс. руб.), страховые взносы и распределение — по каждой роли."
     >
-      <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={320} />
+      <div className="toolbar">
+        <label className="inline-field">
+          Группа:
+          <select
+            value={group}
+            onChange={(e) => {
+              setGroup(e.target.value as PayrollGroupId);
+              setSelectedIndex(0);
+            }}
+          >
+            {PAYROLL_GROUPS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={addRole}>Добавить роль</button>
+        <button
+          onClick={() => duplicateRole(selectedRole ? `${group}|${selectedIndex}` : '')}
+          disabled={!selectedRole}
+        >
+          Дублировать выбранную
+        </button>
+        <button
+          onClick={() => deleteRole(selectedRole ? `${group}|${selectedIndex}` : '')}
+          disabled={!selectedRole}
+        >
+          Удалить выбранную
+        </button>
+      </div>
+
+      <InputGrid
+        rows={rows}
+        columns={columns}
+        onCellChange={onChange}
+        onCellClicked={onClick}
+        height={320}
+      />
+
+      <p className="muted small">
+        Оклад индексируется по индикатору <code>WAGE_INDEX</code> из раздела
+        «Макро». Распределение — доля роли, относимая на проект (100% — вся).
+        {project.project.labor_method === 'routing' &&
+          ' Для прямого труда выбран метод по техпроцессу, поэтому прямой ФОТ в расчёте не используется.'}
+      </p>
+
+      {roles.length === 0 && (
+        <p className="muted small">В этой группе пока нет ролей.</p>
+      )}
     </SectionShell>
   );
 }

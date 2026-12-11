@@ -133,17 +133,17 @@
 
   "payroll": {
     "direct": [
-      { "role": "operators", "headcount": [40, 44, 48, 50, 50, 50, 50, 50, 50, 50],
+      { "role": "Операторы", "headcount": [40, 44, 48, 50, 50, 50, 50, 50, 50, 50],
         "monthly_salary": 80, "social_pct": 30 }
     ],
     "indirect": [
-      { "role": "support", "headcount": [10, 10, 11, 11, 11, 11, 11, 11, 11, 11],
+      { "role": "Вспомогательный персонал", "headcount": [10, 10, 11, 11, 11, 11, 11, 11, 11, 11],
         "monthly_salary": 90, "social_pct": 30, "allocation_pct": 100 }
     ],
     "sga": [
-      { "role": "commercial", "headcount": [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
+      { "role": "Коммерческий персонал", "headcount": [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
         "monthly_salary": 120, "social_pct": 30, "allocation_pct": 100 },
-      { "role": "admin", "headcount": [9, 9, 10, 10, 10, 10, 10, 10, 10, 10],
+      { "role": "Административный персонал", "headcount": [9, 9, 10, 10, 10, 10, 10, 10, 10, 10],
         "monthly_salary": 110, "social_pct": 30, "allocation_pct": 100 }
     ]
   },

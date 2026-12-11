@@ -95,9 +95,12 @@ material_price[m,y] = base_price[m]
 
 Вариант A (по численности):
 ```
-direct_labor[y] = Σ_roles headcount[y] * monthly_salary * 12
-                  * (1 + social_pct/100) * wage_index[y]
+labor_cost[y] = Σ_roles headcount[y] * monthly_salary * 12
+                * (1 + social_pct/100) * wage_index[y]
+                * allocation_pct/100
 ```
+Группы ролей: `direct` → прямой труд в COGS, `indirect` →
+производственные накладные, `sga` → коммерческие и административные.
 Вариант B (по техпроцессу):
 ```
 hours[y] = Σ_p Σ_ops run_time_min_per_unit * volume_gross[p,y] / 60
