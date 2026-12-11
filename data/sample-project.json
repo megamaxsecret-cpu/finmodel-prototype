@@ -46,6 +46,14 @@
       "uom": "pcs",
       "base_price": 5.0,
       "price_index": "CPI",
+      "price_rule": {
+        "index_indicator": "CPI",
+        "fx_currency": "RUB",
+        "inflatable_share_pct": 100,
+        "fx_share_pct": 0,
+        "discount_base_pct": 100,
+        "discounts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
       "product_group": "Widgets",
       "customer": "ООО «Альфа»",
       "part_number": "WA-001",
@@ -67,6 +75,14 @@
       "uom": "pcs",
       "base_price": 12.0,
       "price_index": "CPI",
+      "price_rule": {
+        "index_indicator": "CPI",
+        "fx_currency": "RUB",
+        "inflatable_share_pct": 100,
+        "fx_share_pct": 0,
+        "discount_base_pct": 100,
+        "discounts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
       "product_group": "Widgets",
       "customer": "ООО «Бета»",
       "part_number": "WB-002",

@@ -5,7 +5,6 @@ import {
   CapexSection,
   MacroSection,
   PersonnelSection,
-  PricesSection,
   ProjectSection,
   VolumesSection,
   WaccSection,
@@ -26,6 +25,7 @@ import {
 import { MaterialsSection } from './sections/MaterialsSection';
 import { ProductsSection } from './sections/ProductsSection';
 import { CapacitySection } from './sections/CapacitySection';
+import { PricesSection } from './sections/PricesSection';
 import type { SectionProps } from './sections/common';
 
 interface Props {

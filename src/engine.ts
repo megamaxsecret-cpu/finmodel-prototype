@@ -44,6 +44,60 @@ function fxRate(input: SampleProject, currency: string, i: number): number {
   return 1;
 }
 
+interface PricePoint {
+  gross: number;
+  net: number;
+  discountPct: number;
+  discountAmount: number;
+  indexFactor: number;
+  fxFactor: number;
+}
+
+function buildPriceSeries(
+  input: SampleProject,
+  product: Product,
+  priceMul: number,
+  n: number,
+): PricePoint[] {
+  const rule = product.price_rule;
+  const indexCode = rule?.index_indicator ?? product.price_index;
+  const indexFactors = cumulativeFactor(input.macro[indexCode], n);
+
+  const projectCurrency = input.project.currency;
+  const fxCurrency = rule?.fx_currency ?? projectCurrency;
+  const fxCode = rule?.fx_indicator ?? `${fxCurrency}_${projectCurrency}`;
+  const fxSeries =
+    fxCurrency === projectCurrency
+      ? new Array<number>(n).fill(1)
+      : (input.macro[fxCode] ?? new Array<number>(n).fill(1));
+  const baseFx = rule?.base_fx_rate ?? fxSeries[0] ?? 1;
+
+  const inflatable = (rule?.inflatable_share_pct ?? 100) / 100;
+  const fxShare = (rule?.fx_share_pct ?? 0) / 100;
+  const fixed = Math.max(0, 1 - inflatable - fxShare);
+  const discountBase = (rule?.discount_base_pct ?? 100) / 100;
+
+  return Array.from({ length: n }, (_, i) => {
+    const indexFactor = indexFactors[i] ?? 1;
+    const fxFactor = baseFx > 0 ? (fxSeries[i] ?? baseFx) / baseFx : 1;
+    const gross =
+      product.base_price *
+      priceMul *
+      (inflatable * indexFactor + fxShare * fxFactor + fixed);
+    const discountPct = rule?.discounts?.[i] ?? 0;
+    const discountAmount = gross * discountBase * (discountPct / 100);
+
+    return {
+      gross,
+      net: gross - discountAmount,
+      discountPct,
+      discountAmount,
+      indexFactor,
+      fxFactor,
+    };
+  });
+}
+
 function lifecycleVolume(
   input: SampleProject,
   product: Product,
@@ -238,12 +292,15 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const cpiFactor = cumulativeFactor(input.macro['CPI'], n);
   const wageFactor = cumulativeFactor(input.macro['WAGE_INDEX'], n);
 
-  // ---- prices (scenario price multiplier applied to the base price) ----
+  // ---- prices (index / FX / discount rule) ----
+  const pricePointsByProduct = new Map<string, PricePoint[]>();
   const priceByProduct = new Map<string, number[]>();
   for (const p of input.products) {
+    const points = buildPriceSeries(input, p, priceMul, n);
+    pricePointsByProduct.set(p.id, points);
     priceByProduct.set(
       p.id,
-      indexedSeries(p.base_price * priceMul, input.macro[p.price_index], n),
+      points.map((point) => point.net),
     );
   }
 
@@ -344,7 +401,8 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     year,
     products: input.products.map((p) => {
       const volume = lifecycleVolume(input, p, year, i, volumeMul);
-      const price = priceByProduct.get(p.id)![i];
+      const pricePoint = pricePointsByProduct.get(p.id)![i];
+      const price = pricePoint.net;
       const revenueValue = productRevenue.get(p.id)![i];
       const materialValue = productMaterialCost.get(p.id)![i];
       const materialCostPerUnit = volume > 0 ? materialValue / volume : 0;
@@ -380,6 +438,11 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
         productName: p.name,
         volume,
         price,
+        grossPrice: pricePoint.gross,
+        discountPct: pricePoint.discountPct,
+        discountAmount: pricePoint.discountAmount,
+        indexFactor: pricePoint.indexFactor,
+        fxFactor: pricePoint.fxFactor,
         revenue: revenueValue,
         materialCostPerUnit,
         materialMarginPerUnit,

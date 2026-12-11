@@ -145,6 +145,30 @@ describe('sample project', () => {
     expect(archived.rows[0].revenue).toBeCloseTo(285000, 1);
   });
 
+  it('applies mixed index, FX and discount price rule', () => {
+    const priced = structuredClone(input);
+    const p1 = priced.products.find((p) => p.id === 'P1')!;
+    p1.price_rule = {
+      index_indicator: 'CPI',
+      fx_currency: 'USD',
+      inflatable_share_pct: 50,
+      fx_share_pct: 50,
+      discount_base_pct: 50,
+      discounts: [0, 10, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
+
+    const pricedResult = runModel(priced);
+    const y2027 = pricedResult.productMetrics
+      .find((m) => m.year === 2027)!
+      .products.find((p) => p.productId === 'P1')!;
+
+    const gross = 5 * (0.5 * 1.04 + 0.5 * (92 / 90));
+    expect(y2027.grossPrice).toBeCloseTo(gross, 4);
+    expect(y2027.discountPct).toBeCloseTo(10, 4);
+    expect(y2027.discountAmount).toBeCloseTo(gross * 0.5 * 0.1, 4);
+    expect(y2027.price).toBeCloseTo(gross * 0.95, 4);
+  });
+
   it('produces a balanced balance sheet every year', () => {
     for (const b of result.balance) {
       expect(Math.abs(b.check)).toBeLessThan(1e-6);

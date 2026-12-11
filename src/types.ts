@@ -71,12 +71,24 @@ export interface RoutingItem {
   machine_hours_per_unit: number;
 }
 
+export interface PriceRule {
+  index_indicator?: string;
+  fx_currency?: string;
+  fx_indicator?: string;
+  base_fx_rate?: number;
+  inflatable_share_pct: number;
+  fx_share_pct: number;
+  discount_base_pct: number;
+  discounts: number[];
+}
+
 export interface Product {
   id: string;
   name: string;
   uom: string;
   base_price: number;
   price_index: string;
+  price_rule?: PriceRule;
   capacity: number[];
   volume_good: number[];
   probability_factor_pct: number[];
@@ -98,6 +110,11 @@ export interface ProductMetric {
   productName: string;
   volume: number;
   price: number;
+  grossPrice: number;
+  discountPct: number;
+  discountAmount: number;
+  indexFactor: number;
+  fxFactor: number;
   revenue: number;
   materialCostPerUnit: number;
   materialMarginPerUnit: number;

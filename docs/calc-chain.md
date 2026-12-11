@@ -20,11 +20,27 @@ discount    = project_discount + discount_rate_delta_pct
 ## 1. Цена
 
 ```
-price[p,y] = base_price[p] * Π_{k=base_year+1..y} (1 + index_price[k])
+index_factor[y] = Π (1 + index[k] / 100)
+fx_factor[y]    = fx_rate[y] / fx_rate[base_year]
+
+gross_price[y] = base_price
+               * (inflatable_share * index_factor[y]
+                + fx_share * fx_factor[y]
+                + fixed_share)
+
+discount_amount[y] = gross_price[y] * discount_base * discount_pct[y] / 100
+price[y]           = gross_price[y] - discount_amount[y]
 ```
-- индекс — из `indexation_rule` (CPI/PPI/FX/фикс);
-- применяются `floor_pct` / `cap_pct`;
-- цена 2026 = базовая, индексация начинается со следующего года.
+
+- `inflatable_share` — доля базовой цены, индексируемая;
+- `fx_share` — доля, зависящая от курса;
+- `fixed_share = 1 − inflatable_share − fx_share` (не ниже 0);
+- `discount_base` — доля цены, от которой считается скидка;
+- `discount_pct[y]` — обещанная скидка по годам;
+- `fx_rate[base_year]` берётся из макропоказателей, если не задан override;
+- сценарный множитель цены применяется к gross price;
+- если правило не задано: 100% инфлируемая доля, 0% FX, 0% скидка —
+  поведение совпадает с простой индексацией.
 
 ## 2. Объём
 

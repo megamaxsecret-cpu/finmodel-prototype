@@ -52,7 +52,7 @@ terminal value, условия грантов).
 | Справочник | Ключевые поля |
 |---|---|
 | `projects` | id, name, currency, unit, start_year, end_year, discount_rate_pct, use_wacc, status |
-| `products` | id, code, name, product_group, customer, part_number, uom, launch_year, end_year, lifecycle_stage, production_line, is_new, status, notes |
+| `products` | id, code, name, product_group, customer, part_number, uom, base_price, price_index, price_rule, launch_year, end_year, lifecycle_stage, production_line, is_new, status, notes |
 | `materials` | id, code, name, uom, category, base_price, currency, index |
 | `cost_elements` | id, code, name, group, pl_line, cf_line, behavior (fixed/variable/semi), allocation_driver, is_capex, is_cash |
 | `cost_centers` | id, code, name, type (production/support/commercial/admin), parent_id |
@@ -101,8 +101,14 @@ terminal value, условия грантов).
 
 ### 1. Номенклатура — `products`
 
-`id, code, name, product_group, customer, part_number, uom, launch_year, end_year,
-lifecycle_stage, production_line, is_new, status, notes`
+`id, code, name, product_group, customer, part_number, uom, base_price,
+price_index, price_rule, launch_year, end_year, lifecycle_stage,
+production_line, is_new, status, notes`
+
+Правило цены — `price_rule`:
+
+`index_indicator, fx_currency, fx_indicator, base_fx_rate,
+inflatable_share_pct, fx_share_pct, discount_base_pct, discounts[]`
 
 Ввод: карточка + список. Валидация: уникальный code, `launch_year ≤ end_year`.
 

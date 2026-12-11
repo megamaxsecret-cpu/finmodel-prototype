@@ -215,42 +215,6 @@ export function VolumesSection({ project, update }: SectionProps) {
   );
 }
 
-export function PricesSection({ project, update }: SectionProps) {
-  const rows: GridRow[] = project.products.map((p) => ({
-    id: p.id,
-    name: p.name,
-    base_price: p.base_price,
-    price_index: p.price_index,
-  }));
-
-  const columns: GridColumn[] = [
-    { field: 'id', header: 'Код', width: 90 },
-    { field: 'name', header: 'Продукт', width: 180 },
-    { field: 'base_price', header: 'Базовая цена', editable: true, numeric: true, width: 150 },
-    { field: 'price_index', header: 'Индекс', width: 120 },
-  ];
-
-  const onChange = (id: string, field: string, value: unknown) => {
-    if (field !== 'base_price') return;
-    update((p) => {
-      const product = p.products.find((x) => x.id === id);
-      if (product) product.base_price = Number(value);
-    });
-  };
-
-  return (
-    <SectionShell
-      title="Цены и индексация"
-      hint="Цена 2026 = базовая; индексация начинается с 2027 по указанному индексу."
-    >
-      <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={220} />
-      <p className="muted small">
-        Правило пересмотра (частота, floor/cap, лаг) будет редактироваться отдельно.
-      </p>
-    </SectionShell>
-  );
-}
-
 export function MacroSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
   const macroCodes = [
