@@ -43,7 +43,12 @@ export function InputGrid({
         flex: c.width === undefined ? 1 : undefined,
         cellEditor: c.options ? 'agSelectCellEditor' : undefined,
         cellEditorParams: c.options ? { values: c.options } : undefined,
-        cellClass: c.field === '__delete' ? 'action-cell' : undefined,
+        cellClass:
+          c.field === '__delete'
+            ? 'action-cell'
+            : c.field === '__duplicate'
+              ? 'duplicate-cell'
+              : undefined,
       })),
     [columns],
   );

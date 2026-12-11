@@ -55,6 +55,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     line: p.production_line ?? '',
     is_new: p.is_new ? 'Да' : 'Нет',
     warnings: warnings(p),
+    __duplicate: 'Дублировать',
     __delete: 'Удалить',
   }));
 
@@ -88,6 +89,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       width: 80,
     },
     { field: 'warnings', header: 'Проверки', width: 200 },
+    { field: '__duplicate', header: '', width: 110 },
     { field: '__delete', header: '', width: 100 },
   ];
 
@@ -144,8 +146,9 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     setError(null);
   };
 
-  const duplicateProduct = () => {
-    if (!selected) return;
+  const duplicateProduct = (sourceId?: string) => {
+    const source = project.products.find((p) => p.id === sourceId) ?? selected;
+    if (!source) return;
 
     const numbers = project.products
       .map((p) => Number(p.id.replace(/\D/g, '')))
@@ -153,20 +156,20 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
     const id = `P${next}`;
 
-    const clone: Product = structuredClone(selected);
+    const clone: Product = structuredClone(source);
     clone.id = id;
-    clone.name = `${selected.name} (копия)`;
-    clone.capacity = selected.capacity.map(() => 0);
-    clone.volume_good = selected.volume_good.map(() => 0);
+    clone.name = `${source.name} (копия)`;
+    clone.capacity = source.capacity.map(() => 0);
+    clone.volume_good = source.volume_good.map(() => 0);
     clone.status = 'planned';
     clone.is_new = true;
 
     update((p) => {
       p.products.push(clone);
-      p.bom[id] = structuredClone(p.bom[selected.id] ?? []);
+      p.bom[id] = structuredClone(p.bom[source.id] ?? []);
 
       const sourceRouting = (p.routing ?? []).filter(
-        (r) => r.product === selected.id,
+        (r) => r.product === source.id,
       );
       p.routing = [
         ...(p.routing ?? []),
@@ -209,7 +212,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   };
 
   const onClick = (id: string, field: string) => {
-    if (field === '__delete') deleteProduct(id);
+    if (field === '__duplicate') duplicateProduct(id);
+    else if (field === '__delete') deleteProduct(id);
   };
 
   const metricRows = metricYearData
@@ -231,7 +235,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Продукты"
-      hint="Паспорт продукта, жизненный цикл, проверки и сводка Product 360. Цены и объёмы редактируются в своих вкладках."
+      hint="Паспорт продукта, жизненный цикл, проверки и сводка Product 360. Дублировать можно кнопкой в строке продукта: копируются паспорт, БОМ и техпроцесс, объёмы обнуляются."
     >
       <div className="toolbar">
         <label className="inline-field">
@@ -248,8 +252,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
           </select>
         </label>
         <button onClick={addProduct}>Добавить</button>
-        <button onClick={duplicateProduct} disabled={!selected}>
-          Дублировать
+        <button onClick={() => duplicateProduct(selected?.id)} disabled={!selected}>
+          Дублировать выбранный
         </button>
         <button onClick={archiveProduct} disabled={!selected}>
           Архивировать

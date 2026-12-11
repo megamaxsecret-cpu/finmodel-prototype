@@ -344,6 +344,13 @@ td.neg {
   text-align: center;
 }
 
+.duplicate-cell {
+  color: #1d4ed8;
+  cursor: pointer;
+  font-weight: 600;
+  text-align: center;
+}
+
 @media (max-width: 900px) {
   .inputs-layout {
     grid-template-columns: 1fr;
