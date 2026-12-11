@@ -134,6 +134,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   const yieldRows: GridRow[] = project.products.map((product) => {
     const row: GridRow = {
       id: product.id,
+      customer: product.customer ?? '',
       code: product.id,
       name: product.name,
       uom: product.uom,
@@ -145,6 +146,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   });
 
   const yieldColumns: GridColumn[] = [
+    { field: 'customer', header: 'Заказчик', width: 140 },
     ...baseProductColumns(),
     ...yearColumns('y'),
   ];
@@ -152,6 +154,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   const capacityRows: GridRow[] = project.products.map((product) => {
     const row: GridRow = {
       id: product.id,
+      customer: product.customer ?? '',
       code: product.id,
       name: product.name,
       uom: product.uom,
@@ -163,6 +166,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   });
 
   const capacityColumns: GridColumn[] = [
+    { field: 'customer', header: 'Заказчик', width: 140 },
     ...baseProductColumns(),
     ...yearColumns('c'),
   ];
