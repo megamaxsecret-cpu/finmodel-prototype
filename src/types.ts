@@ -132,6 +132,7 @@ export interface ProductMetricYear {
 export interface Material {
   id: string;
   name: string;
+  category?: string;
   uom: string;
   base_price: number;
   currency: string;

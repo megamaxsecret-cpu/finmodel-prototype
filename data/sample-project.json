@@ -107,9 +107,9 @@
   ],
 
   "materials": [
-    { "id": "M1", "name": "Steel",            "uom": "kg", "base_price": 1.2,   "currency": "RUB", "index": "PPI" },
-    { "id": "M2", "name": "Polymer",          "uom": "kg", "base_price": 0.8,   "currency": "RUB", "index": "PPI" },
-    { "id": "M3", "name": "Imported polymer", "uom": "kg", "base_price": 0.005, "currency": "USD", "index": "NONE" }
+    { "id": "M1", "name": "Steel",            "category": "Основной материал",      "uom": "kg", "base_price": 1.2,   "currency": "RUB", "index": "PPI" },
+    { "id": "M2", "name": "Polymer",          "category": "Основной материал",      "uom": "kg", "base_price": 0.8,   "currency": "RUB", "index": "PPI" },
+    { "id": "M3", "name": "Imported polymer", "category": "Закупной компонент",     "uom": "kg", "base_price": 0.005, "currency": "USD", "index": "NONE" }
   ],
 
   "bom": {

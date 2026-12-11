@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 
+const MATERIAL_CATEGORIES = [
+  'Закупной компонент',
+  'Основной материал',
+  'Вспомогательный материал',
+];
+
 export function MaterialsSection({ project, update }: SectionProps) {
   const [bomProduct, setBomProduct] = useState(project.products[0]?.id ?? '');
   const [sourceBomProduct, setSourceBomProduct] = useState(
@@ -27,6 +33,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
     id: m.id,
     __selected: selectedMaterial?.id === m.id ? 1 : 0,
     name: m.name,
+    category: m.category ?? '',
     uom: m.uom,
     currency: m.currency,
     base_price: m.base_price,
@@ -40,6 +47,13 @@ export function MaterialsSection({ project, update }: SectionProps) {
     { field: '__select', header: '', width: 48, minWidth: 40 },
     { field: 'id', header: 'Код', width: 90 },
     { field: 'name', header: 'Название', editable: true, width: 180 },
+    {
+      field: 'category',
+      header: 'Категория',
+      editable: true,
+      options: MATERIAL_CATEGORIES,
+      width: 180,
+    },
     { field: 'uom', header: 'UoM', editable: true, width: 80 },
     {
       field: 'currency',
@@ -72,6 +86,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
     id: `${bomProduct}|${index}`,
     material: b.material,
     uom: project.materials.find((m) => m.id === b.material)?.uom ?? '',
+    category: project.materials.find((m) => m.id === b.material)?.category ?? '',
     qty: b.qty,
     scrap_pct: b.scrap_pct,
     __delete: 'Удалить',
@@ -86,6 +101,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       width: 150,
     },
     { field: 'uom', header: 'UoM', width: 70 },
+    { field: 'category', header: 'Категория', width: 180 },
     { field: 'qty', header: 'Кол-во на ед.', editable: true, numeric: true, width: 140 },
     { field: 'scrap_pct', header: 'Scrap, %', editable: true, numeric: true, width: 110 },
     { field: '__delete', header: '', width: 100 },
@@ -121,6 +137,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       const material = p.materials.find((m) => m.id === id);
       if (!material) return;
       if (field === 'name') material.name = String(value);
+      else if (field === 'category') material.category = String(value);
       else if (field === 'uom') material.uom = String(value);
       else if (field === 'currency') material.currency = String(value);
       else if (field === 'base_price') material.base_price = Number(value);
@@ -204,6 +221,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       p.materials.push({
         id,
         name: `Материал ${next}`,
+        category: 'Основной материал',
         uom: 'kg',
         base_price: 0,
         currency: 'RUB',
