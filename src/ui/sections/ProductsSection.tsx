@@ -46,6 +46,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     id: p.id,
     code: p.id,
     name: p.name,
+    customer: p.customer ?? '',
+    part_number: p.part_number ?? '',
     group: p.product_group ?? '',
     uom: p.uom,
     status: p.status ?? 'active',
@@ -62,6 +64,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   const columns: GridColumn[] = [
     { field: 'code', header: 'Код', width: 80 },
     { field: 'name', header: 'Название', editable: true, width: 180 },
+    { field: 'customer', header: 'Заказчик', editable: true, width: 170 },
+    { field: 'part_number', header: 'Номер детали', editable: true, width: 150 },
     { field: 'group', header: 'Группа', editable: true, width: 120 },
     { field: 'uom', header: 'UoM', editable: true, width: 70 },
     {
@@ -89,6 +93,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       if (!product) return;
 
       if (field === 'name') product.name = String(value);
+      else if (field === 'customer') product.customer = String(value);
+      else if (field === 'part_number') product.part_number = String(value);
       else if (field === 'group') product.product_group = String(value);
       else if (field === 'uom') product.uom = String(value);
       else if (field === 'status') {
@@ -121,6 +127,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
         yield_pct: years.map(() => 100),
         ramp_up_pct: years.map(() => 100),
         product_group: 'Новая группа',
+        customer: '',
+        part_number: '',
         status: 'planned',
         lifecycle_stage: 'R&D',
         launch_year: p.project.start_year,

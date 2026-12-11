@@ -82,6 +82,8 @@ export interface Product {
   yield_pct: number[];
   ramp_up_pct: number[];
   product_group?: string;
+  customer?: string;
+  part_number?: string;
   status?: 'active' | 'planned' | 'archived';
   lifecycle_stage?: 'R&D' | 'ramp-up' | 'mature' | 'phase-out';
   launch_year?: number;
