@@ -550,19 +550,44 @@ export function PersonnelSection({ project, update }: SectionProps) {
   );
 }
 
+const CAPEX_GROUPS = ['equipment', 'tooling', 'building', 'intangibles', 'other'];
+
+const capexNumber = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 0,
+});
+
 export function CapexSection({ project, update }: SectionProps) {
+  const [selectedId, setSelectedId] = useState(project.capex[0]?.id ?? '');
+  const selectedItem = project.capex.find((c) => c.id === selectedId);
+
+  const contingencyRate = project.contingency.capex_pct / 100;
+  const annualDepreciation = (amount: number, life: number) =>
+    life > 0 ? (amount * (1 + contingencyRate)) / life : 0;
+
   const rows: GridRow[] = project.capex.map((c) => ({
     id: c.id,
+    __selected: c.id === selectedId ? 1 : 0,
     asset: c.asset,
     group: c.group,
     year: c.year,
+    commissioning_year: c.commissioning_year ?? c.year,
     amount: c.amount,
     life: c.life,
+    depreciation_year: annualDepreciation(c.amount, c.life),
+    __duplicate: '',
+    __delete: '',
   }));
 
   const columns: GridColumn[] = [
-    { field: 'asset', header: 'Актив', width: 160 },
-    { field: 'group', header: 'Группа', editable: true, width: 120 },
+    { field: '__select', header: '', width: 48, minWidth: 40 },
+    { field: 'asset', header: 'Актив', editable: true, width: 190 },
+    {
+      field: 'group',
+      header: 'Группа',
+      editable: true,
+      width: 130,
+      options: CAPEX_GROUPS,
+    },
     {
       field: 'year',
       header: 'Год',
@@ -571,8 +596,31 @@ export function CapexSection({ project, update }: SectionProps) {
       width: 90,
       groupDigits: false,
     },
+    {
+      field: 'commissioning_year',
+      header: 'Ввод в экспл.',
+      editable: true,
+      numeric: true,
+      width: 120,
+      groupDigits: false,
+    },
     { field: 'amount', header: 'Сумма', editable: true, numeric: true, width: 130 },
-    { field: 'life', header: 'Срок', editable: true, numeric: true, width: 90 },
+    {
+      field: 'life',
+      header: 'Срок, лет',
+      editable: true,
+      numeric: true,
+      width: 100,
+      groupDigits: false,
+    },
+    {
+      field: 'depreciation_year',
+      header: 'Амортизация/год',
+      numeric: true,
+      width: 150,
+    },
+    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
+    { field: '__delete', header: '', width: 60, minWidth: 40 },
   ];
 
   const onChange = (id: string, field: string, value: unknown) => {
@@ -582,18 +630,107 @@ export function CapexSection({ project, update }: SectionProps) {
       if (field === 'asset') item.asset = String(value);
       else if (field === 'group') item.group = String(value);
       else if (field === 'year') item.year = Number(value);
+      else if (field === 'commissioning_year') item.commissioning_year = Number(value);
       else if (field === 'amount') item.amount = Number(value);
       else if (field === 'life') item.life = Number(value);
-      else if (field === 'commissioning_year') item.commissioning_year = Number(value);
     });
   };
+
+  const nextId = () => {
+    const numbers = project.capex
+      .map((c) => /^A(\d+)$/.exec(c.id)?.[1])
+      .filter((value): value is string => Boolean(value))
+      .map(Number);
+    const max = numbers.length > 0 ? Math.max(...numbers) : project.capex.length;
+    return `A${max + 1}`;
+  };
+
+  const addItem = () => {
+    const id = nextId();
+    const year = project.project.start_year;
+    update((p) => {
+      p.capex.push({
+        id,
+        asset: `Новый актив ${p.capex.length + 1}`,
+        group: 'equipment',
+        year,
+        amount: 0,
+        life: 10,
+        commissioning_year: year,
+      });
+    });
+    setSelectedId(id);
+  };
+
+  const duplicateItem = (id: string) => {
+    const source = project.capex.find((c) => c.id === id);
+    if (!source) return;
+
+    const newId = nextId();
+    update((p) => {
+      p.capex.push({
+        ...structuredClone(source),
+        id: newId,
+        asset: `${source.asset} (копия)`,
+      });
+    });
+    setSelectedId(newId);
+  };
+
+  const deleteItem = (id: string) => {
+    if (!project.capex.some((c) => c.id === id)) return;
+
+    update((p) => {
+      p.capex = p.capex.filter((c) => c.id !== id);
+    });
+    setSelectedId('');
+  };
+
+  const onClick = (id: string, field: string) => {
+    if (field === '__select') setSelectedId(id);
+    else if (field === '__duplicate') duplicateItem(id);
+    else if (field === '__delete') deleteItem(id);
+  };
+
+  const totalCapex = project.capex.reduce((sum, c) => sum + c.amount, 0);
+  const totalDepreciation = project.capex.reduce(
+    (sum, c) => sum + annualDepreciation(c.amount, c.life),
+    0,
+  );
 
   return (
     <SectionShell
       title="CAPEX и амортизация"
-      hint="Сумма и срок службы. Contingency капитализируется; амортизация считается автоматически."
+      hint="Сумма, срок службы и ввод в эксплуатацию. Contingency капитализируется; амортизация считается автоматически."
     >
-      <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={240} />
+      <div className="toolbar">
+        <button onClick={addItem}>Добавить актив</button>
+        <button
+          onClick={() => duplicateItem(selectedId)}
+          disabled={!selectedItem}
+        >
+          Дублировать выбранный
+        </button>
+        <button onClick={() => deleteItem(selectedId)} disabled={!selectedItem}>
+          Удалить выбранный
+        </button>
+      </div>
+
+      <InputGrid
+        rows={rows}
+        columns={columns}
+        onCellChange={onChange}
+        onCellClicked={onClick}
+        height={280}
+      />
+
+      <p className="muted small">
+        Итого CAPEX (база): {capexNumber.format(totalCapex)} · амортизация в
+        год: {capexNumber.format(totalDepreciation)}. Амортизация/год =
+        сумма × (1 + contingency) / срок; начинается с года ввода в
+        эксплуатацию.
+      </p>
+
       <h4 className="subhead">Политика амортизации</h4>
       <FieldList
         items={[
