@@ -258,12 +258,55 @@ export function MacroSection({ project, update }: SectionProps) {
     });
   };
 
+  const fxCurrencies = ['USD', 'EUR', 'CNY'];
+  const fxRows: GridRow[] = fxCurrencies.map((currency) => ({
+    id: currency,
+    currency,
+    base_rate:
+      project.fx_bases?.[currency] ??
+      project.macro[`${currency}_RUB`]?.[0] ??
+      0,
+  }));
+
+  const fxColumns: GridColumn[] = [
+    { field: 'currency', header: 'Валюта', width: 100 },
+    {
+      field: 'base_rate',
+      header: 'База FX, RUB за 1',
+      editable: true,
+      numeric: true,
+      width: 180,
+    },
+  ];
+
+  const onFxBaseChange = (currency: string, field: string, value: unknown) => {
+    if (field !== 'base_rate') return;
+    update((p) => {
+      p.fx_bases = {
+        ...(p.fx_bases ?? {}),
+        [currency]: Number(value),
+      };
+    });
+  };
+
   return (
     <SectionShell
       title="Макропоказатели, %"
       hint="CPI, PPI, индексация зарплат, курсы и ключевая ставка по годам."
     >
       <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={280} />
+
+      <h4 className="subhead">База FX</h4>
+      <InputGrid
+        rows={fxRows}
+        columns={fxColumns}
+        onCellChange={onFxBaseChange}
+        height={200}
+      />
+      <p className="muted small">
+        База FX используется для фактора курса в правилах цен. Если не задана —
+        берётся курс первого года.
+      </p>
     </SectionShell>
   );
 }

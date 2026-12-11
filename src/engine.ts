@@ -70,7 +70,8 @@ function buildPriceSeries(
     fxCurrency === projectCurrency
       ? new Array<number>(n).fill(1)
       : (input.macro[fxCode] ?? new Array<number>(n).fill(1));
-  const baseFx = rule?.base_fx_rate ?? fxSeries[0] ?? 1;
+  const baseFx =
+    rule?.base_fx_rate ?? input.fx_bases?.[fxCurrency] ?? fxSeries[0] ?? 1;
 
   const inflatable = (rule?.inflatable_share_pct ?? 100) / 100;
   const fxShare = (rule?.fx_share_pct ?? 0) / 100;

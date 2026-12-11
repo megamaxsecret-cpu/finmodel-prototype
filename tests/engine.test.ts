@@ -169,6 +169,32 @@ describe('sample project', () => {
     expect(y2027.price).toBeCloseTo(gross * 0.95, 4);
   });
 
+  it('uses FX base from macro settings in the price rule', () => {
+    const custom = structuredClone(input);
+    custom.fx_bases = { ...(custom.fx_bases ?? {}), USD: 80 };
+
+    const p1 = custom.products.find((p) => p.id === 'P1')!;
+    p1.price_rule = {
+      ...(p1.price_rule ?? {}),
+      index_indicator: 'CPI',
+      fx_currency: 'USD',
+      inflatable_share_pct: 50,
+      fx_share_pct: 50,
+      discount_base_pct: 100,
+      discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
+
+    const metric = runModel(custom).productMetrics
+      .find((m) => m.year === 2027)!
+      .products.find((p) => p.productId === 'P1')!;
+
+    expect(metric.fxFactor).toBeCloseTo(92 / 80, 4);
+    expect(metric.grossPrice).toBeCloseTo(
+      5 * (0.5 * 1.04 + 0.5 * (92 / 80)),
+      4,
+    );
+  });
+
   it('produces a balanced balance sheet every year', () => {
     for (const b of result.balance) {
       expect(Math.abs(b.check)).toBeLessThan(1e-6);
