@@ -4,7 +4,14 @@ import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 
 export function MaterialsSection({ project, update }: SectionProps) {
   const [bomProduct, setBomProduct] = useState(project.products[0]?.id ?? '');
+  const [selectedMaterialId, setSelectedMaterialId] = useState(
+    project.materials[0]?.id ?? '',
+  );
   const [error, setError] = useState<string | null>(null);
+
+  const selectedMaterial =
+    project.materials.find((m) => m.id === selectedMaterialId) ??
+    project.materials[0];
 
   const materialIds = project.materials.map((m) => m.id);
   const usedMaterials = new Set(
@@ -13,16 +20,19 @@ export function MaterialsSection({ project, update }: SectionProps) {
 
   const materialRows: GridRow[] = project.materials.map((m) => ({
     id: m.id,
+    __selected: selectedMaterial?.id === m.id ? 1 : 0,
     name: m.name,
     uom: m.uom,
     currency: m.currency,
     base_price: m.base_price,
     index: m.index,
     used: usedMaterials.has(m.id) ? 'Да' : 'Нет',
-    __delete: 'Удалить',
+    __duplicate: '',
+    __delete: '',
   }));
 
   const materialColumns: GridColumn[] = [
+    { field: '__select', header: '', width: 48, minWidth: 40 },
     { field: 'id', header: 'Код', width: 90 },
     { field: 'name', header: 'Название', editable: true, width: 180 },
     { field: 'uom', header: 'UoM', editable: true, width: 80 },
@@ -48,7 +58,8 @@ export function MaterialsSection({ project, update }: SectionProps) {
       width: 100,
     },
     { field: 'used', header: 'В БОМ', width: 80 },
-    { field: '__delete', header: '', width: 100 },
+    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
+    { field: '__delete', header: '', width: 60, minWidth: 40 },
   ];
 
   const bomList = project.bom[bomProduct] ?? [];
@@ -110,8 +121,8 @@ export function MaterialsSection({ project, update }: SectionProps) {
     });
   };
 
-  const onMaterialClick = (id: string, field: string) => {
-    if (field !== '__delete') return;
+  const deleteMaterial = (id: string) => {
+    if (!id) return;
     if (usedMaterials.has(id)) {
       setError(`Нельзя удалить ${id}: материал используется в БОМ`);
       return;
@@ -119,7 +130,39 @@ export function MaterialsSection({ project, update }: SectionProps) {
     update((p) => {
       p.materials = p.materials.filter((m) => m.id !== id);
     });
+    if (selectedMaterial?.id === id) {
+      setSelectedMaterialId(
+        project.materials.find((m) => m.id !== id)?.id ?? '',
+      );
+    }
     setError(null);
+  };
+
+  const duplicateMaterial = (sourceId: string) => {
+    const source = project.materials.find((m) => m.id === sourceId);
+    if (!source) return;
+
+    const numbers = project.materials
+      .map((m) => Number(m.id.replace(/\D/g, '')))
+      .filter((n) => Number.isFinite(n));
+    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
+    const id = `M${next}`;
+
+    update((p) => {
+      p.materials.push({
+        ...structuredClone(source),
+        id,
+        name: `${source.name} (копия)`,
+      });
+    });
+    setSelectedMaterialId(id);
+    setError(null);
+  };
+
+  const onMaterialClick = (id: string, field: string) => {
+    if (field === '__select') setSelectedMaterialId(id);
+    else if (field === '__duplicate') duplicateMaterial(id);
+    else if (field === '__delete') deleteMaterial(id);
   };
 
   const onBomChange = (rowId: string, field: string, value: unknown) => {
@@ -160,6 +203,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
         index: 'PPI',
       });
     });
+    setSelectedMaterialId(id);
     setError(null);
   };
 
@@ -183,6 +227,18 @@ export function MaterialsSection({ project, update }: SectionProps) {
     >
       <div className="toolbar">
         <button onClick={addMaterial}>Добавить материал</button>
+        <button
+          onClick={() => duplicateMaterial(selectedMaterial?.id ?? '')}
+          disabled={!selectedMaterial}
+        >
+          Дублировать выбранный
+        </button>
+        <button
+          onClick={() => deleteMaterial(selectedMaterial?.id ?? '')}
+          disabled={!selectedMaterial}
+        >
+          Удалить выбранный
+        </button>
         {error && <span className="error-text">{error}</span>}
       </div>
 
