@@ -72,16 +72,6 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       width: 100,
     },
     {
-      field: 'lifecycle',
-      header: 'Стадия',
-      editable: true,
-      options: ['R&D', 'ramp-up', 'mature', 'phase-out'],
-      width: 110,
-    },
-    { field: 'launch', header: 'Запуск', editable: true, numeric: true, width: 80 },
-    { field: 'end', header: 'Снятие', editable: true, numeric: true, width: 80 },
-    { field: 'line', header: 'Линия', editable: true, width: 110 },
-    {
       field: 'is_new',
       header: 'Новый',
       editable: true,
@@ -89,7 +79,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       width: 80,
     },
     { field: 'warnings', header: 'Проверки', width: 200 },
-    { field: '__duplicate', header: '', width: 110 },
+    { field: '__duplicate', header: '', width: 140 },
     { field: '__delete', header: '', width: 100 },
   ];
 
@@ -235,7 +225,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Продукты"
-      hint="Паспорт продукта, жизненный цикл, проверки и сводка Product 360. Дублировать можно кнопкой в строке продукта: копируются паспорт, БОМ и техпроцесс, объёмы обнуляются."
+      hint="Паспорт продукта, проверки и сводка Product 360. Дублировать можно кнопкой в строке продукта: копируются паспорт, БОМ и техпроцесс, объёмы обнуляются."
     >
       <div className="toolbar">
         <label className="inline-field">
