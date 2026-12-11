@@ -88,6 +88,11 @@ material_price[m,y] = base_price[m]
 
 ## 5. Прямой труд
 
+В текущей версии техпроцесс **справочный**: `use_routing_in_calc = false`,
+поэтому машино-часы и нормо-часы для расчёта = 0, а накладные
+`per_machine_hour` / `per_labor_hour` не начисляются. Формулы ниже —
+для режима, когда флаг включён.
+
 Вариант A (по численности):
 ```
 direct_labor[y] = Σ_roles headcount[y] * monthly_salary * 12

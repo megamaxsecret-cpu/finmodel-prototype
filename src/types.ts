@@ -10,6 +10,7 @@ export interface ProjectConfig {
   labor_method?: 'headcount' | 'routing';
   hourly_rate?: number;
   use_wacc?: boolean;
+  use_routing_in_calc?: boolean;
 }
 
 export interface WaccConfig {

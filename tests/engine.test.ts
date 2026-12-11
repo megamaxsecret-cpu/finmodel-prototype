@@ -57,14 +57,20 @@ describe('sample project', () => {
     expect(byYear(2026).vatNet).toBeCloseTo(14322.37, 1);
   });
 
-  it('computes machine hours from routing', () => {
+  it('computes machine hours from routing when enabled', () => {
+    const routingInput = structuredClone(input);
+    routingInput.project.use_routing_in_calc = true;
+    const routingResult = runModel(routingInput);
+
     // P1: 57000*0.8 + P2: 13800*1.2 = 62160
-    expect(byYear(2026).machineHours).toBeCloseTo(62160, 0);
+    expect(routingResult.rows[0].machineHours).toBeCloseTo(62160, 0);
+    expect(result.rows[0].machineHours).toBeCloseTo(0, 0);
   });
 
   it('supports routing-based direct labour', () => {
     const routingInput = structuredClone(input);
     routingInput.project.labor_method = 'routing';
+    routingInput.project.use_routing_in_calc = true;
     const routingResult = runModel(routingInput);
     // 62160 h * 0.65 = 40404
     expect(routingResult.rows[0].directLabor).toBeCloseTo(40404, 0);

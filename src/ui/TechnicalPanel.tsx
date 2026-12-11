@@ -316,7 +316,8 @@ const groups: TermGroup[] = [
       {
         abbr: 'Routing',
         full: 'Техпроцесс',
-        description: 'Маршрут операций с нормо-часами и машино-часами.',
+        description:
+          'Маршрут операций с нормо-часами и машино-часами. В текущей версии — справочно.',
       },
       {
         abbr: 'Probability factor',

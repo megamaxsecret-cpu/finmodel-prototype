@@ -10,7 +10,8 @@
     "scenario": "base",
     "labor_method": "headcount",
     "hourly_rate": 0.65,
-    "use_wacc": true
+    "use_wacc": true,
+    "use_routing_in_calc": false
   },
 
   "scenarios": [

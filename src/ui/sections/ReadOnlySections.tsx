@@ -1,28 +1,6 @@
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { fmt, yearsOf } from '../utils';
 
-export function RoutingSection({ project }: SectionProps) {
-  const routing = project.routing ?? [];
-  return (
-    <SectionShell
-      title="Техпроцесс"
-      hint="Маршруты операций, нормо-часы и машино-часы на единицу продукции."
-    >
-      <ReadOnlyTable
-        headers={['Продукт', 'Опер.', 'Операция', 'Нормо-часы/ед.', 'Маш.-часы/ед.']}
-        rows={routing.map((r) => [
-          r.product,
-          r.operation_no,
-          r.operation_name,
-          r.run_time_min_per_unit / 60,
-          r.machine_hours_per_unit,
-        ])}
-        formats={['number', 'integer', 'number', 'number', 'number']}
-      />
-    </SectionShell>
-  );
-}
-
 export function OverheadSection({ project }: SectionProps) {
   return (
     <SectionShell

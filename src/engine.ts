@@ -383,8 +383,10 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       ? revenueGross.map((v) => v / (1 + vatRate / 100))
       : revenueGross;
 
-  // ---- routing: machine and labour hours ----
-  const routing = input.routing ?? [];
+  // ---- routing: machine and labour hours (informational unless enabled) ----
+  const routing = input.project.use_routing_in_calc
+    ? (input.routing ?? [])
+    : [];
   const machineHours = new Array<number>(n).fill(0);
   const laborHours = new Array<number>(n).fill(0);
   for (const r of routing) {
