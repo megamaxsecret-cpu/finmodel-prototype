@@ -14,6 +14,21 @@ export interface GridColumn {
   width?: number;
   minWidth?: number;
   options?: string[];
+  groupDigits?: boolean;
+}
+
+const gridNumberFormatter = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 4,
+});
+
+function formatGridNumber(value: unknown): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return value == null ? '' : String(value);
+  }
+  return gridNumberFormatter
+    .format(value)
+    .replace(/\u00A0/g, ' ')
+    .replace(/\u202F/g, ' ');
 }
 
 export interface GridRow {
@@ -217,6 +232,10 @@ export function InputGrid({
         width: c.width,
         minWidth: c.minWidth ?? 40,
         flex: c.width === undefined ? 1 : undefined,
+        valueFormatter:
+          c.numeric && c.groupDigits !== false
+            ? (params) => formatGridNumber(params.value)
+            : undefined,
         cellEditor: c.options ? 'agSelectCellEditor' : undefined,
         cellEditorParams: c.options ? { values: c.options } : undefined,
         cellClass:

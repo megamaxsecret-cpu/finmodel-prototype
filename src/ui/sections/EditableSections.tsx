@@ -401,7 +401,14 @@ export function CapexSection({ project, update }: SectionProps) {
   const columns: GridColumn[] = [
     { field: 'asset', header: 'Актив', width: 160 },
     { field: 'group', header: 'Группа', editable: true, width: 120 },
-    { field: 'year', header: 'Год', editable: true, numeric: true, width: 90 },
+    {
+      field: 'year',
+      header: 'Год',
+      editable: true,
+      numeric: true,
+      width: 90,
+      groupDigits: false,
+    },
     { field: 'amount', header: 'Сумма', editable: true, numeric: true, width: 130 },
     { field: 'life', header: 'Срок', editable: true, numeric: true, width: 90 },
   ];

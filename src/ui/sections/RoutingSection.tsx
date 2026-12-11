@@ -51,7 +51,14 @@ export function RoutingSection({ project, update }: SectionProps) {
 
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'operation_no', header: '№', editable: true, numeric: true, width: 80 },
+    {
+      field: 'operation_no',
+      header: '№',
+      editable: true,
+      numeric: true,
+      width: 80,
+      groupDigits: false,
+    },
     { field: 'operation_name', header: 'Операция', editable: true, width: 200 },
     { field: 'equipment', header: 'Оборудование', editable: true, width: 160 },
     {
