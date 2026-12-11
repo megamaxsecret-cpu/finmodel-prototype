@@ -25,11 +25,15 @@ export function RoutingSection({ project, update }: SectionProps) {
 
   const rows: GridRow[] = operations.map((operation, index) => {
     const netCycle = operation.cycle_time_net_sec ?? 0;
+    const piecesPerCycle = operation.pieces_per_cycle ?? 1;
+    const equipmentUnits = operation.equipment_units ?? 1;
     const oee = operation.oee_pct ?? 0;
     const frv = operation.frv_hours ?? 0;
     const grossCycle = oee > 0 ? netCycle / (oee / 100) : 0;
-    const piecesPerHour = grossCycle > 0 ? 3600 / grossCycle : 0;
-    const weekly = (shifts: number) => piecesPerHour * frv * shifts;
+    const piecesPerHour =
+      grossCycle > 0 ? (3600 / grossCycle) * piecesPerCycle : 0;
+    const weekly = (shifts: number) =>
+      piecesPerHour * frv * shifts * equipmentUnits;
     const annual = (shifts: number) => weekly(shifts) * WEEKS_PER_YEAR;
 
     return {
@@ -38,7 +42,9 @@ export function RoutingSection({ project, update }: SectionProps) {
       operation_no: operation.operation_no,
       operation_name: operation.operation_name,
       equipment: operation.equipment ?? '',
+      equipment_units: equipmentUnits,
       cycle_time_net_sec: netCycle,
+      pieces_per_cycle: piecesPerCycle,
       oee_pct: oee,
       frv_hours: frv,
       cycle_time_gross_sec: Math.round(grossCycle * 10) / 10,
@@ -67,11 +73,26 @@ export function RoutingSection({ project, update }: SectionProps) {
     { field: 'operation_name', header: 'Операция', editable: true, width: 200 },
     { field: 'equipment', header: 'Оборудование', editable: true, width: 160 },
     {
+      field: 'equipment_units',
+      header: 'Ед. оборуд.',
+      editable: true,
+      numeric: true,
+      width: 110,
+      groupDigits: false,
+    },
+    {
       field: 'cycle_time_net_sec',
       header: 'Цикл net, с',
       editable: true,
       numeric: true,
       width: 110,
+    },
+    {
+      field: 'pieces_per_cycle',
+      header: 'Шт/цикл',
+      editable: true,
+      numeric: true,
+      width: 100,
     },
     {
       field: 'oee_pct',
@@ -134,8 +155,12 @@ export function RoutingSection({ project, update }: SectionProps) {
         operation.operation_name = String(value);
       } else if (field === 'equipment') {
         operation.equipment = String(value);
+      } else if (field === 'equipment_units') {
+        operation.equipment_units = Number(value);
       } else if (field === 'cycle_time_net_sec') {
         operation.cycle_time_net_sec = Number(value);
+      } else if (field === 'pieces_per_cycle') {
+        operation.pieces_per_cycle = Number(value);
       } else if (field === 'oee_pct') {
         operation.oee_pct = Number(value);
       } else if (field === 'frv_hours') {
@@ -164,7 +189,9 @@ export function RoutingSection({ project, update }: SectionProps) {
           run_time_min_per_unit: 0,
           machine_hours_per_unit: 0,
           equipment: '',
+          equipment_units: 1,
           cycle_time_net_sec: 0,
+          pieces_per_cycle: 1,
           oee_pct: 100,
           frv_hours: 8,
         },
@@ -268,9 +295,9 @@ export function RoutingSection({ project, update }: SectionProps) {
       />
 
       <p className="muted small">
-        Цикл gross = цикл net / OEE. Шт/час gross = 3600 / цикл gross.
-        Мощность/нед = шт/час × ФРВ × смены/нед. Мощность/год = мощность/нед ×
-        52. ФРВ — доступные часы на одну смену.
+        Цикл gross = цикл net / OEE. Шт/час gross = 3600 / цикл gross × шт/цикл.
+        Мощность/нед = шт/час × ФРВ × смены/нед × ед. оборудования. Мощность/год
+        = мощность/нед × 52. ФРВ — доступные часы на одну смену.
       </p>
 
       {operations.length === 0 && (

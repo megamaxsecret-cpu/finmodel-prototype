@@ -310,11 +310,14 @@ machine_hours_unit[p]     = Σ routing.machine_hours
 
 ```
 cycle_gross_sec = cycle_net_sec / (OEE_pct / 100)
-pieces_per_hour = 3600 / cycle_gross_sec
-weekly_capacity(shifts) = pieces_per_hour × FRV_hours × shifts
+pieces_per_hour = (3600 / cycle_gross_sec) × pieces_per_cycle
+weekly_capacity(shifts) =
+  pieces_per_hour × FRV_hours × shifts × equipment_units
 annual_capacity(shifts) = weekly_capacity(shifts) × 52
 ```
 
+- `pieces_per_cycle` — количество штук за один цикл (по умолчанию 1);
+- `equipment_units` — количество единиц оборудования (по умолчанию 1);
 - `FRV_hours` — доступные часы на одну смену;
 - сменность: 15, 18 и 21 смена в неделю;
 - по умолчанию техпроцесс **не влияет** на финансовый расчёт

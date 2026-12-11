@@ -157,9 +157,10 @@ UI: конструктор правила + предпросмотр цен по
 ### 7. Техпроцесс — `routing`
 
 `id, product_id, version, operation_no, operation_name, work_center_id,
-equipment, equipment_id, setup_time_min, run_time_min_per_unit, batch_size,
-operators_count, labor_grade, machine_hours_per_unit, cycle_time_net_sec,
-oee_pct, frv_hours, scrap_pct, is_outsourced, outsource_cost_per_unit, notes`
+equipment, equipment_units, equipment_id, setup_time_min,
+run_time_min_per_unit, batch_size, operators_count, labor_grade,
+machine_hours_per_unit, cycle_time_net_sec, pieces_per_cycle, oee_pct,
+frv_hours, scrap_pct, is_outsourced, outsource_cost_per_unit, notes`
 
 Ввод: дерево «продукт → операции».
 
