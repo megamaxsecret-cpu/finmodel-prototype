@@ -302,14 +302,14 @@ export function MacroSection({ project, update }: SectionProps) {
       title="Макропоказатели, %"
       hint="CPI, PPI, индексация зарплат, курсы и ключевая ставка по годам."
     >
-      <InputGrid rows={rows} columns={columns} onCellChange={onChange} height={280} />
+      <InputGrid rows={rows} columns={columns} onCellChange={onChange} autoHeight />
 
       <h4 className="subhead">База FX, RUB за 1</h4>
       <InputGrid
         rows={fxRows}
         columns={fxColumns}
         onCellChange={onFxBaseChange}
-        height={200}
+        autoHeight
       />
       <p className="muted small">
         База FX задаётся по годам. FX-фактор = курс года / база года. Если база

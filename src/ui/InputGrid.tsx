@@ -34,6 +34,7 @@ interface Props {
   onCellClicked?: (rowId: string, field: string) => void;
   onPasteCells?: (changes: CellPaste[]) => void;
   height?: number;
+  autoHeight?: boolean;
 }
 
 function parsePastedValue(raw: string): string | number {
@@ -148,6 +149,7 @@ export function InputGrid({
   onCellClicked,
   onPasteCells,
   height = 280,
+  autoHeight = false,
 }: Props) {
   const gridApiRef = useRef<GridApi | null>(null);
 
@@ -240,12 +242,13 @@ export function InputGrid({
   return (
     <div
       className="ag-theme-quartz grid-wrapper"
-      style={{ height }}
+      style={autoHeight ? undefined : { height }}
       onPasteCapture={handlePaste}
     >
       <AgGridReact
         rowData={rows}
         columnDefs={columnDefs}
+        domLayout={autoHeight ? 'autoHeight' : 'normal'}
         defaultColDef={{ resizable: true, sortable: false, filter: false }}
         onGridReady={(e) => {
           gridApiRef.current = e.api;
