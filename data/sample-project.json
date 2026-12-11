@@ -5,7 +5,7 @@
     "currency": "RUB",
     "unit": "thousand",
     "start_year": 2026,
-    "end_year": 2030,
+    "end_year": 2035,
     "discount_rate_pct": 15,
     "scenario": "base",
     "labor_method": "headcount",
@@ -30,11 +30,11 @@
   },
 
   "macro": {
-    "CPI":        [5, 4, 4, 3, 3],
-    "PPI":        [4, 4, 3, 3, 3],
-    "WAGE_INDEX": [8, 7, 6, 5, 5],
-    "USD_RUB":    [90, 92, 95, 97, 100],
-    "KEY_RATE":   [16, 14, 12, 10, 9]
+    "CPI":        [5, 4, 4, 3, 3, 3, 3, 3, 2, 2],
+    "PPI":        [4, 4, 3, 3, 3, 3, 3, 2, 2, 2],
+    "WAGE_INDEX": [8, 7, 6, 5, 5, 5, 4, 4, 4, 4],
+    "USD_RUB":    [90, 92, 95, 97, 100, 102, 104, 106, 108, 110],
+    "KEY_RATE":   [16, 14, 12, 10, 9, 9, 8, 8, 8, 8]
   },
 
   "products": [
@@ -44,10 +44,10 @@
       "uom": "pcs",
       "base_price": 5.0,
       "price_index": "CPI",
-      "capacity":       [100000, 100000, 100000, 100000, 100000],
-      "volume_good":    [60000, 80000, 90000, 95000, 95000],
-      "yield_pct":      [95, 95, 96, 96, 96],
-      "ramp_up_pct":    [60, 80, 95, 100, 100]
+      "capacity":       [100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000],
+      "volume_good":    [60000, 80000, 90000, 95000, 95000, 96000, 96000, 96000, 96000, 96000],
+      "yield_pct":      [95, 95, 96, 96, 96, 96, 96, 96, 96, 96],
+      "ramp_up_pct":    [60, 80, 95, 100, 100, 100, 100, 100, 100, 100]
     },
     {
       "id": "P2",
@@ -55,10 +55,10 @@
       "uom": "pcs",
       "base_price": 12.0,
       "price_index": "CPI",
-      "capacity":       [40000, 40000, 40000, 40000, 40000],
-      "volume_good":    [15000, 25000, 32000, 36000, 36000],
-      "yield_pct":      [92, 93, 94, 95, 95],
-      "ramp_up_pct":    [40, 60, 80, 95, 95]
+      "capacity":       [40000, 40000, 40000, 40000, 40000, 40000, 40000, 40000, 40000, 40000],
+      "volume_good":    [15000, 25000, 32000, 36000, 36000, 36000, 36000, 36000, 36000, 36000],
+      "yield_pct":      [92, 93, 94, 95, 95, 95, 95, 95, 95, 95],
+      "ramp_up_pct":    [40, 60, 80, 95, 95, 95, 95, 95, 95, 95]
     }
   ],
 
@@ -87,17 +87,17 @@
 
   "payroll": {
     "direct": [
-      { "role": "operators", "headcount": [40, 44, 48, 50, 50],
+      { "role": "operators", "headcount": [40, 44, 48, 50, 50, 50, 50, 50, 50, 50],
         "monthly_salary": 80, "social_pct": 30 }
     ],
     "indirect": [
-      { "role": "support", "headcount": [10, 10, 11, 11, 11],
+      { "role": "support", "headcount": [10, 10, 11, 11, 11, 11, 11, 11, 11, 11],
         "monthly_salary": 90, "social_pct": 30, "allocation_pct": 100 }
     ],
     "sga": [
-      { "role": "commercial", "headcount": [6, 7, 8, 8, 8],
+      { "role": "commercial", "headcount": [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
         "monthly_salary": 120, "social_pct": 30, "allocation_pct": 100 },
-      { "role": "admin", "headcount": [9, 9, 10, 10, 10],
+      { "role": "admin", "headcount": [9, 9, 10, 10, 10, 10, 10, 10, 10, 10],
         "monthly_salary": 110, "social_pct": 30, "allocation_pct": 100 }
     ]
   },
@@ -166,7 +166,7 @@
   },
 
   "other_income": [
-    { "name": "scrap_sales", "amount": [1000, 1200, 1300, 1300, 1300] }
+    { "name": "scrap_sales", "amount": [1000, 1200, 1300, 1300, 1300, 1300, 1300, 1300, 1300, 1300] }
   ],
 
   "other_expense": [],
@@ -185,7 +185,7 @@
   },
 
   "terminal_value": {
-    "year": 2030,
+    "year": 2035,
     "amount": 5000
   }
 }
