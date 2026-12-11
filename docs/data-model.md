@@ -114,8 +114,12 @@ lifecycle_stage, production_line, is_new, status, notes`
 
 ### 3. Объём производства — `production_volume`
 
-`product_id, year, scenario, utilization_pct, volume_good, yield_pct,
-volume_gross (расчёт), ramp_up_pct, source`
+`product_id, year, scenario, utilization_pct, volume_good,
+probability_factor_pct, volume_effective (расчёт), ramp_up_pct, source`
+
+`volume_good` — заявленный объём клиента; `probability_factor_pct` — наша
+оценка вероятности этого объёма. В расчёт идёт
+`volume_good × probability_factor_pct / 100`.
 
 Ввод: грид «продукты × годы», переключатель сценария.
 Валидация: `volume_good ≤ capacity × utilization`.

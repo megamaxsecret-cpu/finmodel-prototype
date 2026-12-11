@@ -126,7 +126,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
         price_index: 'CPI',
         capacity: years.map(() => 0),
         volume_good: years.map(() => 0),
-        yield_pct: years.map(() => 100),
+        probability_factor_pct: years.map(() => 100),
         ramp_up_pct: years.map(() => 100),
         product_group: 'Новая группа',
         customer: '',

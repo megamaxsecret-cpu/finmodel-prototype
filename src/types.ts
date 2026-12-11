@@ -79,7 +79,7 @@ export interface Product {
   price_index: string;
   capacity: number[];
   volume_good: number[];
-  yield_pct: number[];
+  probability_factor_pct: number[];
   ramp_up_pct: number[];
   product_group?: string;
   customer?: string;

@@ -29,10 +29,17 @@ price[p,y] = base_price[p] * Π_{k=base_year+1..y} (1 + index_price[k])
 ## 2. Объём
 
 ```
-volume_gross[p,y] = volume_good[p,y] / (yield_pct[p,y] / 100)
+volume_effective[p,y] = volume_good[p,y] * probability_factor_pct[p,y] / 100
+volume_gross[p,y]     = volume_effective[p,y]
 ```
+
+- `volume_good` — заявленный клиентом объём;
+- `probability_factor_pct` — наша оценка вероятности этого объёма
+  (например, 100 шт × 85% = 85 шт в расчёте);
+- производственный yield отдельно не моделируется; потери материалов
+  учитываются через `scrap_pct` в БОМ;
 - `ramp_up_pct` ограничивает объём относительно мощности;
-- проверка: `volume_good ≤ capacity * utilization`;
+- проверка: `volume_effective ≤ capacity * utilization`;
 - объём обнуляется, если продукт архивирован или год вне жизненного цикла:
   `launch_year ≤ year ≤ end_year`.
 
@@ -264,12 +271,12 @@ check = Активы - Обязательства - Капитал   (долже
 ## 21. Product 360
 
 ```
-revenue[p]                = volume_good[p] * price[p]
-material_cost_per_unit[p] = Σ BOM * volume_gross / volume_good
+revenue[p]                = volume_effective[p] * price[p]
+material_cost_per_unit[p] = Σ BOM * material_price
 material_margin_unit[p]   = price[p] - material_cost_per_unit[p]
 revenue_share[p]          = revenue[p] / revenue_total
-labor_hours_unit[p]       = Σ routing.run_time / 60 * (volume_gross / volume_good)
-machine_hours_unit[p]     = Σ routing.machine_hours * (volume_gross / volume_good)
+labor_hours_unit[p]       = Σ routing.run_time / 60
+machine_hours_unit[p]     = Σ routing.machine_hours
 ```
 
 Метрики считаются по текущему сценарию и выбранному году.

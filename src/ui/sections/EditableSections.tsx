@@ -89,7 +89,7 @@ export function VolumesSection({ project, update }: SectionProps) {
     productId: string,
     field: string,
     value: unknown,
-    key: 'volume_good' | 'yield_pct' | 'capacity',
+    key: 'volume_good' | 'probability_factor_pct' | 'capacity',
   ) => {
     const year = Number(field.slice(1));
     update((p) => {
@@ -117,8 +117,8 @@ export function VolumesSection({ project, update }: SectionProps) {
 
         const series = change.field.startsWith('v')
           ? product.volume_good
-          : change.field.startsWith('y')
-            ? product.yield_pct
+          : change.field.startsWith('p')
+            ? product.probability_factor_pct
             : change.field.startsWith('c')
               ? product.capacity
               : null;
@@ -163,7 +163,7 @@ export function VolumesSection({ project, update }: SectionProps) {
     ...yearColumns('v'),
   ];
 
-  const yieldRows: GridRow[] = project.products.map((product) => {
+  const probabilityRows: GridRow[] = project.products.map((product) => {
     const row: GridRow = {
       id: product.id,
       customer: product.customer ?? '',
@@ -172,15 +172,15 @@ export function VolumesSection({ project, update }: SectionProps) {
       uom: product.uom,
     };
     years.forEach((year, i) => {
-      row[`y${year}`] = product.yield_pct[i] ?? 0;
+      row[`p${year}`] = product.probability_factor_pct[i] ?? 0;
     });
     return row;
   });
 
-  const yieldColumns: GridColumn[] = [
+  const probabilityColumns: GridColumn[] = [
     { field: 'customer', header: 'Заказчик', width: 140 },
     ...baseProductColumns(),
-    ...yearColumns('y'),
+    ...yearColumns('p'),
   ];
 
   const capacityRows: GridRow[] = project.products.map((product) => {
@@ -206,7 +206,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   return (
     <SectionShell
       title="Объёмы и мощность"
-      hint="Три отдельные таблицы: объёмы клиента, yield и мощности. Можно вставить диапазон из Excel: выберите ячейку и нажмите Ctrl+V."
+      hint="Три отдельные таблицы: объёмы клиента, probability factor и мощности. В расчёт идёт объём клиента × probability factor. Можно вставить диапазон из Excel: выберите ячейку и нажмите Ctrl+V."
     >
       <h4 className="subhead">Объёмы клиента</h4>
       <InputGrid
@@ -219,12 +219,12 @@ export function VolumesSection({ project, update }: SectionProps) {
         height={220}
       />
 
-      <h4 className="subhead">Yield</h4>
+      <h4 className="subhead">Probability factor, %</h4>
       <InputGrid
-        rows={yieldRows}
-        columns={yieldColumns}
+        rows={probabilityRows}
+        columns={probabilityColumns}
         onCellChange={(id, field, value) =>
-          updateSeries(id, field, value, 'yield_pct')
+          updateSeries(id, field, value, 'probability_factor_pct')
         }
         onPasteCells={applyPaste}
         height={220}

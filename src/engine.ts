@@ -57,7 +57,11 @@ function lifecycleVolume(
   const end = product.end_year ?? input.project.end_year;
   if (year < launch || year > end) return 0;
 
-  return (product.volume_good[index] ?? 0) * volumeMul;
+  const declaredVolume = (product.volume_good[index] ?? 0) * volumeMul;
+  const probability =
+    (product.probability_factor_pct[index] ?? 100) / 100;
+
+  return declaredVolume * probability;
 }
 
 function laborCost(roles: PayrollRole[], wageFactor: number[], n: number): number[] {
@@ -264,8 +268,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     const arr = new Array<number>(n).fill(0);
     for (let i = 0; i < n; i++) {
       const effectiveVolume = lifecycleVolume(input, p, years[i], i, volumeMul);
-      const yieldPct = p.yield_pct[i] ?? 100;
-      arr[i] = effectiveVolume / (yieldPct / 100);
+      arr[i] = effectiveVolume;
       totalVolume[i] += effectiveVolume;
     }
     volumeGross.set(p.id, arr);
@@ -351,8 +354,6 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       const revenueSharePct =
         revenue[i] > 0 ? (revenueValue / revenue[i]) * 100 : 0;
 
-      const grossVolume = volumeGross.get(p.id)![i];
-      const yieldFactor = volume > 0 ? grossVolume / volume : 0;
       const productRouting = routing.filter((r) => r.product === p.id);
 
       const laborHoursPerUnit =
@@ -360,7 +361,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
           ? productRouting.reduce(
               (sum, r) => sum + (r.run_time_min_per_unit ?? 0) / 60,
               0,
-            ) * yieldFactor
+            )
           : 0;
 
       const machineHoursPerUnit =
@@ -371,7 +372,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
                 (r.machine_hours_per_unit ??
                   (r.run_time_min_per_unit ?? 0) / 60),
               0,
-            ) * yieldFactor
+            )
           : 0;
 
       return {

@@ -13,9 +13,10 @@ const byYear = (year: number) => result.rows.find((r) => r.year === year)!;
 
 describe('sample project', () => {
   it('computes revenue for 2026 and 2027', () => {
-    expect(byYear(2026).revenue).toBeCloseTo(480000, 1);
-    // P1: 80000 * 5.20 + P2: 25000 * 12.48 + tooling 10000 = 738000
-    expect(byYear(2027).revenue).toBeCloseTo(738000, 1);
+    // P1: 60000*0.95*5 + P2: 15000*0.92*12 = 450600
+    expect(byYear(2026).revenue).toBeCloseTo(450600, 1);
+    // P1: 76000*5.20 + P2: 23250*12.48 + tooling 10000 = 695360
+    expect(byYear(2027).revenue).toBeCloseTo(695360, 1);
   });
 
   it('computes straight-line depreciation on effective capex', () => {
@@ -52,27 +53,28 @@ describe('sample project', () => {
   });
 
   it('computes net VAT for 2026', () => {
-    // output 96000 - input (materials 154008 + capex 242000) * 20% = 16798.36
-    expect(byYear(2026).vatNet).toBeCloseTo(16798.36, 1);
+    // output 90120 - input (materials 136988 + capex 242000) * 20% = 14322.37
+    expect(byYear(2026).vatNet).toBeCloseTo(14322.37, 1);
   });
 
   it('computes machine hours from routing', () => {
-    expect(byYear(2026).machineHours).toBeCloseTo(70091.53, 0);
+    // P1: 57000*0.8 + P2: 13800*1.2 = 62160
+    expect(byYear(2026).machineHours).toBeCloseTo(62160, 0);
   });
 
   it('supports routing-based direct labour', () => {
     const routingInput = structuredClone(input);
     routingInput.project.labor_method = 'routing';
     const routingResult = runModel(routingInput);
-    // 70091.53 h * 0.65 = 45559.5
-    expect(routingResult.rows[0].directLabor).toBeCloseTo(45559.5, 0);
+    // 62160 h * 0.65 = 40404
+    expect(routingResult.rows[0].directLabor).toBeCloseTo(40404, 0);
     expect(routingResult.rows[0].directLabor).not.toBeCloseTo(result.rows[0].directLabor, 0);
   });
 
   it('applies downside scenario multipliers', () => {
     const downside = runModel(input, 'downside');
-    // 480000 * 0.85 * 0.95 = 387600
-    expect(downside.rows[0].revenue).toBeCloseTo(387600, 1);
+    // P1: 51000*0.95*4.75 + P2: 12750*0.92*11.4 = 363859.5
+    expect(downside.rows[0].revenue).toBeCloseTo(363859.5, 1);
     expect(downside.fcff.npv).toBeLessThan(result.fcff.npv);
   });
 
@@ -125,8 +127,8 @@ describe('sample project', () => {
     const p1 = metrics2026.products.find((p) => p.productId === 'P1')!;
     const p2 = metrics2026.products.find((p) => p.productId === 'P2')!;
 
-    expect(p1.revenue).toBeCloseTo(300000, 1);
-    expect(p2.revenue).toBeCloseTo(180000, 1);
+    expect(p1.revenue).toBeCloseTo(285000, 1);
+    expect(p2.revenue).toBeCloseTo(165600, 1);
     expect(p1.revenueSharePct + p2.revenueSharePct).toBeCloseTo(100, 5);
     expect(p1.materialMarginPerUnit).toBeGreaterThan(0);
   });
@@ -135,12 +137,12 @@ describe('sample project', () => {
     const lateInput = structuredClone(input);
     lateInput.products.find((p) => p.id === 'P2')!.launch_year = 2028;
     const late = runModel(lateInput);
-    expect(late.rows[0].revenue).toBeCloseTo(300000, 1);
+    expect(late.rows[0].revenue).toBeCloseTo(285000, 1);
 
     const archivedInput = structuredClone(input);
     archivedInput.products.find((p) => p.id === 'P2')!.status = 'archived';
     const archived = runModel(archivedInput);
-    expect(archived.rows[0].revenue).toBeCloseTo(300000, 1);
+    expect(archived.rows[0].revenue).toBeCloseTo(285000, 1);
   });
 
   it('produces a balanced balance sheet every year', () => {
