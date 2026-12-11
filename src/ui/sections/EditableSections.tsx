@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { PayrollRole } from '../../types';
 import {
   InputGrid,
@@ -82,8 +83,11 @@ export function WaccSection({ project }: SectionProps) {
   );
 }
 
-export function VolumesSection({ project, update }: SectionProps) {
+export function VolumesSection({ project, update, result }: SectionProps) {
   const years = yearsOf(project);
+  const [utilizationYear, setUtilizationYear] = useState(
+    project.project.start_year,
+  );
 
   const updateSeries = (
     productId: string,
@@ -203,10 +207,55 @@ export function VolumesSection({ project, update }: SectionProps) {
     ...yearColumns('c'),
   ];
 
+  const utilizationIndex = utilizationYear - project.project.start_year;
+  const yearMetrics = result?.productMetrics.find(
+    (metricYear) => metricYear.year === utilizationYear,
+  );
+
+  const utilization = project.products.map((product) => {
+    const metric = yearMetrics?.products.find(
+      (item) => item.productId === product.id,
+    );
+    const effective = metric?.volume ?? 0;
+    const capacity = product.capacity[utilizationIndex] ?? 0;
+    const utilizationPct = capacity > 0 ? (effective / capacity) * 100 : 0;
+    const free = capacity - effective;
+    const rampLimit =
+      capacity * ((product.ramp_up_pct[utilizationIndex] ?? 100) / 100);
+    const status =
+      capacity <= 0 && effective > 0
+        ? 'нет мощности'
+        : effective > capacity
+          ? 'перегруз'
+          : 'OK';
+
+    return { product, effective, capacity, utilizationPct, free, rampLimit, status };
+  });
+
+  const totalCapacity = utilization.reduce((sum, item) => sum + item.capacity, 0);
+  const totalEffective = utilization.reduce((sum, item) => sum + item.effective, 0);
+  const averageUtilization =
+    totalCapacity > 0 ? (totalEffective / totalCapacity) * 100 : 0;
+  const overCapacityCount = utilization.filter(
+    (item) => item.effective > item.capacity,
+  ).length;
+
+  const utilizationRows = utilization.map((item) => [
+    item.product.customer ?? '',
+    item.product.id,
+    item.product.name,
+    item.effective,
+    item.capacity,
+    `${fmt(item.utilizationPct)}%`,
+    item.free,
+    item.rampLimit,
+    item.status,
+  ]);
+
   return (
     <SectionShell
       title="Объёмы и мощность"
-      hint="Три отдельные таблицы: объёмы клиента, probability factor и мощности. В расчёт идёт объём клиента × probability factor. Можно вставить диапазон из Excel: выберите ячейку и нажмите Ctrl+V."
+      hint="Три отдельные таблицы: объёмы клиента, probability factor и мощности. В расчёт идёт объём клиента × probability factor. Мощность — справочно, не влияет на расчёт. Можно вставить диапазон из Excel: выберите ячейку и нажмите Ctrl+V."
     >
       <h4 className="subhead">Объёмы клиента</h4>
       <InputGrid
@@ -230,7 +279,7 @@ export function VolumesSection({ project, update }: SectionProps) {
         height={220}
       />
 
-      <h4 className="subhead">Мощности</h4>
+      <h4 className="subhead">Мощности (справочно)</h4>
       <InputGrid
         rows={capacityRows}
         columns={capacityColumns}
@@ -241,8 +290,64 @@ export function VolumesSection({ project, update }: SectionProps) {
         height={220}
       />
 
+      <h4 className="subhead">Загрузка мощности (справочно)</h4>
+      <div className="toolbar">
+        <label className="inline-field">
+          Год:
+          <select
+            value={utilizationYear}
+            onChange={(e) => setUtilizationYear(Number(e.target.value))}
+          >
+            {(result?.years ?? years).map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </label>
+        {result && (
+          <span className="muted small">Сценарий: {result.scenarioName}</span>
+        )}
+      </div>
+
+      <div className="kpi-grid compact">
+        <div className="kpi">
+          <div className="label">Суммарная мощность</div>
+          <div className="value">{fmt(totalCapacity)}</div>
+        </div>
+        <div className="kpi">
+          <div className="label">Эффективный объём</div>
+          <div className="value">{fmt(totalEffective)}</div>
+        </div>
+        <div className="kpi">
+          <div className="label">Средняя загрузка</div>
+          <div className="value">{fmt(averageUtilization)}%</div>
+        </div>
+        <div className="kpi">
+          <div className="label">Продукты с перегрузом</div>
+          <div className="value">{overCapacityCount}</div>
+        </div>
+      </div>
+
+      <ReadOnlyTable
+        headers={[
+          'Заказчик',
+          'Код',
+          'Продукт',
+          'Эфф. объём',
+          'Мощность',
+          'Загрузка',
+          'Свободно',
+          'Ramp-up лимит',
+          'Статус',
+        ]}
+        rows={utilizationRows}
+      />
+
       <p className="muted small">
-        Ramp-up пока не выводится в этой вкладке — вернёмся к нему отдельно.
+        Мощность и ramp-up не влияют на финансовый расчёт. Загрузка =
+        эффективный объём / мощность. Ramp-up лимит = мощность × ramp-up.
+        Суммарные KPI корректны при одинаковых единицах измерения.
       </p>
     </SectionShell>
   );
