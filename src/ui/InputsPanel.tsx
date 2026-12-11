@@ -49,6 +49,7 @@ const groups: NavGroup[] = [
     items: [
       { id: 'project', label: 'Проект и сценарии', component: ProjectSection },
       { id: 'wacc', label: 'WACC', component: WaccSection },
+      { id: 'macro', label: 'Макро', component: MacroSection },
     ],
   },
   {

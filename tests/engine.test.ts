@@ -134,5 +134,16 @@ describe('sample project', () => {
     const usd = runModel(usdInput);
     // M1 price goes from 1.2 RUB to 1 USD * 90 RUB/USD = 90 RUB
     expect(usd.rows[0].materialCost).toBeGreaterThan(result.rows[0].materialCost * 10);
+
+    const cnyInput = structuredClone(input);
+    const cnyM1 = cnyInput.materials.find((m) => m.id === 'M1')!;
+    cnyM1.currency = 'CNY';
+    cnyM1.base_price = 1;
+    cnyM1.index = 'NONE';
+
+    const cny = runModel(cnyInput);
+    // CNY is supported: 1 CNY * 12.5 RUB/CNY = 12.5 RUB
+    expect(cny.rows[0].materialCost).toBeGreaterThan(result.rows[0].materialCost);
+    expect(cny.rows[0].materialCost).toBeLessThan(usd.rows[0].materialCost);
   });
 });

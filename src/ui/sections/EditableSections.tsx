@@ -186,7 +186,15 @@ export function PricesSection({ project, update }: SectionProps) {
 
 export function MacroSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
-  const macroCodes = ['CPI', 'PPI', 'WAGE_INDEX', 'USD_RUB', 'EUR_RUB', 'KEY_RATE'];
+  const macroCodes = [
+    'CPI',
+    'PPI',
+    'WAGE_INDEX',
+    'USD_RUB',
+    'EUR_RUB',
+    'CNY_RUB',
+    'KEY_RATE',
+  ];
 
   const rows: GridRow[] = macroCodes
     .filter((code) => project.macro[code])

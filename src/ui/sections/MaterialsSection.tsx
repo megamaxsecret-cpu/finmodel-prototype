@@ -30,7 +30,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       field: 'currency',
       header: 'Валюта',
       editable: true,
-      options: ['RUB', 'USD', 'EUR'],
+      options: ['RUB', 'USD', 'EUR', 'CNY'],
       width: 90,
     },
     {
