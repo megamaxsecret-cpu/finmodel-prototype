@@ -78,9 +78,9 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       options: ['Да', 'Нет'],
       width: 80,
     },
-    { field: 'warnings', header: 'Проверки', width: 200 },
     { field: '__duplicate', header: '', width: 140 },
     { field: '__delete', header: '', width: 100 },
+    { field: 'warnings', header: 'Проверки', width: 220 },
   ];
 
   const onChange = (id: string, field: string, value: unknown) => {
