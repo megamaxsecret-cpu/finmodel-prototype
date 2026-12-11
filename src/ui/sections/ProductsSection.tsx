@@ -57,8 +57,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     line: p.production_line ?? '',
     is_new: p.is_new ? 'Да' : 'Нет',
     warnings: warnings(p),
-    __duplicate: 'Дублировать',
-    __delete: 'Удалить',
+    __duplicate: '',
+    __delete: '',
   }));
 
   const columns: GridColumn[] = [
@@ -82,8 +82,8 @@ export function ProductsSection({ project, update, result }: SectionProps) {
       options: ['Да', 'Нет'],
       width: 80,
     },
-    { field: '__duplicate', header: '', width: 140 },
-    { field: '__delete', header: '', width: 100 },
+    { field: '__duplicate', header: '', width: 70 },
+    { field: '__delete', header: '', width: 70 },
     { field: 'warnings', header: 'Проверки', width: 220 },
   ];
 
@@ -233,7 +233,7 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Продукты"
-      hint="Паспорт продукта, проверки и сводка Product 360. Дублировать можно кнопкой в строке продукта: копируются паспорт, БОМ и техпроцесс, объёмы обнуляются."
+      hint="Паспорт продукта, проверки и сводка Product 360. Дублировать и удалять можно иконками в строке продукта."
     >
       <div className="toolbar">
         <label className="inline-field">

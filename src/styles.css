@@ -351,6 +351,25 @@ td.neg {
   text-align: center;
 }
 
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #6b7280;
+}
+
+.icon-action:hover {
+  background: #f3f4f6;
+}
+
+.icon-action-danger:hover {
+  background: #f3f4f6;
+}
+
 @media (max-width: 900px) {
   .inputs-layout {
     grid-template-columns: 1fr;
