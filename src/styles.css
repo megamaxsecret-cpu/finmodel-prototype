@@ -370,6 +370,12 @@ td.neg {
   background: #f3f4f6;
 }
 
+.column-group-header {
+  background: #f3f4f6;
+  color: #374151;
+  font-weight: 600;
+}
+
 .select-cell {
   text-align: center;
   cursor: pointer;

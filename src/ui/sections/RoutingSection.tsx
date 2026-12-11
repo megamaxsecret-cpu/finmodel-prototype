@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import {
+  InputGrid,
+  type GridColumn,
+  type GridColumnGroup,
+  type GridRow,
+} from '../InputGrid';
 import { SectionShell, type SectionProps } from './common';
 
 const WEEKS_PER_YEAR = 52;
@@ -49,7 +54,7 @@ export function RoutingSection({ project, update }: SectionProps) {
     };
   });
 
-  const columns: GridColumn[] = [
+  const columns: Array<GridColumn | GridColumnGroup> = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
     {
       field: 'operation_no',
@@ -95,40 +100,20 @@ export function RoutingSection({ project, update }: SectionProps) {
       width: 120,
     },
     {
-      field: 'capacity_week_15',
-      header: 'Мощн./нед 15 см',
-      numeric: true,
-      width: 130,
+      header: 'Мощность в неделю, шт',
+      children: [
+        { field: 'capacity_week_15', header: '15', numeric: true, width: 110 },
+        { field: 'capacity_week_18', header: '18', numeric: true, width: 110 },
+        { field: 'capacity_week_21', header: '21', numeric: true, width: 110 },
+      ],
     },
     {
-      field: 'capacity_week_18',
-      header: 'Мощн./нед 18 см',
-      numeric: true,
-      width: 130,
-    },
-    {
-      field: 'capacity_week_21',
-      header: 'Мощн./нед 21 см',
-      numeric: true,
-      width: 130,
-    },
-    {
-      field: 'capacity_year_15',
-      header: 'Мощн./год 15 см',
-      numeric: true,
-      width: 130,
-    },
-    {
-      field: 'capacity_year_18',
-      header: 'Мощн./год 18 см',
-      numeric: true,
-      width: 130,
-    },
-    {
-      field: 'capacity_year_21',
-      header: 'Мощн./год 21 см',
-      numeric: true,
-      width: 130,
+      header: 'Мощность в год, шт',
+      children: [
+        { field: 'capacity_year_15', header: '15', numeric: true, width: 120 },
+        { field: 'capacity_year_18', header: '18', numeric: true, width: 120 },
+        { field: 'capacity_year_21', header: '21', numeric: true, width: 120 },
+      ],
     },
     { field: '__duplicate', header: '', width: 60, minWidth: 40 },
     { field: '__delete', header: '', width: 60, minWidth: 40 },

@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import type { ClipboardEvent as ReactClipboardEvent } from 'react';
 import { AgGridReact } from 'ag-grid-react';
-import type { ColDef, GridApi } from 'ag-grid-community';
+import type { ColDef, ColGroupDef, GridApi } from 'ag-grid-community';
 
 // Standard table actions: checkbox / copy / delete.
 // Before adding new table actions, see docs/ui-standards.md.
@@ -15,6 +15,11 @@ export interface GridColumn {
   minWidth?: number;
   options?: string[];
   groupDigits?: boolean;
+}
+
+export interface GridColumnGroup {
+  header: string;
+  children: GridColumn[];
 }
 
 const gridNumberFormatter = new Intl.NumberFormat('ru-RU', {
@@ -44,7 +49,7 @@ export interface CellPaste {
 
 interface Props {
   rows: GridRow[];
-  columns: GridColumn[];
+  columns: Array<GridColumn | GridColumnGroup>;
   onCellChange: (rowId: string, field: string, value: unknown) => void;
   onCellClicked?: (rowId: string, field: string) => void;
   onPasteCells?: (changes: CellPaste[]) => void;
@@ -222,41 +227,50 @@ export function InputGrid({
     }
   };
 
-  const columnDefs = useMemo<ColDef[]>(
-    () =>
-      columns.map((c) => ({
-        field: c.field,
-        headerName: c.header,
-        editable: c.editable ?? false,
-        type: c.numeric ? 'numericColumn' : undefined,
-        width: c.width,
-        minWidth: c.minWidth ?? 40,
-        flex: c.width === undefined ? 1 : undefined,
-        valueFormatter:
-          c.numeric && c.groupDigits !== false
-            ? (params) => formatGridNumber(params.value)
-            : undefined,
-        cellEditor: c.options ? 'agSelectCellEditor' : undefined,
-        cellEditorParams: c.options ? { values: c.options } : undefined,
-        cellClass:
-          c.field === '__select'
-            ? 'select-cell'
-            : c.field === '__delete'
-              ? 'action-cell'
-              : c.field === '__duplicate'
-                ? 'duplicate-cell'
-                : undefined,
-        cellRenderer:
-          c.field === '__select'
-            ? SelectionCellRenderer
+  const columnDefs = useMemo<Array<ColDef | ColGroupDef>>(() => {
+    const toColDef = (c: GridColumn): ColDef => ({
+      field: c.field,
+      headerName: c.header,
+      editable: c.editable ?? false,
+      type: c.numeric ? 'numericColumn' : undefined,
+      width: c.width,
+      minWidth: c.minWidth ?? 40,
+      flex: c.width === undefined ? 1 : undefined,
+      valueFormatter:
+        c.numeric && c.groupDigits !== false
+          ? (params) => formatGridNumber(params.value)
+          : undefined,
+      cellEditor: c.options ? 'agSelectCellEditor' : undefined,
+      cellEditorParams: c.options ? { values: c.options } : undefined,
+      cellClass:
+        c.field === '__select'
+          ? 'select-cell'
+          : c.field === '__delete'
+            ? 'action-cell'
             : c.field === '__duplicate'
-              ? DuplicateCellRenderer
-              : c.field === '__delete'
-                ? DeleteCellRenderer
-                : undefined,
-      })),
-    [columns],
-  );
+              ? 'duplicate-cell'
+              : undefined,
+      cellRenderer:
+        c.field === '__select'
+          ? SelectionCellRenderer
+          : c.field === '__duplicate'
+            ? DuplicateCellRenderer
+            : c.field === '__delete'
+              ? DeleteCellRenderer
+              : undefined,
+    });
+
+    return columns.map((c) => {
+      if ('children' in c) {
+        return {
+          headerName: c.header,
+          headerClass: 'column-group-header',
+          children: c.children.map(toColDef),
+        };
+      }
+      return toColDef(c);
+    });
+  }, [columns]);
 
   return (
     <div
