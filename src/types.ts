@@ -1,0 +1,270 @@
+export interface ProjectConfig {
+  id: string;
+  name: string;
+  currency: string;
+  unit: string;
+  start_year: number;
+  end_year: number;
+  discount_rate_pct: number;
+  scenario: string;
+  labor_method?: 'headcount' | 'routing';
+  hourly_rate?: number;
+  use_wacc?: boolean;
+}
+
+export interface WaccConfig {
+  risk_free_pct: number;
+  equity_premium_pct: number;
+  beta: number;
+  country_risk_pct: number;
+  cost_of_debt_pct: number;
+  debt_share_pct: number;
+  tax_rate_pct: number;
+}
+
+export interface BalanceRow {
+  year: number;
+  cash: number;
+  ar: number;
+  inventory: number;
+  nbv: number;
+  vatReceivable: number;
+  totalAssets: number;
+  ap: number;
+  vatPayable: number;
+  debt: number;
+  totalLiabilities: number;
+  shareCapital: number;
+  grants: number;
+  retainedEarnings: number;
+  totalEquity: number;
+  check: number;
+}
+
+export interface CashFlowMetrics {
+  discountRate: number;
+  flows: number[];
+  cumulative: number[];
+  discounted: number[];
+  cumulativeDiscounted: number[];
+  npv: number;
+  irr: number | null;
+  pbp: number | null;
+  dpbp: number | null;
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  volume_multiplier: number;
+  price_multiplier: number;
+  cost_multiplier: number;
+  capex_multiplier: number;
+  discount_rate_delta_pct?: number;
+}
+
+export interface RoutingItem {
+  product: string;
+  operation_no: number;
+  operation_name: string;
+  run_time_min_per_unit: number;
+  machine_hours_per_unit: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  uom: string;
+  base_price: number;
+  price_index: string;
+  capacity: number[];
+  volume_good: number[];
+  yield_pct: number[];
+  ramp_up_pct: number[];
+}
+
+export interface Material {
+  id: string;
+  name: string;
+  uom: string;
+  base_price: number;
+  index: string;
+}
+
+export interface BomItem {
+  material: string;
+  qty: number;
+  scrap_pct: number;
+}
+
+export interface PayrollRole {
+  role: string;
+  headcount: number[];
+  monthly_salary: number;
+  social_pct: number;
+  allocation_pct?: number;
+}
+
+export interface OverheadItem {
+  name: string;
+  driver: 'fixed' | 'per_unit' | 'per_machine_hour' | 'per_labor_hour' | 'pct_of_direct_labor';
+  value: number;
+}
+
+export interface SgaItem {
+  name: string;
+  driver: 'fixed' | 'pct_revenue' | 'per_unit';
+  value: number;
+}
+
+export interface CapexItem {
+  id: string;
+  asset: string;
+  group: string;
+  year: number;
+  amount: number;
+  life: number;
+  commissioning_year: number;
+}
+
+export interface DebtTranche {
+  id: string;
+  amount: number;
+  rate_pct: number;
+  tenor: number;
+  grace: number;
+  repayment: string;
+  drawdown: Record<string, number>;
+  repayment_schedule?: Record<string, number>;
+}
+
+export interface Funding {
+  equity: { year: number; amount: number }[];
+  debt: DebtTranche[];
+  grants: { year: number; amount: number; repayable: boolean }[];
+}
+
+export interface OtherIncome {
+  name: string;
+  amount: number[];
+}
+
+export interface LaunchDev {
+  name: string;
+  year: number;
+  amount: number;
+  treatment: 'capex' | 'opex';
+}
+
+export interface ToolingRd {
+  type: string;
+  year: number;
+  revenue: number;
+  cost: number;
+}
+
+export interface SampleProject {
+  project: ProjectConfig;
+  scenarios?: Scenario[];
+  wacc?: WaccConfig;
+  macro: Record<string, number[]>;
+  products: Product[];
+  materials: Material[];
+  bom: Record<string, BomItem[]>;
+  routing?: RoutingItem[];
+  payroll: {
+    direct: PayrollRole[];
+    indirect: PayrollRole[];
+    sga: PayrollRole[];
+  };
+  overhead: OverheadItem[];
+  sga: SgaItem[];
+  capex: CapexItem[];
+  depreciation: { method: string; convention: string };
+  tax: {
+    profit_pct: number;
+    loss_carryforward_years: number;
+    property_pct?: number;
+    vat_pct?: number;
+    vat_recoverable?: boolean;
+    prices_include_vat?: boolean;
+    vat_wc_days?: number;
+  };
+  working_capital: { ar_days: number; ap_days: number; inventory_days: number };
+  funding: Funding;
+  other_income: OtherIncome[];
+  other_expense: OtherIncome[];
+  launch_dev: LaunchDev[];
+  tooling_rd_revenue: ToolingRd[];
+  contingency: { capex_pct: number };
+  terminal_value: { year: number; amount: number };
+}
+
+export interface YearRow {
+  year: number;
+  revenue: number;
+  cogsCash: number;
+  materialCost: number;
+  directLabor: number;
+  overhead: number;
+  grossProfit: number;
+  sga: number;
+  otherIncome: number;
+  otherExpense: number;
+  ebitda: number;
+  depreciation: number;
+  ebit: number;
+  interest: number;
+  propertyTax: number;
+  ebt: number;
+  tax: number;
+  netProfit: number;
+  vatNet: number;
+  machineHours: number;
+  laborHours: number;
+  ar: number;
+  inventory: number;
+  ap: number;
+  wc: number;
+  deltaWc: number;
+  cfo: number;
+  cfi: number;
+  cff: number;
+  fcf: number;
+  fcff: number;
+  fcfe: number;
+  netCf: number;
+  debtClosing: number;
+  nbv: number;
+  cumFcf: number;
+  discountedFcf: number;
+  cumDiscountedFcf: number;
+  capex: number;
+  contingency: number;
+  equity: number;
+  debtDrawdown: number;
+  principal: number;
+  grants: number;
+}
+
+export interface EngineResult {
+  years: number[];
+  rows: YearRow[];
+  scenarioId: string;
+  scenarioName: string;
+  discountRate: number;
+  waccPct: number | null;
+  costOfEquityPct: number | null;
+  fcff: CashFlowMetrics;
+  fcfe: CashFlowMetrics;
+  balance: BalanceRow[];
+  totals: {
+    revenue: number;
+    ebitda: number;
+    netProfit: number;
+    capex: number;
+    fcf: number;
+    propertyTax: number;
+    vatNet: number;
+  };
+}

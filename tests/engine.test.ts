@@ -1,0 +1,126 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { computeWacc, excelRound, irr, runModel, xirr } from '../src/engine';
+import type { SampleProject } from '../src/types';
+
+const input = JSON.parse(
+  fs.readFileSync(path.resolve('data/sample-project.json'), 'utf8'),
+) as SampleProject;
+
+const result = runModel(input);
+const byYear = (year: number) => result.rows.find((r) => r.year === year)!;
+
+describe('sample project', () => {
+  it('computes revenue for 2026 and 2027', () => {
+    expect(byYear(2026).revenue).toBeCloseTo(480000, 1);
+    // P1: 80000 * 5.20 + P2: 25000 * 12.48 + tooling 10000 = 738000
+    expect(byYear(2027).revenue).toBeCloseTo(738000, 1);
+  });
+
+  it('computes straight-line depreciation on effective capex', () => {
+    // capex 220000 * 1.1 contingency = 242000
+    // 165000/10 + 22000/5 + 55000/20 = 23650
+    expect(byYear(2026).depreciation).toBeCloseTo(23650, 1);
+    // + certification 3300/5 = 660 from 2027
+    expect(byYear(2027).depreciation).toBeCloseTo(24310, 1);
+  });
+
+  it('computes debt interest and principal', () => {
+    expect(byYear(2026).interest).toBeCloseTo(14400, 1);
+    expect(byYear(2026).principal).toBeCloseTo(0, 1);
+    expect(byYear(2027).principal).toBeCloseTo(40000, 1);
+  });
+
+  it('keeps the cash-flow identity', () => {
+    for (const r of result.rows) {
+      expect(r.netCf).toBeCloseTo(r.fcf + r.cff, 6);
+      expect(r.fcf).toBeCloseTo(r.cfo + r.cfi, 6);
+    }
+  });
+
+  it('produces a positive FCFF NPV and a finite payback', () => {
+    expect(result.fcff.npv).toBeGreaterThan(0);
+    expect(result.fcff.pbp).not.toBeNull();
+    expect(result.fcff.pbp!).toBeGreaterThan(0);
+    expect(result.fcff.pbp!).toBeLessThan(input.project.end_year - input.project.start_year + 1);
+  });
+
+  it('computes property tax on average net book value', () => {
+    // (242000 + 218350) / 2 * 2.2% = 5063.85
+    expect(byYear(2026).propertyTax).toBeCloseTo(5063.85, 1);
+  });
+
+  it('computes net VAT for 2026', () => {
+    // output 96000 - input (materials 154008 + capex 242000) * 20% = 16798.36
+    expect(byYear(2026).vatNet).toBeCloseTo(16798.36, 1);
+  });
+
+  it('computes machine hours from routing', () => {
+    expect(byYear(2026).machineHours).toBeCloseTo(70091.53, 0);
+  });
+
+  it('supports routing-based direct labour', () => {
+    const routingInput = structuredClone(input);
+    routingInput.project.labor_method = 'routing';
+    const routingResult = runModel(routingInput);
+    // 70091.53 h * 0.65 = 45559.5
+    expect(routingResult.rows[0].directLabor).toBeCloseTo(45559.5, 0);
+    expect(routingResult.rows[0].directLabor).not.toBeCloseTo(result.rows[0].directLabor, 0);
+  });
+
+  it('applies downside scenario multipliers', () => {
+    const downside = runModel(input, 'downside');
+    // 480000 * 0.85 * 0.95 = 387600
+    expect(downside.rows[0].revenue).toBeCloseTo(387600, 1);
+    expect(downside.fcff.npv).toBeLessThan(result.fcff.npv);
+  });
+
+  it('rounds half away from zero like Excel', () => {
+    expect(excelRound(2.675, 2)).toBeCloseTo(2.68, 10);
+    expect(excelRound(-2.675, 2)).toBeCloseTo(-2.68, 10);
+    expect(excelRound(2.5, 0)).toBe(3);
+    expect(excelRound(-2.5, 0)).toBe(-3);
+  });
+
+  it('builds WACC from CAPM and after-tax debt', () => {
+    const wacc = computeWacc(input)!;
+    expect(wacc.costOfEquityPct).toBeCloseTo(18, 6); // 9.5 + 1.2*5 + 2.5
+    expect(wacc.afterTaxCostOfDebtPct).toBeCloseTo(9.6, 6); // 12 * (1 - 0.2)
+    expect(wacc.waccPct).toBeCloseTo(14.64, 6); // 0.6*18 + 0.4*9.6
+    expect(result.discountRate).toBeCloseTo(14.64, 6);
+  });
+
+  it('computes IRR and XIRR', () => {
+    expect(irr([-100, 110])!).toBeCloseTo(0.1, 8);
+    expect(
+      xirr([
+        { date: '2026-12-31', amount: -100 },
+        { date: '2027-12-31', amount: 110 },
+      ])!,
+    ).toBeCloseTo(0.1, 8);
+    expect(result.fcff.irr).not.toBeNull();
+    expect(result.fcfe.irr).not.toBeNull();
+  });
+
+  it('builds FCFF and FCFE metric blocks', () => {
+    expect(result.fcff.flows).toHaveLength(result.years.length);
+    expect(result.fcfe.flows).toHaveLength(result.years.length);
+    expect(result.fcff.discountRate).toBeCloseTo(14.64, 6);
+    expect(result.fcfe.discountRate).toBeCloseTo(18, 6);
+    expect(result.fcff.dpbp).not.toBeNull();
+    expect(result.fcfe.dpbp).not.toBeNull();
+
+    const manual = result.fcff.flows.reduce(
+      (s, cf, i) => s + cf / Math.pow(1 + result.fcff.discountRate / 100, i),
+      0,
+    );
+    expect(result.fcff.npv).toBeCloseTo(manual, 6);
+  });
+
+  it('produces a balanced balance sheet every year', () => {
+    for (const b of result.balance) {
+      expect(Math.abs(b.check)).toBeLessThan(1e-6);
+    }
+  });
+});

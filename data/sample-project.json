@@ -1,0 +1,191 @@
+{
+  "project": {
+    "id": "prj-alpha",
+    "name": "Project Alpha",
+    "currency": "RUB",
+    "unit": "thousand",
+    "start_year": 2026,
+    "end_year": 2030,
+    "discount_rate_pct": 15,
+    "scenario": "base",
+    "labor_method": "headcount",
+    "hourly_rate": 0.65,
+    "use_wacc": true
+  },
+
+  "scenarios": [
+    { "id": "base",     "name": "Base",     "volume_multiplier": 1.00, "price_multiplier": 1.00, "cost_multiplier": 1.00, "capex_multiplier": 1.00, "discount_rate_delta_pct": 0 },
+    { "id": "downside", "name": "Downside", "volume_multiplier": 0.85, "price_multiplier": 0.95, "cost_multiplier": 1.05, "capex_multiplier": 1.00, "discount_rate_delta_pct": 2 },
+    { "id": "upside",   "name": "Upside",   "volume_multiplier": 1.10, "price_multiplier": 1.03, "cost_multiplier": 0.98, "capex_multiplier": 1.00, "discount_rate_delta_pct": -1 }
+  ],
+
+  "wacc": {
+    "risk_free_pct": 9.5,
+    "equity_premium_pct": 5,
+    "beta": 1.2,
+    "country_risk_pct": 2.5,
+    "cost_of_debt_pct": 12,
+    "debt_share_pct": 40,
+    "tax_rate_pct": 20
+  },
+
+  "macro": {
+    "CPI":        [5, 4, 4, 3, 3],
+    "PPI":        [4, 4, 3, 3, 3],
+    "WAGE_INDEX": [8, 7, 6, 5, 5],
+    "USD_RUB":    [90, 92, 95, 97, 100],
+    "KEY_RATE":   [16, 14, 12, 10, 9]
+  },
+
+  "products": [
+    {
+      "id": "P1",
+      "name": "Widget A",
+      "uom": "pcs",
+      "base_price": 5.0,
+      "price_index": "CPI",
+      "capacity":       [100000, 100000, 100000, 100000, 100000],
+      "volume_good":    [60000, 80000, 90000, 95000, 95000],
+      "yield_pct":      [95, 95, 96, 96, 96],
+      "ramp_up_pct":    [60, 80, 95, 100, 100]
+    },
+    {
+      "id": "P2",
+      "name": "Widget B",
+      "uom": "pcs",
+      "base_price": 12.0,
+      "price_index": "CPI",
+      "capacity":       [40000, 40000, 40000, 40000, 40000],
+      "volume_good":    [15000, 25000, 32000, 36000, 36000],
+      "yield_pct":      [92, 93, 94, 95, 95],
+      "ramp_up_pct":    [40, 60, 80, 95, 95]
+    }
+  ],
+
+  "materials": [
+    { "id": "M1", "name": "Steel",    "uom": "kg", "base_price": 1.2, "index": "PPI" },
+    { "id": "M2", "name": "Polymer",  "uom": "kg", "base_price": 0.8, "index": "PPI" }
+  ],
+
+  "bom": {
+    "P1": [
+      { "material": "M1", "qty": 1.2, "scrap_pct": 2 },
+      { "material": "M2", "qty": 0.5, "scrap_pct": 1 }
+    ],
+    "P2": [
+      { "material": "M1", "qty": 0.8, "scrap_pct": 2 },
+      { "material": "M2", "qty": 1.5, "scrap_pct": 1 }
+    ]
+  },
+
+  "routing": [
+    { "product": "P1", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 30, "machine_hours_per_unit": 0.5 },
+    { "product": "P1", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 18, "machine_hours_per_unit": 0.3 },
+    { "product": "P2", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 48, "machine_hours_per_unit": 0.8 },
+    { "product": "P2", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 24, "machine_hours_per_unit": 0.4 }
+  ],
+
+  "payroll": {
+    "direct": [
+      { "role": "operators", "headcount": [40, 44, 48, 50, 50],
+        "monthly_salary": 80, "social_pct": 30 }
+    ],
+    "indirect": [
+      { "role": "support", "headcount": [10, 10, 11, 11, 11],
+        "monthly_salary": 90, "social_pct": 30, "allocation_pct": 100 }
+    ],
+    "sga": [
+      { "role": "commercial", "headcount": [6, 7, 8, 8, 8],
+        "monthly_salary": 120, "social_pct": 30, "allocation_pct": 100 },
+      { "role": "admin", "headcount": [9, 9, 10, 10, 10],
+        "monthly_salary": 110, "social_pct": 30, "allocation_pct": 100 }
+    ]
+  },
+
+  "overhead": [
+    { "name": "energy",             "driver": "per_unit",         "value": 0.03 },
+    { "name": "quality",            "driver": "per_unit",         "value": 0.01 },
+    { "name": "machine_maintenance","driver": "per_machine_hour", "value": 0.1 },
+    { "name": "maintenance",        "driver": "fixed",            "value": 5000 },
+    { "name": "rent",               "driver": "fixed",            "value": 3000 }
+  ],
+
+  "sga": [
+    { "name": "marketing", "driver": "fixed",       "value": 4000 },
+    { "name": "it",        "driver": "fixed",       "value": 1500 },
+    { "name": "logistics", "driver": "pct_revenue", "value": 2 }
+  ],
+
+  "capex": [
+    { "id": "A1", "asset": "Equipment",     "group": "equipment",   "year": 2026, "amount": 150000, "life": 10, "commissioning_year": 2026 },
+    { "id": "A2", "asset": "Tooling",       "group": "tooling",     "year": 2026, "amount": 20000,  "life": 5,  "commissioning_year": 2026 },
+    { "id": "A3", "asset": "Building",      "group": "building",    "year": 2026, "amount": 50000,  "life": 20, "commissioning_year": 2026 },
+    { "id": "A4", "asset": "Certification", "group": "intangibles", "year": 2027, "amount": 3000,   "life": 5,  "commissioning_year": 2027 }
+  ],
+
+  "depreciation": {
+    "method": "straight_line",
+    "convention": "full_year"
+  },
+
+  "tax": {
+    "profit_pct": 20,
+    "loss_carryforward_years": 5,
+    "property_pct": 2.2,
+    "vat_pct": 20,
+    "vat_recoverable": true,
+    "prices_include_vat": false,
+    "vat_wc_days": 30
+  },
+
+  "working_capital": {
+    "ar_days": 45,
+    "ap_days": 30,
+    "inventory_days": 60
+  },
+
+  "funding": {
+    "equity": [
+      { "year": 2026, "amount": 150000 }
+    ],
+    "debt": [
+      {
+        "id": "D1",
+        "amount": 120000,
+        "rate_pct": 12,
+        "tenor": 5,
+        "grace": 1,
+        "repayment": "equal_principal",
+        "drawdown": { "2026": 120000 },
+        "repayment_schedule": { "2027": 40000, "2028": 40000, "2029": 40000 }
+      }
+    ],
+    "grants": [
+      { "year": 2026, "amount": 10000, "repayable": false }
+    ]
+  },
+
+  "other_income": [
+    { "name": "scrap_sales", "amount": [1000, 1200, 1300, 1300, 1300] }
+  ],
+
+  "other_expense": [],
+
+  "launch_dev": [
+    { "name": "R&D", "year": 2026, "amount": 15000, "treatment": "opex" }
+  ],
+
+  "tooling_rd_revenue": [
+    { "type": "tooling_sale", "year": 2027, "revenue": 10000, "cost": 6000 },
+    { "type": "rd_service",   "year": 2028, "revenue": 5000,  "cost": 3000 }
+  ],
+
+  "contingency": {
+    "capex_pct": 10
+  },
+
+  "terminal_value": {
+    "year": 2030,
+    "amount": 5000
+  }
+}

@@ -1,0 +1,264 @@
+# Цепочка расчёта (годовая, сценарии)
+
+Обозначения: `p` — продукт, `m` — материал, `y` — год, `t` — индекс года.
+
+## 0. Сценарии
+
+Сценарий — набор множителей к базовым данным:
+
+```
+volume[p,y] = volume_good[p,y] * volume_multiplier
+price[p,y]  = base_price[p] * price_multiplier * index(y)
+cost[y]     = base_cost * cost_multiplier
+capex[y]    = base_capex * capex_multiplier
+discount    = project_discount + discount_rate_delta_pct
+```
+
+Базовый сценарий — все множители = 1. SGA считается «липкой»: множитель
+затрат на неё не действует.
+
+## 1. Цена
+
+```
+price[p,y] = base_price[p] * Π_{k=base_year+1..y} (1 + index_price[k])
+```
+- индекс — из `indexation_rule` (CPI/PPI/FX/фикс);
+- применяются `floor_pct` / `cap_pct`;
+- цена 2026 = базовая, индексация начинается со следующего года.
+
+## 2. Объём
+
+```
+volume_gross[p,y] = volume_good[p,y] / (yield_pct[p,y] / 100)
+```
+- `ramp_up_pct` ограничивает объём относительно мощности;
+- проверка: `volume_good ≤ capacity * utilization`.
+
+## 3. Выручка
+
+```
+revenue_core[y]  = Σ_p volume_good[p,y] * price[p,y]
+revenue_other[y] = tooling_revenue[y] + rd_service_revenue[y]
+revenue[y]       = revenue_core[y] + revenue_other[y]
+```
+
+## 4. Материалы (БОМ)
+
+```
+material_cost[y] = Σ_p Σ_m volume_gross[p,y]
+                   * qty_per_unit[p,m] * (1 + scrap_pct[p,m]/100)
+                   * material_price[m,y]
+material_price[m,y] = base_price[m] * Π (1 + index_material[k])
+```
+
+## 5. Прямой труд
+
+Вариант A (по численности):
+```
+direct_labor[y] = Σ_roles headcount[y] * monthly_salary * 12
+                  * (1 + social_pct/100) * wage_index[y]
+```
+Вариант B (по техпроцессу):
+```
+hours[y] = Σ_p Σ_ops run_time_min_per_unit * volume_gross[p,y] / 60
+direct_labor[y] = hours[y] * hourly_rate[y]
+```
+Выбор — поле `project.labor_method` (`headcount` или `routing`).
+Машино-часы и нормо-часы для накладных всегда берутся из `routing`:
+```
+machine_hours[y] = Σ_p Σ_ops machine_hours_per_unit * volume_gross[p,y]
+labor_hours[y]   = Σ_p Σ_ops run_time_min_per_unit / 60 * volume_gross[p,y]
+```
+
+## 6. Производственные накладные
+
+```
+overhead[y] = Σ fixed_elements
+            + Σ per_unit * volume_good
+            + Σ per_machine_hour * machine_hours[y]
+            + Σ per_labor_hour * labor_hours[y]
+            + Σ pct_of_direct_labor * direct_labor
+```
+Затем индексируются по `indexation_rule` и умножаются на `cost_multiplier`.
+
+## 7. Амортизация
+
+```
+dep[y] = Σ_assets amount / useful_life
+         для y в [commissioning_year, commissioning_year + life - 1]
+```
+- метод straight-line для MVP;
+- налоговая амортизация может отличаться (отдельное поле).
+
+## 8. COGS и валовая прибыль
+
+```
+cogs_cash[y] = material_cost + direct_labor + overhead
+cogs[y]      = cogs_cash + depreciation_production
+gross_profit[y] = revenue - cogs
+```
+
+## 9. SGA
+
+```
+sga[y] = Σ fixed + Σ pct_of_revenue * revenue + Σ per_unit * volume
+```
+
+## 10. EBITDA / EBIT
+
+```
+ebitda[y] = gross_profit + depreciation_production - sga
+            + other_income - other_expense
+ebit[y]   = ebitda - depreciation_total - amortization_intangibles
+```
+
+## 11. Проценты и долг
+
+```
+opening_debt[y] = closing_debt[y-1]
+interest[y] = opening_debt[y] * rate / 100
+principal[y] = по графику (annuity / equal / bullet / sculpted)
+closing_debt[y] = opening_debt + drawdown - principal
+```
+- в период строительства проценты могут капитализироваться.
+
+## 12. Налог на прибыль
+
+```
+property_tax[y] = (NBV_start + NBV_end) / 2 * property_rate / 100
+ebt[y] = ebit - interest + interest_income - property_tax
+taxable[y] = max(0, ebt - loss_carryforward_used)
+tax[y] = taxable * profit_tax_rate / 100
+net_profit[y] = ebt - tax
+```
+- убыток переносится вперёд (срок — из `tax_rule`);
+- налог на имущество — от средней балансовой стоимости (нематериальные активы исключены).
+
+## 13. Оборотный капитал
+
+```
+ar[y]  = revenue[y] * ar_days / 365
+inv[y] = cogs_cash[y] * inventory_days / 365
+ap[y]  = cogs_cash[y] * ap_days / 365
+
+vat_net[y] = output_vat - input_vat          -- memo, положительный = к уплате
+vat_liability[y] = max(0, vat_net) * vat_wc_days / 365
+
+wc[y]  = ar + inv - ap + vat_liability
+delta_wc[y] = wc[y] - wc[y-1]
+```
+
+НДС — сквозной налог: при выручке и затратах без НДС он **не вычитается**
+из CFO напрямую. На денежный поток влияет только запаздывание его уплаты
+через `vat_wc_days`.
+
+## 14. Cash Flow
+
+```
+cfo[y] = net_profit + depreciation_total + amortization - delta_wc
+cfi[y] = -capex - capex_contingency + salvage
+cff[y] = equity + debt_drawdown - principal + grants
+
+fcf[y]    = cfo + cfi          -- проектный (unlevered) поток
+net_cf[y] = fcf + cff          -- с учётом финансирования
+cum_fcf[y] = cum_fcf[y-1] + fcf[y]
+```
+
+## 15. Окупаемость
+
+Считаем по **проектному** потоку `fcf` (без финансирования), иначе вливание
+equity/долга делает окупаемость мгновенной и бессмысленной.
+
+```
+simple payback = год, где cum_fcf меняет знак
+                  + |cum_fcf[предыдущий]| / fcf[год перехода]
+discounted_fcf[y] = fcf[y] / (1 + wacc/100)^(y - start_year)
+discounted payback — аналогично по cum_discounted_fcf
+```
+
+Дополнительно можно показать payback по `net_cf` для инвестора (с учётом
+графика финансирования) — как отдельный показатель.
+
+## 16. Источники и использование
+
+```
+uses    = capex + capex_contingency + delta_wc + operating_losses
+sources = equity + debt_drawdown + grants + salvage
+check   = sources - uses  (должно сходиться с CF)
+```
+
+## 17. Excel-паритет
+
+- Расчёт — в double precision, без промежуточных округлений.
+- Явное округление — `ROUND` half away from zero (как в Excel):
+  `excelRound(-2.5, 0) = -3`, а не `-2`.
+- Год 1 — база; индексация начинается со следующего года.
+- Затраты вводятся положительными, знак задаёт статья.
+- Отображение округляет до 1 знака, но расчёт идёт по полной точности.
+
+## 18. WACC
+
+```
+cost_equity        = risk_free + beta * equity_premium + country_risk
+after_tax_debt     = cost_of_debt * (1 - tax_rate)
+debt_share         = D / (D + E)
+WACC               = (1 - debt_share) * cost_equity + debt_share * after_tax_debt
+```
+
+Если `project.use_wacc = true`, ставка дисконтирования = WACC + дельта сценария.
+Иначе используется ручной `discount_rate_pct`.
+
+## 19. FCFF / FCFE и их метрики
+
+```
+FCFF = FCF + interest * (1 - tax_rate)
+FCFE = FCF + drawdown - principal + grants
+```
+
+- **FCFF** — unlevered, дисконтируется по **WACC**.
+- **FCFE** — cash available to equity после обслуживания долга,
+  дисконтируется по **cost of equity**.
+- Гранты в FCFE трактуются как equity-like inflow.
+- `FCFE < 0` — потребность в equity; `FCFE > 0` — распределяемый остаток.
+
+Для каждого потока считаются четыре метрики:
+
+```
+NPV  = Σ flow_t / (1 + r)^t
+IRR  = r, при котором NPV = 0
+PBP  = год, где накопленный flow меняет знак (+ интерполяция)
+DPBP = то же по накопленному дисконтированному потоку
+```
+
+- IRR ищется бисекцией на диапазоне `[-99.99%, 1000%]`; если знак
+  потока не меняется — `null`.
+- XIRR — та же логика с датами и day count actual/365 (сервисная функция).
+- FCFE-метрики предполагают, что положительный остаток распределяется,
+  а отрицательный покрывается equity.
+
+## 20. Баланс
+
+```
+Активы      = Cash + AR + Inventory + NBV + НДС к возмещению
+Обязательства = AP + НДС к уплате + Долг
+Капитал     = Уставный капитал + Гранты + Нераспределённая прибыль
+
+check = Активы - Обязательства - Капитал   (должен быть 0)
+```
+
+Условия сходимости:
+- contingency капитализируется в стоимость актива и амортизируется;
+- terminal value уменьшает NBV и приходит денежным потоком в CFI;
+- гранты учитываются как капитал;
+- НДС к уплате/возмещению — отдельной строкой;
+- дивиденды не моделируются (вся прибыль остаётся в капитале).
+
+## 21. Проверки (валидации)
+
+- `volume_good ≤ capacity`.
+- `price > 0`, `qty > 0`, `life > 0`.
+- `sources ≥ uses` в каждом году инвестиционной фазы.
+- Нет циклов в БОМ.
+- Сумма долей аллокации ≤ 100%.
+- CF сходится: `net_cf = cfo + cfi + cff`.
+- Накопленный CF в конце горизонта согласуется с балансом денежных средств.
