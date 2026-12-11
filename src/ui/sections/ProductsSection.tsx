@@ -62,29 +62,29 @@ export function ProductsSection({ project, update, result }: SectionProps) {
   }));
 
   const columns: GridColumn[] = [
-    { field: 'code', header: 'Код', width: 80 },
-    { field: 'name', header: 'Название', editable: true, width: 180 },
-    { field: 'customer', header: 'Заказчик', editable: true, width: 170 },
-    { field: 'part_number', header: 'Номер детали', editable: true, width: 150 },
-    { field: 'group', header: 'Группа', editable: true, width: 120 },
+    { field: 'code', header: 'Код', width: 70, minWidth: 50 },
+    { field: 'name', header: 'Название', editable: true, width: 150 },
+    { field: 'customer', header: 'Заказчик', editable: true, width: 145 },
+    { field: 'part_number', header: 'Номер детали', editable: true, width: 135 },
+    { field: 'group', header: 'Группа', editable: true, width: 100 },
     { field: 'uom', header: 'UoM', editable: true, width: 70 },
     {
       field: 'status',
       header: 'Статус',
       editable: true,
       options: ['active', 'planned', 'archived'],
-      width: 100,
+      width: 90,
     },
     {
       field: 'is_new',
       header: 'Новый',
       editable: true,
       options: ['Да', 'Нет'],
-      width: 80,
+      width: 75,
     },
-    { field: '__duplicate', header: '', width: 70 },
-    { field: '__delete', header: '', width: 70 },
-    { field: 'warnings', header: 'Проверки', width: 220 },
+    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
+    { field: '__delete', header: '', width: 60, minWidth: 40 },
+    { field: 'warnings', header: 'Проверки', width: 165 },
   ];
 
   const onChange = (id: string, field: string, value: unknown) => {

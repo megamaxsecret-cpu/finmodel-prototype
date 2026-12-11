@@ -8,6 +8,7 @@ export interface GridColumn {
   editable?: boolean;
   numeric?: boolean;
   width?: number;
+  minWidth?: number;
   options?: string[];
 }
 
@@ -87,7 +88,7 @@ export function InputGrid({
         editable: c.editable ?? false,
         type: c.numeric ? 'numericColumn' : undefined,
         width: c.width,
-        minWidth: c.width,
+        minWidth: c.minWidth ?? 40,
         flex: c.width === undefined ? 1 : undefined,
         cellEditor: c.options ? 'agSelectCellEditor' : undefined,
         cellEditorParams: c.options ? { values: c.options } : undefined,
