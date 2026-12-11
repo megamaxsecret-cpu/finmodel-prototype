@@ -123,4 +123,16 @@ describe('sample project', () => {
       expect(Math.abs(b.check)).toBeLessThan(1e-6);
     }
   });
+
+  it('converts material prices from material currency to project currency', () => {
+    const usdInput = structuredClone(input);
+    const m1 = usdInput.materials.find((m) => m.id === 'M1')!;
+    m1.currency = 'USD';
+    m1.base_price = 1;
+    m1.index = 'NONE';
+
+    const usd = runModel(usdInput);
+    // M1 price goes from 1.2 RUB to 1 USD * 90 RUB/USD = 90 RUB
+    expect(usd.rows[0].materialCost).toBeGreaterThan(result.rows[0].materialCost * 10);
+  });
 });

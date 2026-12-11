@@ -15,6 +15,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
     id: m.id,
     name: m.name,
     uom: m.uom,
+    currency: m.currency,
     base_price: m.base_price,
     index: m.index,
     used: usedMaterials.has(m.id) ? 'Да' : 'Нет',
@@ -26,13 +27,26 @@ export function MaterialsSection({ project, update }: SectionProps) {
     { field: 'name', header: 'Название', editable: true, width: 180 },
     { field: 'uom', header: 'UoM', editable: true, width: 80 },
     {
+      field: 'currency',
+      header: 'Валюта',
+      editable: true,
+      options: ['RUB', 'USD', 'EUR'],
+      width: 90,
+    },
+    {
       field: 'base_price',
       header: 'Базовая цена',
       editable: true,
       numeric: true,
       width: 140,
     },
-    { field: 'index', header: 'Индекс', editable: true, options: ['CPI', 'PPI'], width: 100 },
+    {
+      field: 'index',
+      header: 'Индекс',
+      editable: true,
+      options: ['CPI', 'PPI', 'NONE'],
+      width: 100,
+    },
     { field: 'used', header: 'В БОМ', width: 80 },
     { field: '__delete', header: '', width: 100 },
   ];
@@ -59,11 +73,27 @@ export function MaterialsSection({ project, update }: SectionProps) {
     { field: '__delete', header: '', width: 100 },
   ];
 
+  const fxToProject = (currency: string): number => {
+    const projectCurrency = project.project.currency;
+    if (!currency || currency === projectCurrency) return 1;
+
+    const direct = project.macro[`${currency}_${projectCurrency}`]?.[0];
+    if (direct != null) return direct;
+
+    const inverse = project.macro[`${projectCurrency}_${currency}`]?.[0];
+    if (inverse != null && inverse !== 0) return 1 / inverse;
+
+    return 1;
+  };
+
   const costRows = project.products.map((p) => {
     const list = project.bom[p.id] ?? [];
     const cost = list.reduce((sum, b) => {
       const material = project.materials.find((m) => m.id === b.material);
-      return sum + (material?.base_price ?? 0) * b.qty * (1 + b.scrap_pct / 100);
+      const price =
+        (material?.base_price ?? 0) *
+        fxToProject(material?.currency ?? project.project.currency);
+      return sum + price * b.qty * (1 + b.scrap_pct / 100);
     }, 0);
     return [p.id, p.name, cost];
   });
@@ -74,6 +104,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       if (!material) return;
       if (field === 'name') material.name = String(value);
       else if (field === 'uom') material.uom = String(value);
+      else if (field === 'currency') material.currency = String(value);
       else if (field === 'base_price') material.base_price = Number(value);
       else if (field === 'index') material.index = String(value);
     });
@@ -125,6 +156,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
         name: `Материал ${next}`,
         uom: 'kg',
         base_price: 0,
+        currency: 'RUB',
         index: 'PPI',
       });
     });
@@ -147,7 +179,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
   return (
     <SectionShell
       title="Материалы и БОМ"
-      hint="Справочник материалов и расход на единицу. Изменения сразу влияют на COGS и отчёты."
+      hint="Цена указывается в валюте материала; для отчётов пересчитывается в валюту проекта по курсу."
     >
       <div className="toolbar">
         <button onClick={addMaterial}>Добавить материал</button>
@@ -185,7 +217,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
         height={260}
       />
 
-      <h4 className="subhead">Материалы на единицу (базовые цены)</h4>
+      <h4 className="subhead">Материалы на единицу (валюта проекта, курс 2026)</h4>
       <ReadOnlyTable
         headers={['Код', 'Продукт', 'Стоимость материалов']}
         rows={costRows}

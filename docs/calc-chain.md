@@ -48,8 +48,14 @@ revenue[y]       = revenue_core[y] + revenue_other[y]
 material_cost[y] = Σ_p Σ_m volume_gross[p,y]
                    * qty_per_unit[p,m] * (1 + scrap_pct[p,m]/100)
                    * material_price[m,y]
-material_price[m,y] = base_price[m] * Π (1 + index_material[k])
+material_price[m,y] = base_price[m]
+                   * FX(m.currency → project.currency, y)
+                   * Π (1 + index_material[k])
 ```
+
+`FX` берётся из макро-вкладки (`USD_RUB`, `EUR_RUB`). Если курс задан
+в обратном направлении, используется обратная величина. Для материалов
+в валюте проекта множитель FX = 1.
 
 ## 5. Прямой труд
 

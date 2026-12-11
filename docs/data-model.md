@@ -53,7 +53,7 @@ terminal value, условия грантов).
 |---|---|
 | `projects` | id, name, currency, unit, start_year, end_year, discount_rate_pct, use_wacc, status |
 | `products` | id, code, name, product_group, uom, launch_year, end_year, lifecycle_stage, production_line, is_new |
-| `materials` | id, code, name, uom, category, default_currency |
+| `materials` | id, code, name, uom, category, base_price, currency, index |
 | `cost_elements` | id, code, name, group, pl_line, cf_line, behavior (fixed/variable/semi), allocation_driver, is_capex, is_cash |
 | `cost_centers` | id, code, name, type (production/support/commercial/admin), parent_id |
 | `macro_indicators` | id, code, name, type (inflation/fx/rate/index), uom, source |

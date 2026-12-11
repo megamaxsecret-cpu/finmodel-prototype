@@ -29,6 +29,19 @@ function indexedSeries(base: number, series: number[] | undefined, n: number): n
   return cumulativeFactor(series, n).map((f) => base * f);
 }
 
+function fxRate(input: SampleProject, currency: string, i: number): number {
+  const projectCurrency = input.project.currency;
+  if (!currency || currency === projectCurrency) return 1;
+
+  const direct = input.macro[`${currency}_${projectCurrency}`];
+  if (direct && direct[i] != null) return direct[i];
+
+  const inverse = input.macro[`${projectCurrency}_${currency}`];
+  if (inverse && inverse[i] != null && inverse[i] !== 0) return 1 / inverse[i];
+
+  return 1;
+}
+
 function laborCost(roles: PayrollRole[], wageFactor: number[], n: number): number[] {
   const out = new Array<number>(n).fill(0);
   for (const r of roles) {
@@ -212,10 +225,18 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     );
   }
 
-  // ---- material prices (scenario cost multiplier) ----
+  // ---- material prices (scenario cost multiplier + currency conversion) ----
   const materialPrice = new Map<string, number[]>();
   for (const m of input.materials) {
-    materialPrice.set(m.id, indexedSeries(m.base_price * costMul, input.macro[m.index], n));
+    const factors = cumulativeFactor(input.macro[m.index], n);
+    const currency = m.currency ?? input.project.currency;
+    materialPrice.set(
+      m.id,
+      factors.map(
+        (factor, i) =>
+          m.base_price * costMul * factor * fxRate(input, currency, i),
+      ),
+    );
   }
 
   // ---- volumes ----

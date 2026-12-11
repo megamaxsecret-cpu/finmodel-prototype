@@ -88,6 +88,7 @@ export interface Material {
   name: string;
   uom: string;
   base_price: number;
+  currency: string;
   index: string;
 }
 
