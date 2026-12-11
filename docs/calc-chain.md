@@ -306,7 +306,21 @@ machine_hours_unit[p]     = Σ routing.machine_hours
 
 Метрики считаются по текущему сценарию и выбранному году.
 
-## 22. Проверки (валидации)
+## 22. Техпроцесс (справочно)
+
+```
+cycle_gross_sec = cycle_net_sec / (OEE_pct / 100)
+pieces_per_hour = 3600 / cycle_gross_sec
+weekly_capacity(shifts) = pieces_per_hour × FRV_hours × shifts
+annual_capacity(shifts) = weekly_capacity(shifts) × 52
+```
+
+- `FRV_hours` — доступные часы на одну смену;
+- сменность: 15, 18 и 21 смена в неделю;
+- по умолчанию техпроцесс **не влияет** на финансовый расчёт
+  (`use_routing_in_calc = false`); формулы используются только как справка.
+
+## 23. Проверки (валидации)
 
 - `volume_good ≤ capacity`.
 - `price > 0`, `qty > 0`, `life > 0`.

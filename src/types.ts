@@ -70,6 +70,10 @@ export interface RoutingItem {
   operation_name: string;
   run_time_min_per_unit: number;
   machine_hours_per_unit: number;
+  equipment?: string;
+  cycle_time_net_sec?: number;
+  oee_pct?: number;
+  frv_hours?: number;
 }
 
 export interface PriceRule {

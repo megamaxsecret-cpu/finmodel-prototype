@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { SectionShell, type SectionProps } from './common';
 
+const WEEKS_PER_YEAR = 52;
+
 export function RoutingSection({ project, update }: SectionProps) {
   const [routingProduct, setRoutingProduct] = useState(
     project.products[0]?.id ?? '',
@@ -16,34 +18,110 @@ export function RoutingSection({ project, update }: SectionProps) {
     (_, index) => `${routingProduct}|${index}` === selectedKey,
   );
 
-  const rows: GridRow[] = operations.map((operation, index) => ({
-    id: `${routingProduct}|${index}`,
-    __selected: `${routingProduct}|${index}` === selectedKey ? 1 : 0,
-    operation_no: operation.operation_no,
-    operation_name: operation.operation_name,
-    run_time_min_per_unit: operation.run_time_min_per_unit,
-    machine_hours_per_unit: operation.machine_hours_per_unit,
-    __duplicate: '',
-    __delete: '',
-  }));
+  const rows: GridRow[] = operations.map((operation, index) => {
+    const netCycle = operation.cycle_time_net_sec ?? 0;
+    const oee = operation.oee_pct ?? 0;
+    const frv = operation.frv_hours ?? 0;
+    const grossCycle = oee > 0 ? netCycle / (oee / 100) : 0;
+    const piecesPerHour = grossCycle > 0 ? 3600 / grossCycle : 0;
+    const weekly = (shifts: number) => piecesPerHour * frv * shifts;
+    const annual = (shifts: number) => weekly(shifts) * WEEKS_PER_YEAR;
+
+    return {
+      id: `${routingProduct}|${index}`,
+      __selected: `${routingProduct}|${index}` === selectedKey ? 1 : 0,
+      operation_no: operation.operation_no,
+      operation_name: operation.operation_name,
+      equipment: operation.equipment ?? '',
+      cycle_time_net_sec: netCycle,
+      oee_pct: oee,
+      frv_hours: frv,
+      cycle_time_gross_sec: Math.round(grossCycle * 10) / 10,
+      pieces_per_hour_gross: Math.round(piecesPerHour * 10) / 10,
+      capacity_week_15: Math.round(weekly(15)),
+      capacity_week_18: Math.round(weekly(18)),
+      capacity_week_21: Math.round(weekly(21)),
+      capacity_year_15: Math.round(annual(15)),
+      capacity_year_18: Math.round(annual(18)),
+      capacity_year_21: Math.round(annual(21)),
+      __duplicate: '',
+      __delete: '',
+    };
+  });
 
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'operation_no', header: '№', editable: true, numeric: true, width: 90 },
-    { field: 'operation_name', header: 'Операция', editable: true, width: 240 },
+    { field: 'operation_no', header: '№', editable: true, numeric: true, width: 80 },
+    { field: 'operation_name', header: 'Операция', editable: true, width: 200 },
+    { field: 'equipment', header: 'Оборудование', editable: true, width: 160 },
     {
-      field: 'run_time_min_per_unit',
-      header: 'Нормо-часы/ед.',
+      field: 'cycle_time_net_sec',
+      header: 'Цикл net, с',
       editable: true,
       numeric: true,
-      width: 170,
+      width: 110,
     },
     {
-      field: 'machine_hours_per_unit',
-      header: 'Маш.-часы/ед.',
+      field: 'oee_pct',
+      header: 'OEE, %',
       editable: true,
       numeric: true,
-      width: 170,
+      width: 90,
+    },
+    {
+      field: 'frv_hours',
+      header: 'ФРВ, ч/смену',
+      editable: true,
+      numeric: true,
+      width: 120,
+    },
+    {
+      field: 'cycle_time_gross_sec',
+      header: 'Цикл gross, с',
+      numeric: true,
+      width: 120,
+    },
+    {
+      field: 'pieces_per_hour_gross',
+      header: 'Шт/час gross',
+      numeric: true,
+      width: 120,
+    },
+    {
+      field: 'capacity_week_15',
+      header: 'Мощн./нед 15 см',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'capacity_week_18',
+      header: 'Мощн./нед 18 см',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'capacity_week_21',
+      header: 'Мощн./нед 21 см',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'capacity_year_15',
+      header: 'Мощн./год 15 см',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'capacity_year_18',
+      header: 'Мощн./год 18 см',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'capacity_year_21',
+      header: 'Мощн./год 21 см',
+      numeric: true,
+      width: 130,
     },
     { field: '__duplicate', header: '', width: 60, minWidth: 40 },
     { field: '__delete', header: '', width: 60, minWidth: 40 },
@@ -62,10 +140,14 @@ export function RoutingSection({ project, update }: SectionProps) {
       if (field === 'operation_no') operation.operation_no = Number(value);
       else if (field === 'operation_name') {
         operation.operation_name = String(value);
-      } else if (field === 'run_time_min_per_unit') {
-        operation.run_time_min_per_unit = Number(value);
-      } else if (field === 'machine_hours_per_unit') {
-        operation.machine_hours_per_unit = Number(value);
+      } else if (field === 'equipment') {
+        operation.equipment = String(value);
+      } else if (field === 'cycle_time_net_sec') {
+        operation.cycle_time_net_sec = Number(value);
+      } else if (field === 'oee_pct') {
+        operation.oee_pct = Number(value);
+      } else if (field === 'frv_hours') {
+        operation.frv_hours = Number(value);
       }
     });
   };
@@ -89,6 +171,10 @@ export function RoutingSection({ project, update }: SectionProps) {
           operation_name: `Операция ${nextNumber}`,
           run_time_min_per_unit: 0,
           machine_hours_per_unit: 0,
+          equipment: '',
+          cycle_time_net_sec: 0,
+          oee_pct: 100,
+          frv_hours: 8,
         },
       ];
     });
@@ -186,8 +272,14 @@ export function RoutingSection({ project, update }: SectionProps) {
         columns={columns}
         onCellChange={onChange}
         onCellClicked={onClick}
-        height={280}
+        height={320}
       />
+
+      <p className="muted small">
+        Цикл gross = цикл net / OEE. Шт/час gross = 3600 / цикл gross.
+        Мощность/нед = шт/час × ФРВ × смены/нед. Мощность/год = мощность/нед ×
+        52. ФРВ — доступные часы на одну смену.
+      </p>
 
       {operations.length === 0 && (
         <p className="muted small">Для выбранного продукта пока нет операций.</p>
