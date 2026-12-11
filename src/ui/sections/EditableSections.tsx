@@ -327,33 +327,55 @@ const PAYROLL_GROUPS = [
 
 type PayrollGroupId = (typeof PAYROLL_GROUPS)[number]['id'];
 
+const PAYROLL_FILTERS = [
+  { id: 'all', label: 'Весь персонал' },
+  ...PAYROLL_GROUPS,
+] as const;
+
+type PayrollFilter = (typeof PAYROLL_FILTERS)[number]['id'];
+
 export function PersonnelSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
-  const [group, setGroup] = useState<PayrollGroupId>('direct');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [filter, setFilter] = useState<PayrollFilter>('all');
+  const [selectedKey, setSelectedKey] = useState('direct|0');
 
-  const roles = project.payroll[group];
-  const selectedRole = roles[selectedIndex];
+  const visibleGroups: PayrollGroupId[] =
+    filter === 'all' ? PAYROLL_GROUPS.map((item) => item.id) : [filter];
 
-  const rows: GridRow[] = roles.map((role, index) => {
-    const row: GridRow = {
-      id: `${group}|${index}`,
-      __selected: index === selectedIndex ? 1 : 0,
-      role: role.role,
-      salary: role.monthly_salary,
-      social_pct: role.social_pct,
-      allocation_pct: role.allocation_pct ?? 100,
-      __duplicate: '',
-      __delete: '',
-    };
-    years.forEach((y, i) => {
-      row[`h${y}`] = role.headcount[i] ?? 0;
+  const rows: GridRow[] = visibleGroups.flatMap((groupId) => {
+    const groupLabel =
+      PAYROLL_GROUPS.find((item) => item.id === groupId)?.label ?? groupId;
+    return project.payroll[groupId].map((role, index) => {
+      const key = `${groupId}|${index}`;
+      const row: GridRow = {
+        id: key,
+        __selected: key === selectedKey ? 1 : 0,
+        ...(filter === 'all' ? { group_label: groupLabel } : {}),
+        role: role.role,
+        salary: role.monthly_salary,
+        social_pct: role.social_pct,
+        allocation_pct: role.allocation_pct ?? 100,
+        __duplicate: '',
+        __delete: '',
+      };
+      years.forEach((y, i) => {
+        row[`h${y}`] = role.headcount[i] ?? 0;
+      });
+      return row;
     });
-    return row;
   });
+
+  const selectedRole = (() => {
+    if (!selectedKey) return undefined;
+    const [groupId, indexStr] = selectedKey.split('|');
+    return project.payroll[groupId as PayrollGroupId]?.[Number(indexStr)];
+  })();
 
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
+    ...(filter === 'all'
+      ? [{ field: 'group_label', header: 'Группа', width: 120 }]
+      : []),
     { field: 'role', header: 'Роль', editable: true, width: 190 },
     {
       field: 'salary',
@@ -409,9 +431,16 @@ export function PersonnelSection({ project, update }: SectionProps) {
   };
 
   const addRole = () => {
-    const index = roles.length;
+    const targetGroup: PayrollGroupId =
+      filter === 'all'
+        ? selectedKey
+          ? (selectedKey.split('|')[0] as PayrollGroupId)
+          : 'direct'
+        : filter;
+    const index = project.payroll[targetGroup].length;
+
     update((p) => {
-      p.payroll[group].push({
+      p.payroll[targetGroup].push({
         role: `Новая роль ${index + 1}`,
         headcount: years.map(() => 0),
         monthly_salary: 0,
@@ -419,38 +448,41 @@ export function PersonnelSection({ project, update }: SectionProps) {
         allocation_pct: 100,
       });
     });
-    setSelectedIndex(index);
+    setSelectedKey(`${targetGroup}|${index}`);
   };
 
   const duplicateRole = (rowId: string) => {
-    const [, indexStr] = rowId.split('|');
-    const source = roles[Number(indexStr)];
+    const [groupId, indexStr] = rowId.split('|');
+    const groupIdTyped = groupId as PayrollGroupId;
+    const list = project.payroll[groupIdTyped];
+    const source = list[Number(indexStr)];
     if (!source) return;
 
-    const newIndex = roles.length;
+    const newIndex = list.length;
     update((p) => {
-      p.payroll[group].push({
+      p.payroll[groupIdTyped].push({
         ...structuredClone(source),
         role: `${source.role} (копия)`,
       });
     });
-    setSelectedIndex(newIndex);
+    setSelectedKey(`${groupId}|${newIndex}`);
   };
 
   const deleteRole = (rowId: string) => {
-    const [, indexStr] = rowId.split('|');
+    const [groupId, indexStr] = rowId.split('|');
+    const groupIdTyped = groupId as PayrollGroupId;
     const index = Number(indexStr);
-    if (!roles[index]) return;
+    if (!project.payroll[groupIdTyped][index]) return;
 
     update((p) => {
-      p.payroll[group].splice(index, 1);
+      p.payroll[groupIdTyped].splice(index, 1);
     });
-    setSelectedIndex(0);
+    setSelectedKey('');
   };
 
   const onClick = (rowId: string, field: string) => {
     if (field === '__select') {
-      setSelectedIndex(Number(rowId.split('|')[1]));
+      setSelectedKey(rowId);
     } else if (field === '__duplicate') {
       duplicateRole(rowId);
     } else if (field === '__delete') {
@@ -465,15 +497,15 @@ export function PersonnelSection({ project, update }: SectionProps) {
     >
       <div className="toolbar">
         <label className="inline-field">
-          Группа:
+          Фильтр:
           <select
-            value={group}
+            value={filter}
             onChange={(e) => {
-              setGroup(e.target.value as PayrollGroupId);
-              setSelectedIndex(0);
+              setFilter(e.target.value as PayrollFilter);
+              setSelectedKey('');
             }}
           >
-            {PAYROLL_GROUPS.map((item) => (
+            {PAYROLL_FILTERS.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.label}
               </option>
@@ -482,15 +514,12 @@ export function PersonnelSection({ project, update }: SectionProps) {
         </label>
         <button onClick={addRole}>Добавить роль</button>
         <button
-          onClick={() => duplicateRole(selectedRole ? `${group}|${selectedIndex}` : '')}
+          onClick={() => duplicateRole(selectedKey)}
           disabled={!selectedRole}
         >
           Дублировать выбранную
         </button>
-        <button
-          onClick={() => deleteRole(selectedRole ? `${group}|${selectedIndex}` : '')}
-          disabled={!selectedRole}
-        >
+        <button onClick={() => deleteRole(selectedKey)} disabled={!selectedRole}>
           Удалить выбранную
         </button>
       </div>
@@ -510,8 +539,12 @@ export function PersonnelSection({ project, update }: SectionProps) {
           ' Для прямого труда выбран метод по техпроцессу, поэтому прямой ФОТ в расчёте не используется.'}
       </p>
 
-      {roles.length === 0 && (
-        <p className="muted small">В этой группе пока нет ролей.</p>
+      {rows.length === 0 && (
+        <p className="muted small">
+          {filter === 'all'
+            ? 'Список персонала пуст.'
+            : 'В этой группе пока нет ролей.'}
+        </p>
       )}
     </SectionShell>
   );
