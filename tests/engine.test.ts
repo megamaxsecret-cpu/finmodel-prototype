@@ -65,20 +65,34 @@ describe('sample project', () => {
     expect(row2028.capex).toBeCloseTo(50000, 1);
   });
 
-  it('uses manual machine hours for overhead when routing is off', () => {
+  it('uses base-year machine hours for overhead when routing is off', () => {
     const manual = structuredClone(input);
     manual.machine_hours = [
-      { id: 'MH1', equipment: 'CNC-1', hours: [1000, 500] },
+      {
+        id: 'MH1',
+        equipment: 'CNC-1',
+        power_kw: 10,
+        base_hours: 1000,
+        tariff: 5,
+        index_indicator: 'PPI',
+      },
     ];
+
+    const baseline = structuredClone(input);
+    baseline.machine_hours = [];
+    const baselineResult = runModel(baseline);
 
     const manualResult = runModel(manual);
     const row2026 = manualResult.rows.find((r) => r.year === 2026)!;
     const row2027 = manualResult.rows.find((r) => r.year === 2027)!;
 
     expect(row2026.machineHours).toBeCloseTo(1000, 0);
-    expect(row2027.machineHours).toBeCloseTo(500, 0);
+    expect(row2027.machineHours).toBeCloseTo(1000, 0);
     // per_machine_hour = 0.1, CPI factor in 2026 = 1
-    expect(row2026.overhead - byYear(2026).overhead).toBeCloseTo(100, 1);
+    expect(row2026.overhead - baselineResult.rows[0].overhead).toBeCloseTo(
+      100,
+      1,
+    );
   });
 
   it('computes debt interest and principal', () => {
@@ -116,9 +130,13 @@ describe('sample project', () => {
     routingInput.project.use_routing_in_calc = true;
     const routingResult = runModel(routingInput);
 
+    const noManual = structuredClone(input);
+    noManual.machine_hours = [];
+    const noManualResult = runModel(noManual);
+
     // P1: 57000*0.8 + P2: 13800*1.2 = 62160
     expect(routingResult.rows[0].machineHours).toBeCloseTo(62160, 0);
-    expect(result.rows[0].machineHours).toBeCloseTo(0, 0);
+    expect(noManualResult.rows[0].machineHours).toBeCloseTo(0, 0);
   });
 
   it('supports routing-based direct labour', () => {

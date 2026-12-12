@@ -60,6 +60,13 @@ export function RoutingSection({ project, update }: SectionProps) {
     (operation) => operation.product === routingProduct,
   );
 
+  const powerByEquipment = new Map(
+    (project.machine_hours ?? []).map((item) => [
+      item.equipment.trim().toLowerCase(),
+      item.power_kw ?? 0,
+    ]),
+  );
+
   const selectedOperation = operations.find(
     (_, index) => `${routingProduct}|${index}` === selectedKey,
   );
@@ -84,7 +91,10 @@ export function RoutingSection({ project, update }: SectionProps) {
       operation_name: operation.operation_name,
       equipment: operation.equipment ?? '',
       equipment_units: equipmentUnits,
-      power_kwh: operation.power_kwh ?? 0,
+      power_kw:
+        powerByEquipment.get(
+          (operation.equipment ?? '').trim().toLowerCase(),
+        ) ?? 0,
       cycle_time_net_sec: netCycle,
       pieces_per_cycle: piecesPerCycle,
       oee_pct: oee,
@@ -123,11 +133,10 @@ export function RoutingSection({ project, update }: SectionProps) {
       groupDigits: false,
     },
     {
-      field: 'power_kwh',
-      header: 'Мощность, кВт·ч',
-      editable: true,
+      field: 'power_kw',
+      header: 'Мощность, кВт',
       numeric: true,
-      width: 165,
+      width: 140,
     },
     {
       field: 'cycle_time_net_sec',
@@ -206,8 +215,6 @@ export function RoutingSection({ project, update }: SectionProps) {
         operation.equipment = String(value);
       } else if (field === 'equipment_units') {
         operation.equipment_units = Number(value);
-      } else if (field === 'power_kwh') {
-        operation.power_kwh = Number(value);
       } else if (field === 'cycle_time_net_sec') {
         operation.cycle_time_net_sec = Number(value);
       } else if (field === 'pieces_per_cycle') {
@@ -241,7 +248,6 @@ export function RoutingSection({ project, update }: SectionProps) {
           machine_hours_per_unit: 0,
           equipment: '',
           equipment_units: 1,
-          power_kwh: 0,
           cycle_time_net_sec: 0,
           pieces_per_cycle: 1,
           oee_pct: 100,
@@ -371,6 +377,10 @@ export function RoutingSection({ project, update }: SectionProps) {
         Цикл gross = цикл net / OEE. Шт/час gross = 3600 / цикл gross × шт/цикл.
         Мощность/нед = шт/час × ФРВ × смены/нед × ед. оборудования. Мощность/год
         = мощность/нед × 52. ФРВ — доступные часы на одну смену.
+      </p>
+      <p className="muted small">
+        Мощность оборудования (кВт) подтягивается из раздела «Машино-часы» по
+        названию оборудования.
       </p>
 
       {operations.length === 0 && (

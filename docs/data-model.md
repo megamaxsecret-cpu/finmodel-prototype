@@ -157,7 +157,7 @@ UI: конструктор правила + предпросмотр цен по
 ### 7. Техпроцесс — `routing`
 
 `id, product_id, version, operation_no, operation_name, work_center_id,
-equipment, equipment_units, power_kwh, equipment_id, setup_time_min,
+equipment, equipment_units, equipment_id, setup_time_min,
 run_time_min_per_unit, batch_size, operators_count, labor_grade,
 machine_hours_per_unit, cycle_time_net_sec, pieces_per_cycle, oee_pct,
 frv_hours, scrap_pct, is_outsourced, outsource_cost_per_unit, notes`
@@ -202,8 +202,9 @@ per_labor_hour/per_unit/pct_of_direct_labor), value, currency,
 index_indicator_id, allocation_driver, notes`
 
 **`machine_hours`** (ручной ввод, когда routing не используется):
-`id, equipment, hours[]` — часы по годам. Питают драйвер
-`per_machine_hour`.
+`id, equipment, power_kw, base_hours, tariff, index_indicator` — базовый
+год и индексация. `base_hours` питают драйвер `per_machine_hour`, а
+`power_kw` подтягивается в техпроцесс.
 
 ### 12. Коммерческие и административные — `sga`
 

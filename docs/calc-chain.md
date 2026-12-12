@@ -134,10 +134,18 @@ overhead[y] = Σ fixed_elements
 При справочном техпроцессе (`use_routing_in_calc = false`) `labor_hours`
 равны 0, а `machine_hours` берутся из ручного раздела «Машино-часы»:
 ```
-machine_hours[y] = Σ_equipment hours[equipment, y]
+machine_hours[y] = Σ_equipment base_hours[equipment]
 ```
 Если расчёт по техпроцессу включён, машино-часы считаются из `routing`,
 а ручная таблица игнорируется.
+
+Электроэнергия в разделе «Машино-часы» считается справочно:
+```
+electricity_base = Σ power_kw * base_hours * tariff / 1000
+electricity[y]   = electricity_base * index_factor[y]
+```
+`index_factor` строится по выбранному индикатору (`PPI`, `CPI`,
+`WAGE_INDEX`); `NONE` — без индексации.
 
 ## 7. Амортизация
 
@@ -336,7 +344,8 @@ annual_capacity(shifts) = weekly_capacity(shifts) × 52
 
 - `pieces_per_cycle` — количество штук за один цикл (по умолчанию 1);
 - `equipment_units` — количество единиц оборудования (по умолчанию 1);
-- `power_kwh` — мощность оборудования, кВт·ч (справочно);
+- мощность оборудования (кВт) подтягивается из раздела «Машино-часы» по
+  названию оборудования (справочно);
 - `FRV_hours` — доступные часы на одну смену;
 - сменность: 15, 18 и 21 смена в неделю;
 - по умолчанию техпроцесс **не влияет** на финансовый расчёт

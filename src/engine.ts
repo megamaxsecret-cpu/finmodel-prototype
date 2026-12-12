@@ -403,8 +403,9 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   // per_machine_hour overhead driver.
   if (!input.project.use_routing_in_calc) {
     for (const item of input.machine_hours ?? []) {
+      const hours = item.base_hours ?? 0;
       for (let i = 0; i < n; i++) {
-        machineHours[i] += item.hours?.[i] ?? 0;
+        machineHours[i] += hours;
       }
     }
   }
