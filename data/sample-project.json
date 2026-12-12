@@ -158,7 +158,7 @@
   ],
 
   "overhead": [
-    { "name": "Электроэнергия",          "driver": "per_unit",         "value": 0.03 },
+    { "name": "Электроэнергия",          "driver": "electricity",      "value": 0 },
     { "name": "Качество",                "driver": "per_unit",         "value": 0.01 },
     { "name": "Обслуживание оборудования","driver": "per_machine_hour", "value": 0.1 },
     { "name": "Ремонт и содержание",     "driver": "fixed",            "value": 5000 },

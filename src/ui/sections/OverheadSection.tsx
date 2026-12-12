@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { OverheadItem } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import { fmt } from '../utils';
 import { SectionShell, type SectionProps } from './common';
 
 const DRIVERS: OverheadItem['driver'][] = [
@@ -9,9 +10,10 @@ const DRIVERS: OverheadItem['driver'][] = [
   'per_machine_hour',
   'per_labor_hour',
   'pct_of_direct_labor',
+  'electricity',
 ];
 
-export function OverheadSection({ project, update }: SectionProps) {
+export function OverheadSection({ project, update, result }: SectionProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const items = project.overhead;
@@ -106,7 +108,7 @@ export function OverheadSection({ project, update }: SectionProps) {
   return (
     <SectionShell
       title="Производственные накладные"
-      hint="Статьи и драйверы начисления. Значения индексируются по CPI; SGA-надбавка считается отдельно."
+      hint="Статьи и драйверы начисления. Значения индексируются по CPI, электроэнергия — по индексу из карточки оборудования."
     >
       <div className="toolbar">
         <button onClick={addItem}>Добавить статью</button>
@@ -137,8 +139,17 @@ export function OverheadSection({ project, update }: SectionProps) {
         <code>per_unit</code> — на единицу продукции;{' '}
         <code>per_machine_hour</code> — на машино-час;{' '}
         <code>per_labor_hour</code> — на нормо-час;{' '}
-        <code>pct_of_direct_labor</code> — % от прямого труда.
+        <code>pct_of_direct_labor</code> — % от прямого труда;{' '}
+        <code>electricity</code> — расчёт по техпроцессу и машино-часам
+        (значение не используется).
       </p>
+      {result?.rows[0] && (
+        <p className="muted small">
+          Электроэнергия за {result.rows[0].year}:{' '}
+          {fmt(result.rows[0].electricityCost)} тыс. руб. Оборудование и время
+          цикла берутся из «Техпроцесса», мощность и тариф — из «Машино-часов».
+        </p>
+      )}
       <p className="muted small">
         Техпроцесс сейчас справочный, поэтому драйверы{' '}
         <code>per_machine_hour</code> и <code>per_labor_hour</code> в расчёте

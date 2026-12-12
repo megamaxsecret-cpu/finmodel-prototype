@@ -78,8 +78,11 @@ describe('sample project', () => {
       },
     ];
 
-    const baseline = structuredClone(input);
-    baseline.machine_hours = [];
+    const baseline = structuredClone(manual);
+    baseline.machine_hours = baseline.machine_hours!.map((item) => ({
+      ...item,
+      base_hours: 0,
+    }));
     const baselineResult = runModel(baseline);
 
     const manualResult = runModel(manual);
@@ -93,6 +96,28 @@ describe('sample project', () => {
       100,
       1,
     );
+  });
+
+  it('calculates electricity from routing cycle time and equipment power', () => {
+    // 2026:
+    // CNC-1: 12 kW * 30/3600 h * 57000 * 5 / 1000 = 28.5
+    // Assembly: 3 * 18/3600/2 * 57000 * 5 / 1000 = 2.1375
+    // CNC-2: 18 * 48/3600 * 13800 * 5 / 1000 = 16.56
+    // Assembly: 3 * 24/3600 * 13800 * 5 / 1000 = 1.38
+    expect(byYear(2026).electricityCost).toBeCloseTo(48.5775, 3);
+  });
+
+  it('recalculates electricity when equipment power changes', () => {
+    const stronger = structuredClone(input);
+    const cnc1 = stronger.machine_hours!.find(
+      (item) => item.equipment === 'CNC-1',
+    )!;
+    cnc1.power_kw = 24;
+
+    const strongerResult = runModel(stronger);
+    expect(
+      strongerResult.rows[0].electricityCost - byYear(2026).electricityCost,
+    ).toBeCloseTo(28.5, 3);
   });
 
   it('computes debt interest and principal', () => {

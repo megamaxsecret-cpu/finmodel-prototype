@@ -485,6 +485,44 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   );
   const sgaPayroll = laborCost(input.payroll.sga, wageFactor, n);
 
+  // ---- electricity: equipment power × routing cycle time × volume ----
+  const electricityCost = new Array<number>(n).fill(0);
+  const machineByEquipment = new Map(
+    (input.machine_hours ?? []).map((item) => [
+      item.equipment.trim().toLowerCase(),
+      item,
+    ]),
+  );
+
+  for (const r of input.routing ?? []) {
+    const vg = volumeGross.get(r.product);
+    if (!vg) continue;
+
+    const equipment = machineByEquipment.get(
+      (r.equipment ?? '').trim().toLowerCase(),
+    );
+    if (!equipment) continue;
+
+    const power = equipment.power_kw ?? 0;
+    const tariff = equipment.tariff ?? 0;
+    const cycleSec =
+      r.cycle_time_net_sec ?? (r.run_time_min_per_unit ?? 0) * 60;
+    const piecesPerCycle = Math.max(r.pieces_per_cycle ?? 1, 1);
+    const cycleHours = cycleSec / 3600 / piecesPerCycle;
+    const indexCode =
+      equipment.indexes?.electricity ?? equipment.index_indicator ?? 'PPI';
+    const factors = cumulativeFactor(input.macro[indexCode], n);
+
+    for (let i = 0; i < n; i++) {
+      electricityCost[i] +=
+        (power * cycleHours * vg[i] * tariff * factors[i]) / 1000;
+    }
+  }
+
+  const usesElectricity = input.overhead.some(
+    (item) => item.driver === 'electricity',
+  );
+
   // ---- manufacturing overhead ----
   const overhead = new Array<number>(n).fill(0);
   for (let i = 0; i < n; i++) {
@@ -503,7 +541,9 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       }
     }
     overhead[i] =
-      ((fixed + perUnit + perMachineHour + perLaborHour) * cpiFactor[i] + pctDirect) *
+      ((fixed + perUnit + perMachineHour + perLaborHour) * cpiFactor[i] +
+        pctDirect +
+        (usesElectricity ? electricityCost[i] : 0)) *
       costMul;
   }
 
@@ -831,6 +871,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     materialCost: materialCost[i],
     directLabor: directLabor[i],
     overhead: overhead[i],
+    electricityCost: usesElectricity ? electricityCost[i] * costMul : 0,
     grossProfit: grossProfit[i],
     sga: sga[i],
     otherIncome: otherIncome[i],

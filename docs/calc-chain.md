@@ -151,6 +151,18 @@ total_rate       = Σ category_rate
 категория индексируется своим индикатором (`PPI`, `CPI`, `WAGE_INDEX`
 или `NONE`).
 
+Электроэнергия в производственных накладных (драйвер `electricity`)
+считается по техпроцессу и карточке оборудования:
+```
+electricity[y] = Σ_p Σ_ops
+  power_kw(eq) * cycle_net_sec / 3600 / pieces_per_cycle
+  * volume[p,y] * tariff(eq) / 1000
+  * index_factor(electricity)[y]
+```
+`power_kw` и `tariff` берутся из «Машино-часов» по названию оборудования,
+`cycle_net_sec` и `pieces_per_cycle` — из «Техпроцесса». Значение статьи
+с драйвером `electricity` не используется.
+
 ## 7. Амортизация
 
 ```

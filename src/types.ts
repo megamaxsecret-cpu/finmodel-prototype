@@ -196,7 +196,13 @@ export interface MachineHoursItem {
 
 export interface OverheadItem {
   name: string;
-  driver: 'fixed' | 'per_unit' | 'per_machine_hour' | 'per_labor_hour' | 'pct_of_direct_labor';
+  driver:
+    | 'fixed'
+    | 'per_unit'
+    | 'per_machine_hour'
+    | 'per_labor_hour'
+    | 'pct_of_direct_labor'
+    | 'electricity';
   value: number;
 }
 
@@ -300,6 +306,7 @@ export interface YearRow {
   materialCost: number;
   directLabor: number;
   overhead: number;
+  electricityCost: number;
   grossProfit: number;
   sga: number;
   otherIncome: number;
