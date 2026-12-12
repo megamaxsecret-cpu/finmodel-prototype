@@ -332,6 +332,36 @@ td.neg {
   font-size: 13px;
 }
 
+.toolbar input[type='number'] {
+  border: 1px solid #d1d5db;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  width: 120px;
+}
+
+.subtabs {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.subtabs button {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.subtabs button.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
 .error-text {
   color: #b91c1c;
   font-size: 12px;

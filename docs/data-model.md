@@ -202,9 +202,10 @@ per_labor_hour/per_unit/pct_of_direct_labor), value, currency,
 index_indicator_id, allocation_driver, notes`
 
 **`machine_hours`** (ручной ввод, когда routing не используется):
-`id, equipment, power_kw, base_hours, tariff, index_indicator` — базовый
-год и индексация. `base_hours` питают драйвер `per_machine_hour`, а
-`power_kw` подтягивается в техпроцесс.
+`id, equipment, power_kw, base_hours, tariff, index_indicator,
+maintenance, repair, auxiliary, depreciation, building, other, indexes` —
+базовый год и индексация. `base_hours` питают драйвер `per_machine_hour`,
+`power_kw` подтягивается в техпроцесс, а категории задают ставку руб/час.
 
 ### 12. Коммерческие и административные — `sga`
 

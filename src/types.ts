@@ -169,6 +169,15 @@ export interface PayrollRole {
   allocation_pct?: number;
 }
 
+export type MachineCostCategory =
+  | 'electricity'
+  | 'maintenance'
+  | 'repair'
+  | 'auxiliary'
+  | 'depreciation'
+  | 'building'
+  | 'other';
+
 export interface MachineHoursItem {
   id: string;
   equipment: string;
@@ -176,6 +185,13 @@ export interface MachineHoursItem {
   base_hours: number;
   tariff: number;
   index_indicator?: string;
+  maintenance?: number;
+  repair?: number;
+  auxiliary?: number;
+  depreciation?: number;
+  building?: number;
+  other?: number;
+  indexes?: Partial<Record<MachineCostCategory, string>>;
 }
 
 export interface OverheadItem {

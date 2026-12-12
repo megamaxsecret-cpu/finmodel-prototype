@@ -149,9 +149,12 @@
   },
 
   "machine_hours": [
-    { "id": "MH1", "equipment": "CNC-1",         "power_kw": 12, "base_hours": 2000, "tariff": 5, "index_indicator": "PPI" },
-    { "id": "MH2", "equipment": "Assembly line", "power_kw": 3,  "base_hours": 1800, "tariff": 5, "index_indicator": "PPI" },
-    { "id": "MH3", "equipment": "CNC-2",         "power_kw": 18, "base_hours": 1500, "tariff": 5, "index_indicator": "PPI" }
+    { "id": "MH1", "equipment": "CNC-1",         "power_kw": 12, "base_hours": 2000, "tariff": 5, "index_indicator": "PPI",
+      "maintenance": 300, "repair": 200, "auxiliary": 100, "depreciation": 500, "building": 150, "other": 50 },
+    { "id": "MH2", "equipment": "Assembly line", "power_kw": 3,  "base_hours": 1800, "tariff": 5, "index_indicator": "PPI",
+      "maintenance": 150, "repair": 80,  "auxiliary": 60,  "depreciation": 200, "building": 100, "other": 20 },
+    { "id": "MH3", "equipment": "CNC-2",         "power_kw": 18, "base_hours": 1500, "tariff": 5, "index_indicator": "PPI",
+      "maintenance": 250, "repair": 180, "auxiliary": 90,  "depreciation": 400, "building": 120, "other": 40 }
   ],
 
   "overhead": [
