@@ -50,18 +50,28 @@ export function ReportsPanel({ result }: Props) {
 
   const plTree: PlNode[] = [
     { id: 'revenue', label: 'Выручка', values: r.map((x) => x.revenue), bold: true },
-    { id: 'materials', label: 'Материалы', values: r.map((x) => -x.materialCost) },
-    { id: 'direct-labor', label: 'Прямой труд', values: r.map((x) => -x.directLabor) },
-    {
-      id: 'transport',
-      label: 'Транспортные расходы',
-      values: r.map((x) => -x.transportCost),
-    },
     {
       id: 'direct-cost',
       label: 'Прямая себестоимость',
       values: r.map((x) => -x.directCost),
       bold: true,
+      children: [
+        {
+          id: 'materials',
+          label: 'Материалы',
+          values: r.map((x) => -x.materialCost),
+        },
+        {
+          id: 'direct-labor',
+          label: 'Прямой труд',
+          values: r.map((x) => -x.directLabor),
+        },
+        {
+          id: 'transport',
+          label: 'Транспортные расходы',
+          values: r.map((x) => -x.transportCost),
+        },
+      ],
     },
     {
       id: 'gross-profit',
