@@ -72,6 +72,7 @@ export interface RoutingItem {
   machine_hours_per_unit: number;
   equipment?: string;
   equipment_units?: number;
+  power_kwh?: number;
   cycle_time_net_sec?: number;
   pieces_per_cycle?: number;
   oee_pct?: number;

@@ -125,10 +125,10 @@
   },
 
   "routing": [
-    { "product": "P1", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 30, "machine_hours_per_unit": 0.5, "equipment": "CNC-1",        "equipment_units": 2, "cycle_time_net_sec": 30, "pieces_per_cycle": 1, "oee_pct": 85, "frv_hours": 8 },
-    { "product": "P1", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 18, "machine_hours_per_unit": 0.3, "equipment": "Assembly line", "equipment_units": 1, "cycle_time_net_sec": 18, "pieces_per_cycle": 2, "oee_pct": 90, "frv_hours": 8 },
-    { "product": "P2", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 48, "machine_hours_per_unit": 0.8, "equipment": "CNC-2",        "equipment_units": 1, "cycle_time_net_sec": 48, "pieces_per_cycle": 1, "oee_pct": 80, "frv_hours": 8 },
-    { "product": "P2", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 24, "machine_hours_per_unit": 0.4, "equipment": "Assembly line", "equipment_units": 1, "cycle_time_net_sec": 24, "pieces_per_cycle": 1, "oee_pct": 90, "frv_hours": 8 }
+    { "product": "P1", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 30, "machine_hours_per_unit": 0.5, "equipment": "CNC-1",        "equipment_units": 2, "power_kwh": 12, "cycle_time_net_sec": 30, "pieces_per_cycle": 1, "oee_pct": 85, "frv_hours": 8 },
+    { "product": "P1", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 18, "machine_hours_per_unit": 0.3, "equipment": "Assembly line", "equipment_units": 1, "power_kwh": 3,  "cycle_time_net_sec": 18, "pieces_per_cycle": 2, "oee_pct": 90, "frv_hours": 8 },
+    { "product": "P2", "operation_no": 10, "operation_name": "Machining", "run_time_min_per_unit": 48, "machine_hours_per_unit": 0.8, "equipment": "CNC-2",        "equipment_units": 1, "power_kwh": 18, "cycle_time_net_sec": 48, "pieces_per_cycle": 1, "oee_pct": 80, "frv_hours": 8 },
+    { "product": "P2", "operation_no": 20, "operation_name": "Assembly",  "run_time_min_per_unit": 24, "machine_hours_per_unit": 0.4, "equipment": "Assembly line", "equipment_units": 1, "power_kwh": 4,  "cycle_time_net_sec": 24, "pieces_per_cycle": 1, "oee_pct": 90, "frv_hours": 8 }
   ],
 
   "payroll": {

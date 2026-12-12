@@ -84,6 +84,7 @@ export function RoutingSection({ project, update }: SectionProps) {
       operation_name: operation.operation_name,
       equipment: operation.equipment ?? '',
       equipment_units: equipmentUnits,
+      power_kwh: operation.power_kwh ?? 0,
       cycle_time_net_sec: netCycle,
       pieces_per_cycle: piecesPerCycle,
       oee_pct: oee,
@@ -120,6 +121,13 @@ export function RoutingSection({ project, update }: SectionProps) {
       numeric: true,
       width: 110,
       groupDigits: false,
+    },
+    {
+      field: 'power_kwh',
+      header: 'Мощность, кВт·ч',
+      editable: true,
+      numeric: true,
+      width: 165,
     },
     {
       field: 'cycle_time_net_sec',
@@ -198,6 +206,8 @@ export function RoutingSection({ project, update }: SectionProps) {
         operation.equipment = String(value);
       } else if (field === 'equipment_units') {
         operation.equipment_units = Number(value);
+      } else if (field === 'power_kwh') {
+        operation.power_kwh = Number(value);
       } else if (field === 'cycle_time_net_sec') {
         operation.cycle_time_net_sec = Number(value);
       } else if (field === 'pieces_per_cycle') {
@@ -231,6 +241,7 @@ export function RoutingSection({ project, update }: SectionProps) {
           machine_hours_per_unit: 0,
           equipment: '',
           equipment_units: 1,
+          power_kwh: 0,
           cycle_time_net_sec: 0,
           pieces_per_cycle: 1,
           oee_pct: 100,
