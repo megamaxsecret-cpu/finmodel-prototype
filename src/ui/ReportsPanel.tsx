@@ -21,6 +21,7 @@ interface PlNode {
   values: number[];
   bold?: boolean;
   memo?: boolean;
+  highlight?: boolean;
   format?: 'percent';
   children?: PlNode[];
 }
@@ -78,6 +79,7 @@ export function ReportsPanel({ result }: Props) {
       label: 'Валовая прибыль',
       values: r.map((x) => x.grossProfit),
       bold: true,
+      highlight: true,
     },
     {
       id: 'gross-margin',
@@ -115,6 +117,7 @@ export function ReportsPanel({ result }: Props) {
       label: 'Маржинальная прибыль',
       values: r.map((x) => x.marginalProfit),
       bold: true,
+      highlight: true,
     },
     {
       id: 'contribution-margin',
@@ -149,26 +152,45 @@ export function ReportsPanel({ result }: Props) {
     },
     { id: 'other-income', label: 'Прочие доходы', values: r.map((x) => x.otherIncome) },
     { id: 'other-expense', label: 'Прочие расходы', values: r.map((x) => -x.otherExpense) },
-    { id: 'ebitda', label: 'EBITDA', values: r.map((x) => x.ebitda), bold: true },
+    {
+      id: 'ebitda',
+      label: 'EBITDA',
+      values: r.map((x) => x.ebitda),
+      bold: true,
+      highlight: true,
+    },
     {
       id: 'depreciation',
       label: 'Амортизация',
       values: r.map((x) => -x.depreciation),
     },
-    { id: 'ebit', label: 'EBIT', values: r.map((x) => x.ebit), bold: true },
+    {
+      id: 'ebit',
+      label: 'EBIT',
+      values: r.map((x) => x.ebit),
+      bold: true,
+      highlight: true,
+    },
     { id: 'interest', label: 'Проценты', values: r.map((x) => -x.interest) },
     {
       id: 'property-tax',
       label: 'Налог на имущество',
       values: r.map((x) => -x.propertyTax),
     },
-    { id: 'ebt', label: 'EBT', values: r.map((x) => x.ebt), bold: true },
+    {
+      id: 'ebt',
+      label: 'EBT',
+      values: r.map((x) => x.ebt),
+      bold: true,
+      highlight: true,
+    },
     { id: 'income-tax', label: 'Налог на прибыль', values: r.map((x) => -x.tax) },
     {
       id: 'net-profit',
       label: 'Чистая прибыль',
       values: r.map((x) => x.netProfit),
       bold: true,
+      highlight: true,
     },
   ];
 
@@ -370,7 +392,11 @@ function PnlTable({
       const row = (
         <tr
           key={node.id}
-          className={[node.bold ? 'bold' : '', node.memo ? 'memo' : '']
+          className={[
+            node.bold ? 'bold' : '',
+            node.memo ? 'memo' : '',
+            node.highlight ? 'profit-row' : '',
+          ]
             .filter(Boolean)
             .join(' ')}
         >

@@ -180,6 +180,11 @@ tr.memo td {
   font-style: italic;
 }
 
+tr.profit-row td,
+tr.profit-row td:first-child {
+  background: #f3f4f6;
+}
+
 td.indent {
   padding-left: 28px;
 }
