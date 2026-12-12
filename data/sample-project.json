@@ -149,11 +149,11 @@
   },
 
   "overhead": [
-    { "name": "energy",             "driver": "per_unit",         "value": 0.03 },
-    { "name": "quality",            "driver": "per_unit",         "value": 0.01 },
-    { "name": "machine_maintenance","driver": "per_machine_hour", "value": 0.1 },
-    { "name": "maintenance",        "driver": "fixed",            "value": 5000 },
-    { "name": "rent",               "driver": "fixed",            "value": 3000 }
+    { "name": "Электроэнергия",          "driver": "per_unit",         "value": 0.03 },
+    { "name": "Качество",                "driver": "per_unit",         "value": 0.01 },
+    { "name": "Обслуживание оборудования","driver": "per_machine_hour", "value": 0.1 },
+    { "name": "Ремонт и содержание",     "driver": "fixed",            "value": 5000 },
+    { "name": "Аренда",                  "driver": "fixed",            "value": 3000 }
   ],
 
   "sga": [

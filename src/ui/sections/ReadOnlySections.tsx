@@ -1,20 +1,6 @@
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { fmt, yearsOf } from '../utils';
 
-export function OverheadSection({ project }: SectionProps) {
-  return (
-    <SectionShell
-      title="Производственные накладные"
-      hint="Статьи и драйверы: fixed, per unit, per machine hour, % от труда."
-    >
-      <ReadOnlyTable
-        headers={['Статья', 'Драйвер', 'Значение']}
-        rows={project.overhead.map((o) => [o.name, o.driver, o.value])}
-      />
-    </SectionShell>
-  );
-}
-
 export function SgaSection({ project }: SectionProps) {
   return (
     <SectionShell

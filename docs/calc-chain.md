@@ -131,6 +131,8 @@ overhead[y] = Σ fixed_elements
             + Σ pct_of_direct_labor * direct_labor
 ```
 Затем индексируются по `indexation_rule` и умножаются на `cost_multiplier`.
+При справочном техпроцессе (`use_routing_in_calc = false`) `machine_hours`
+и `labor_hours` равны 0, поэтому соответствующие драйверы не начисляются.
 
 ## 7. Амортизация
 
