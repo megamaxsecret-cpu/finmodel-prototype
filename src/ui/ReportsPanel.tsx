@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import type { CashFlowMetrics, EngineResult } from '../types';
 import { fmt } from './utils';
 
@@ -14,88 +15,151 @@ interface Line {
   format?: 'number' | 'percent';
 }
 
+interface PlNode {
+  id: string;
+  label: string;
+  values: number[];
+  bold?: boolean;
+  memo?: boolean;
+  format?: 'percent';
+  children?: PlNode[];
+}
+
 export function ReportsPanel({ result }: Props) {
   const years = result.years;
   const r = result.rows;
 
-  const pl: Line[] = [
-    { label: 'Выручка', values: r.map((x) => x.revenue), bold: true },
-    { label: 'Материалы', values: r.map((x) => -x.materialCost) },
-    { label: 'Прямой труд', values: r.map((x) => -x.directLabor) },
-    { label: 'Транспортные расходы', values: r.map((x) => -x.transportCost) },
+  const overheadDetail: PlNode[] = [
+    ...result.overheadBreakdown.map((component, index) => ({
+      id: `oh-${component.key}-${index}`,
+      label: component.label,
+      values: component.values.map((value) => -value),
+    })),
     {
+      id: 'oh-other-direct',
+      label: 'Прочие прямые расходы',
+      values: r.map((x) => -x.otherDirectCost),
+    },
+  ];
+
+  const sgaDetail: PlNode[] = result.sgaBreakdown.map((component, index) => ({
+    id: `sga-${component.key}-${index}`,
+    label: component.label,
+    values: component.values.map((value) => -value),
+  }));
+
+  const plTree: PlNode[] = [
+    { id: 'revenue', label: 'Выручка', values: r.map((x) => x.revenue), bold: true },
+    { id: 'materials', label: 'Материалы', values: r.map((x) => -x.materialCost) },
+    { id: 'direct-labor', label: 'Прямой труд', values: r.map((x) => -x.directLabor) },
+    {
+      id: 'transport',
+      label: 'Транспортные расходы',
+      values: r.map((x) => -x.transportCost),
+    },
+    {
+      id: 'direct-cost',
       label: 'Прямая себестоимость',
       values: r.map((x) => -x.directCost),
       bold: true,
     },
-    { label: 'Валовая прибыль', values: r.map((x) => x.grossProfit), bold: true },
     {
+      id: 'gross-profit',
+      label: 'Валовая прибыль',
+      values: r.map((x) => x.grossProfit),
+      bold: true,
+    },
+    {
+      id: 'gross-margin',
       label: 'Рентабельность по валовой прибыли',
       values: r.map((x) => x.grossMarginPct),
       format: 'percent',
     },
     {
+      id: 'production-overhead',
       label: 'Производственные накладные расходы',
       values: r.map((x) => -x.productionOverhead),
       bold: true,
+      children: [
+        {
+          id: 'production-personnel',
+          label: 'Затраты на персонал (производство)',
+          values: r.map((x) => -x.productionPersonnel),
+        },
+        {
+          id: 'production-depreciation',
+          label: 'Амортизация (производство, справочно)',
+          values: r.map((x) => x.productionDepreciation),
+          memo: true,
+        },
+        {
+          id: 'production-other',
+          label: 'Прочие производственные накладные',
+          values: r.map((x) => -x.productionOther),
+          children: overheadDetail,
+        },
+      ],
     },
     {
-      label: 'в т.ч. затраты на персонал (производство)',
-      values: r.map((x) => -x.productionPersonnel),
-      indent: true,
-    },
-    {
-      label: 'в т.ч. амортизация (производство, справочно)',
-      values: r.map((x) => x.productionDepreciation),
-      indent: true,
-      memo: true,
-    },
-    {
-      label: 'в т.ч. прочие производственные накладные',
-      values: r.map((x) => -x.productionOther),
-      indent: true,
-    },
-    {
+      id: 'marginal-profit',
       label: 'Маржинальная прибыль',
       values: r.map((x) => x.marginalProfit),
       bold: true,
     },
     {
+      id: 'contribution-margin',
       label: 'Рентабельность по маржинальной прибыли',
       values: r.map((x) => x.contributionMarginPct),
       format: 'percent',
     },
     {
+      id: 'sga',
       label: 'Коммерческие и административные расходы',
       values: r.map((x) => -x.sga),
       bold: true,
+      children: [
+        {
+          id: 'sga-personnel',
+          label: 'Затраты на персонал (SGA)',
+          values: r.map((x) => -x.sgaPersonnel),
+        },
+        {
+          id: 'sga-depreciation',
+          label: 'Амортизация (SGA, справочно)',
+          values: r.map((x) => x.sgaDepreciation),
+          memo: true,
+        },
+        {
+          id: 'sga-other',
+          label: 'Прочие коммерческие и административные',
+          values: r.map((x) => -x.sgaOther),
+          children: sgaDetail,
+        },
+      ],
     },
+    { id: 'other-income', label: 'Прочие доходы', values: r.map((x) => x.otherIncome) },
+    { id: 'other-expense', label: 'Прочие расходы', values: r.map((x) => -x.otherExpense) },
+    { id: 'ebitda', label: 'EBITDA', values: r.map((x) => x.ebitda), bold: true },
     {
-      label: 'в т.ч. затраты на персонал (SGA)',
-      values: r.map((x) => -x.sgaPersonnel),
-      indent: true,
+      id: 'depreciation',
+      label: 'Амортизация',
+      values: r.map((x) => -x.depreciation),
     },
+    { id: 'ebit', label: 'EBIT', values: r.map((x) => x.ebit), bold: true },
+    { id: 'interest', label: 'Проценты', values: r.map((x) => -x.interest) },
     {
-      label: 'в т.ч. амортизация (SGA, справочно)',
-      values: r.map((x) => x.sgaDepreciation),
-      indent: true,
-      memo: true,
+      id: 'property-tax',
+      label: 'Налог на имущество',
+      values: r.map((x) => -x.propertyTax),
     },
+    { id: 'ebt', label: 'EBT', values: r.map((x) => x.ebt), bold: true },
+    { id: 'income-tax', label: 'Налог на прибыль', values: r.map((x) => -x.tax) },
     {
-      label: 'в т.ч. прочие коммерческие и административные',
-      values: r.map((x) => -x.sgaOther),
-      indent: true,
+      id: 'net-profit',
+      label: 'Чистая прибыль',
+      values: r.map((x) => x.netProfit),
+      bold: true,
     },
-    { label: 'Прочие доходы', values: r.map((x) => x.otherIncome) },
-    { label: 'Прочие расходы', values: r.map((x) => -x.otherExpense) },
-    { label: 'EBITDA', values: r.map((x) => x.ebitda), bold: true },
-    { label: 'Амортизация', values: r.map((x) => -x.depreciation) },
-    { label: 'EBIT', values: r.map((x) => x.ebit), bold: true },
-    { label: 'Проценты', values: r.map((x) => -x.interest) },
-    { label: 'Налог на имущество', values: r.map((x) => -x.propertyTax) },
-    { label: 'EBT', values: r.map((x) => x.ebt), bold: true },
-    { label: 'Налог на прибыль', values: r.map((x) => -x.tax) },
-    { label: 'Чистая прибыль', values: r.map((x) => x.netProfit), bold: true },
   ];
 
   const cf: Line[] = [
@@ -194,11 +258,15 @@ export function ReportsPanel({ result }: Props) {
         years={years}
       />
 
-      <ReportTable title="P&L" years={years} lines={pl} />
+      <section className="report">
+        <h3>P&L</h3>
+        <PnlTable years={years} nodes={plTree} />
+      </section>
       <p className="muted small">
         Амортизация в разбивке производственных и коммерческих расходов
         показана справочно («в т.ч.») и вычитается один раз в строке
-        «Амортизация» после EBITDA.
+        «Амортизация» после EBITDA. Группы строк можно сворачивать кнопками
+        «+» / «−».
       </p>
       <ReportTable title="Cash Flow" years={years} lines={cf} />
       <ReportTable title="Источники и использование" years={years} lines={funding} />
@@ -268,6 +336,81 @@ function Kpi({ label, value }: { label: string; value: string }) {
     <div className="kpi">
       <div className="label">{label}</div>
       <div className="value">{value}</div>
+    </div>
+  );
+}
+
+function PnlTable({
+  years,
+  nodes,
+}: {
+  years: number[];
+  nodes: PlNode[];
+}) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  const toggle = (id: string) =>
+    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const renderRows = (list: PlNode[], depth: number): ReactNode[] =>
+    list.flatMap((node) => {
+      const hasChildren = Boolean(node.children?.length);
+      const isCollapsed = Boolean(collapsed[node.id]);
+
+      const row = (
+        <tr
+          key={node.id}
+          className={[node.bold ? 'bold' : '', node.memo ? 'memo' : '']
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <td style={{ paddingLeft: 10 + depth * 18 }}>
+            {hasChildren ? (
+              <button
+                type="button"
+                className="row-toggle"
+                onClick={() => toggle(node.id)}
+                aria-expanded={!isCollapsed}
+                title={isCollapsed ? 'Развернуть' : 'Свернуть'}
+              >
+                {isCollapsed ? '+' : '−'}
+              </button>
+            ) : (
+              <span className="row-toggle-spacer" />
+            )}
+            {node.label}
+          </td>
+          {node.values.map((value, index) => (
+            <td key={index} className={value < 0 ? 'neg' : ''}>
+              {node.format === 'percent'
+                ? `${value.toFixed(1).replace('.', ',')}%`
+                : fmt(value)}
+            </td>
+          ))}
+        </tr>
+      );
+
+      return [
+        row,
+        ...(hasChildren && !isCollapsed
+          ? renderRows(node.children!, depth + 1)
+          : []),
+      ];
+    });
+
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Показатель</th>
+            {years.map((year) => (
+              <th key={year}>{year}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{renderRows(nodes, 0)}</tbody>
+      </table>
     </div>
   );
 }

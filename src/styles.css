@@ -184,6 +184,33 @@ td.indent {
   padding-left: 28px;
 }
 
+.row-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.row-toggle:hover {
+  color: #1f2937;
+}
+
+.row-toggle-spacer {
+  display: inline-block;
+  width: 16px;
+  margin-right: 6px;
+}
+
 .method-wrap table {
   table-layout: fixed;
 }

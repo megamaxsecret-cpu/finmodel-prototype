@@ -155,6 +155,20 @@ describe('sample project', () => {
       row.depreciation,
       6,
     );
+
+    const overheadDetail = result.overheadBreakdown.reduce(
+      (sum, component) => sum + component.values[0],
+      0,
+    );
+    expect(overheadDetail + row.otherDirectCost).toBeCloseTo(
+      row.productionOther,
+      6,
+    );
+    const sgaDetail = result.sgaBreakdown.reduce(
+      (sum, component) => sum + component.values[0],
+      0,
+    );
+    expect(sgaDetail).toBeCloseTo(row.sgaOther, 6);
   });
 
   it('splits overhead into calculated and manual components', () => {

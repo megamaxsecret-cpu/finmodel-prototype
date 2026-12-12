@@ -3,6 +3,7 @@ import type {
   YearRow,
   EngineResult,
   OverheadComponentBreakdown,
+  BreakdownItem,
   PayrollRole,
   Scenario,
   BalanceRow,
@@ -621,6 +622,27 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       sgaFixed * cpiFactor[i] + sgaPctRevenue + sgaPerUnit + sgaPayroll[i];
   }
 
+  const sgaBreakdown: BreakdownItem[] = [];
+  input.sga.forEach((item, index) => {
+    if (item.group === 'transport') return;
+    const values = new Array<number>(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      let value = 0;
+      if (item.driver === 'fixed') value = item.value * cpiFactor[i];
+      else if (item.driver === 'pct_revenue') {
+        value = (item.value / 100) * revenue[i];
+      } else if (item.driver === 'per_unit') {
+        value = item.value * totalVolume[i];
+      }
+      values[i] = value;
+    }
+    sgaBreakdown.push({
+      key: `sga-${index}`,
+      label: item.name,
+      values,
+    });
+  });
+
   // ---- launch & development (opex) ----
   const launchOpex = new Array<number>(n).fill(0);
   for (const l of input.launch_dev) {
@@ -966,6 +988,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     directLabor: directLabor[i],
     transportCost: transportCost[i],
     directCost: directCost[i],
+    otherDirectCost: otherDirectCost[i],
     overhead: overhead[i],
     electricityCost: electricityCost[i] * costMul,
     productionPersonnel: productionPersonnel[i],
@@ -1031,6 +1054,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     productMetrics,
     balance,
     overheadBreakdown,
+    sgaBreakdown,
     totals: {
       revenue: sum(revenue),
       ebitda: sum(ebitda),

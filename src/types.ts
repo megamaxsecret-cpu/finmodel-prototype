@@ -308,6 +308,7 @@ export interface YearRow {
   directLabor: number;
   transportCost: number;
   directCost: number;
+  otherDirectCost: number;
   overhead: number;
   electricityCost: number;
   productionPersonnel: number;
@@ -367,6 +368,12 @@ export interface OverheadComponentBreakdown {
   values: number[];
 }
 
+export interface BreakdownItem {
+  key: string;
+  label: string;
+  values: number[];
+}
+
 export interface EngineResult {
   years: number[];
   rows: YearRow[];
@@ -380,6 +387,7 @@ export interface EngineResult {
   productMetrics: ProductMetricYear[];
   balance: BalanceRow[];
   overheadBreakdown: OverheadComponentBreakdown[];
+  sgaBreakdown: BreakdownItem[];
   totals: {
     revenue: number;
     ebitda: number;
