@@ -210,6 +210,7 @@ export interface SgaItem {
   name: string;
   driver: 'fixed' | 'pct_revenue' | 'per_unit';
   value: number;
+  group?: 'sga' | 'transport';
 }
 
 export interface CapexItem {
@@ -305,10 +306,22 @@ export interface YearRow {
   cogsCash: number;
   materialCost: number;
   directLabor: number;
+  transportCost: number;
+  directCost: number;
   overhead: number;
   electricityCost: number;
+  productionPersonnel: number;
+  productionOther: number;
+  productionOverhead: number;
+  productionDepreciation: number;
   grossProfit: number;
+  grossMarginPct: number;
+  marginalProfit: number;
+  contributionMarginPct: number;
   sga: number;
+  sgaPersonnel: number;
+  sgaOther: number;
+  sgaDepreciation: number;
   otherIncome: number;
   otherExpense: number;
   ebitda: number;

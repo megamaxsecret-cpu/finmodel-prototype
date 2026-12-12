@@ -167,7 +167,7 @@
   "sga": [
     { "name": "marketing", "driver": "fixed",       "value": 4000 },
     { "name": "it",        "driver": "fixed",       "value": 1500 },
-    { "name": "logistics", "driver": "pct_revenue", "value": 2 }
+    { "name": "Транспортные расходы", "driver": "pct_revenue", "value": 2, "group": "transport" }
   ],
 
   "capex": [

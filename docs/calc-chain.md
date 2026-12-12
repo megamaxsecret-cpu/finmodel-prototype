@@ -180,27 +180,41 @@ dep[y] = Σ_assets amount / useful_life
 - метод straight-line для MVP;
 - налоговая амортизация может отличаться (отдельное поле).
 
-## 8. COGS и валовая прибыль
+## 8. Прямая себестоимость и валовая прибыль
 
 ```
-cogs_cash[y] = material_cost + direct_labor + overhead
-cogs[y]      = cogs_cash + depreciation_production
-gross_profit[y] = revenue - cogs
+transport_cost[y] = Σ transport-статьи SGA (fixed / % выручки / per_unit)
+direct_cost[y]    = material_cost + direct_labor + transport_cost
+gross_profit[y]   = revenue - direct_cost
+gross_margin_pct  = gross_profit / revenue * 100
 ```
 
-## 9. SGA
+Транспортные статьи хранятся в `sga` с `group = transport` и
+учитываются в прямой себестоимости, а не в SGA.
+
+## 9. Производственные накладные и маржинальная прибыль
+
+```
+production_personnel = indirect_labor
+production_other     = overhead + other_direct_cost
+production_overhead  = production_personnel + production_other
+marginal_profit      = gross_profit - production_overhead
+contribution_margin  = marginal_profit / revenue * 100
+```
+
+## 10. SGA, EBITDA / EBIT
 
 ```
 sga[y] = Σ fixed + Σ pct_of_revenue * revenue + Σ per_unit * volume
+         + sga_payroll
+sga_personnel = sga_payroll
+sga_other     = sga - sga_personnel
+ebitda[y]     = marginal_profit - sga + other_income - other_expense
+ebit[y]       = ebitda - depreciation_total
 ```
 
-## 10. EBITDA / EBIT
-
-```
-ebitda[y] = gross_profit + depreciation_production - sga
-            + other_income - other_expense
-ebit[y]   = ebitda - depreciation_total - amortization_intangibles
-```
+Амортизация в разбивке производственных и коммерческих расходов
+показывается справочно и вычитается один раз после EBITDA.
 
 ## 11. Проценты и долг
 

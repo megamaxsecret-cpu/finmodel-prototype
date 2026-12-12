@@ -120,6 +120,43 @@ describe('sample project', () => {
     ).toBeCloseTo(28.5, 3);
   });
 
+  it('builds the structured P&L with transport and overhead breakdowns', () => {
+    const row = byYear(2026);
+
+    // transport = 2% of revenue (450600)
+    expect(row.transportCost).toBeCloseTo(9012, 1);
+    expect(row.directCost).toBeCloseTo(
+      row.materialCost + row.directLabor + row.transportCost,
+      6,
+    );
+    expect(row.grossProfit).toBeCloseTo(row.revenue - row.directCost, 6);
+    expect(row.grossMarginPct).toBeCloseTo(
+      (row.grossProfit / row.revenue) * 100,
+      6,
+    );
+    expect(row.productionOverhead).toBeCloseTo(
+      row.productionPersonnel + row.productionOther,
+      6,
+    );
+    expect(row.marginalProfit).toBeCloseTo(
+      row.grossProfit - row.productionOverhead,
+      6,
+    );
+    expect(row.contributionMarginPct).toBeCloseTo(
+      (row.marginalProfit / row.revenue) * 100,
+      6,
+    );
+    expect(row.sga).toBeCloseTo(row.sgaPersonnel + row.sgaOther, 6);
+    expect(row.ebitda).toBeCloseTo(
+      row.marginalProfit - row.sga + row.otherIncome - row.otherExpense,
+      6,
+    );
+    expect(row.productionDepreciation + row.sgaDepreciation).toBeCloseTo(
+      row.depreciation,
+      6,
+    );
+  });
+
   it('splits overhead into calculated and manual components', () => {
     const keys = result.overheadBreakdown.map((component) => component.key);
     expect(keys).toContain('electricity');

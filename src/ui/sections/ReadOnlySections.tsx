@@ -2,6 +2,7 @@ import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './com
 import { fmt, yearsOf } from '../utils';
 
 export function SgaSection({ project }: SectionProps) {
+  const items = project.sga.filter((item) => item.group !== 'transport');
   return (
     <SectionShell
       title="Коммерческие и административные"
@@ -9,8 +10,11 @@ export function SgaSection({ project }: SectionProps) {
     >
       <ReadOnlyTable
         headers={['Статья', 'Драйвер', 'Значение']}
-        rows={project.sga.map((s) => [s.name, s.driver, s.value])}
+        rows={items.map((s) => [s.name, s.driver, s.value])}
       />
+      <p className="muted small">
+        Транспортные расходы учитываются в прямой себестоимости P&L.
+      </p>
     </SectionShell>
   );
 }

@@ -9,6 +9,9 @@ interface Line {
   label: string;
   values: number[];
   bold?: boolean;
+  memo?: boolean;
+  indent?: boolean;
+  format?: 'number' | 'percent';
 }
 
 export function ReportsPanel({ result }: Props) {
@@ -17,15 +20,80 @@ export function ReportsPanel({ result }: Props) {
 
   const pl: Line[] = [
     { label: 'Выручка', values: r.map((x) => x.revenue), bold: true },
-    { label: 'COGS (денежный)', values: r.map((x) => -x.cogsCash) },
+    { label: 'Материалы', values: r.map((x) => -x.materialCost) },
+    { label: 'Прямой труд', values: r.map((x) => -x.directLabor) },
+    { label: 'Транспортные расходы', values: r.map((x) => -x.transportCost) },
+    {
+      label: 'Прямая себестоимость',
+      values: r.map((x) => -x.directCost),
+      bold: true,
+    },
     { label: 'Валовая прибыль', values: r.map((x) => x.grossProfit), bold: true },
-    { label: 'SGA', values: r.map((x) => -x.sga) },
+    {
+      label: 'Рентабельность по валовой прибыли',
+      values: r.map((x) => x.grossMarginPct),
+      format: 'percent',
+    },
+    {
+      label: 'Производственные накладные расходы',
+      values: r.map((x) => -x.productionOverhead),
+      bold: true,
+    },
+    {
+      label: 'в т.ч. затраты на персонал (производство)',
+      values: r.map((x) => -x.productionPersonnel),
+      indent: true,
+    },
+    {
+      label: 'в т.ч. амортизация (производство, справочно)',
+      values: r.map((x) => x.productionDepreciation),
+      indent: true,
+      memo: true,
+    },
+    {
+      label: 'в т.ч. прочие производственные накладные',
+      values: r.map((x) => -x.productionOther),
+      indent: true,
+    },
+    {
+      label: 'Маржинальная прибыль',
+      values: r.map((x) => x.marginalProfit),
+      bold: true,
+    },
+    {
+      label: 'Рентабельность по маржинальной прибыли',
+      values: r.map((x) => x.contributionMarginPct),
+      format: 'percent',
+    },
+    {
+      label: 'Коммерческие и административные расходы',
+      values: r.map((x) => -x.sga),
+      bold: true,
+    },
+    {
+      label: 'в т.ч. затраты на персонал (SGA)',
+      values: r.map((x) => -x.sgaPersonnel),
+      indent: true,
+    },
+    {
+      label: 'в т.ч. амортизация (SGA, справочно)',
+      values: r.map((x) => x.sgaDepreciation),
+      indent: true,
+      memo: true,
+    },
+    {
+      label: 'в т.ч. прочие коммерческие и административные',
+      values: r.map((x) => -x.sgaOther),
+      indent: true,
+    },
+    { label: 'Прочие доходы', values: r.map((x) => x.otherIncome) },
+    { label: 'Прочие расходы', values: r.map((x) => -x.otherExpense) },
     { label: 'EBITDA', values: r.map((x) => x.ebitda), bold: true },
     { label: 'Амортизация', values: r.map((x) => -x.depreciation) },
     { label: 'EBIT', values: r.map((x) => x.ebit), bold: true },
     { label: 'Проценты', values: r.map((x) => -x.interest) },
     { label: 'Налог на имущество', values: r.map((x) => -x.propertyTax) },
-    { label: 'EBT', values: r.map((x) => x.ebt) },
+    { label: 'EBT', values: r.map((x) => x.ebt), bold: true },
     { label: 'Налог на прибыль', values: r.map((x) => -x.tax) },
     { label: 'Чистая прибыль', values: r.map((x) => x.netProfit), bold: true },
   ];
@@ -127,6 +195,11 @@ export function ReportsPanel({ result }: Props) {
       />
 
       <ReportTable title="P&L" years={years} lines={pl} />
+      <p className="muted small">
+        Амортизация в разбивке производственных и коммерческих расходов
+        показана справочно («в т.ч.») и вычитается один раз в строке
+        «Амортизация» после EBITDA.
+      </p>
       <ReportTable title="Cash Flow" years={years} lines={cf} />
       <ReportTable title="Источники и использование" years={years} lines={funding} />
       <ReportTable title="Баланс" years={years} lines={balance} />
@@ -212,12 +285,19 @@ function DataTable({ years, lines }: { years: number[]; lines: Line[] }) {
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
-            <tr key={line.label} className={line.bold ? 'bold' : ''}>
-              <td>{line.label}</td>
+          {lines.map((line, index) => (
+            <tr
+              key={`${line.label}-${index}`}
+              className={[line.bold ? 'bold' : '', line.memo ? 'memo' : '']
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <td className={line.indent ? 'indent' : ''}>{line.label}</td>
               {line.values.map((v, i) => (
                 <td key={i} className={v < 0 ? 'neg' : ''}>
-                  {fmt(v)}
+                  {line.format === 'percent'
+                    ? `${v.toFixed(1).replace('.', ',')}%`
+                    : fmt(v)}
                 </td>
               ))}
             </tr>

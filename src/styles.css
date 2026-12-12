@@ -175,6 +175,15 @@ tr.bold td {
   font-weight: 600;
 }
 
+tr.memo td {
+  color: #6b7280;
+  font-style: italic;
+}
+
+td.indent {
+  padding-left: 28px;
+}
+
 .method-wrap table {
   table-layout: fixed;
 }

@@ -590,18 +590,35 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     for (let i = 0; i < n; i++) overhead[i] += component.values[i];
   }
 
-  // ---- SGA (sticky: scenario cost multiplier is not applied) ----
+  // ---- transport costs (direct) and SGA (sticky) ----
+  const transportCost = new Array<number>(n).fill(0);
   const sga = new Array<number>(n).fill(0);
   for (let i = 0; i < n; i++) {
-    let fixed = 0;
-    let pctRevenue = 0;
-    let perUnit = 0;
+    let transportFixed = 0;
+    let transportPct = 0;
+    let transportPerUnit = 0;
+    let sgaFixed = 0;
+    let sgaPctRevenue = 0;
+    let sgaPerUnit = 0;
+
     for (const s of input.sga) {
-      if (s.driver === 'fixed') fixed += s.value;
-      else if (s.driver === 'pct_revenue') pctRevenue += (s.value / 100) * revenue[i];
-      else if (s.driver === 'per_unit') perUnit += s.value * totalVolume[i];
+      const isTransport = s.group === 'transport';
+      if (s.driver === 'fixed') {
+        if (isTransport) transportFixed += s.value;
+        else sgaFixed += s.value;
+      } else if (s.driver === 'pct_revenue') {
+        if (isTransport) transportPct += (s.value / 100) * revenue[i];
+        else sgaPctRevenue += (s.value / 100) * revenue[i];
+      } else if (s.driver === 'per_unit') {
+        if (isTransport) transportPerUnit += s.value * totalVolume[i];
+        else sgaPerUnit += s.value * totalVolume[i];
+      }
     }
-    sga[i] = fixed * cpiFactor[i] + pctRevenue + perUnit + sgaPayroll[i];
+
+    transportCost[i] =
+      transportFixed * cpiFactor[i] + transportPct + transportPerUnit;
+    sga[i] =
+      sgaFixed * cpiFactor[i] + sgaPctRevenue + sgaPerUnit + sgaPayroll[i];
   }
 
   // ---- launch & development (opex) ----
@@ -649,14 +666,24 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
 
   // ---- depreciation: straight line on effective cost ----
   const depreciation = new Array<number>(n).fill(0);
+  const productionDepreciation = new Array<number>(n).fill(0);
+  const sgaDepreciation = new Array<number>(n).fill(0);
+  const productionGroups = new Set(['equipment', 'tooling', 'building']);
+
   for (const c of input.capex) {
     const startDep = c.commissioning_year ?? c.year;
     const cost = c.amount * capexMul * (1 + contingencyRate);
     const annual = cost / c.life;
+    const target = productionGroups.has(c.group)
+      ? productionDepreciation
+      : sgaDepreciation;
     for (let y = startDep; y < startDep + c.life; y++) {
       const i = iy(y);
-      if (i >= 0 && i < n) depreciation[i] += annual;
+      if (i >= 0 && i < n) target[i] += annual;
     }
+  }
+  for (let i = 0; i < n; i++) {
+    depreciation[i] = productionDepreciation[i] + sgaDepreciation[i];
   }
 
   // ---- terminal value / salvage ----
@@ -760,13 +787,37 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       overhead[i] +
       otherDirectCost[i];
   }
-  const grossProfit = revenue.map((v, i) => v - cogsCash[i]);
+
+  const directCost = materialCost.map(
+    (value, i) => value + directLabor[i] + transportCost[i],
+  );
+  const grossProfit = revenue.map((value, i) => value - directCost[i]);
+  const grossMarginPct = revenue.map((value, i) =>
+    value !== 0 ? (grossProfit[i] / value) * 100 : 0,
+  );
+
+  const productionPersonnel = indirectLabor;
+  const productionOther = overhead.map(
+    (value, i) => value + otherDirectCost[i],
+  );
+  const productionOverhead = productionPersonnel.map(
+    (value, i) => value + productionOther[i],
+  );
+  const marginalProfit = grossProfit.map(
+    (value, i) => value - productionOverhead[i],
+  );
+  const contributionMarginPct = revenue.map((value, i) =>
+    value !== 0 ? (marginalProfit[i] / value) * 100 : 0,
+  );
+
+  const sgaPersonnel = sgaPayroll;
+  const sgaOther = sga.map((value, i) => value - sgaPayroll[i]);
 
   const ebitda = new Array<number>(n).fill(0);
   const ebit = new Array<number>(n).fill(0);
   const ebt = new Array<number>(n).fill(0);
   for (let i = 0; i < n; i++) {
-    ebitda[i] = grossProfit[i] - sga[i] + otherIncome[i] - otherExpense[i];
+    ebitda[i] = marginalProfit[i] - sga[i] + otherIncome[i] - otherExpense[i];
     ebit[i] = ebitda[i] - depreciation[i];
     ebt[i] = ebit[i] - interest[i] - propertyTax[i];
   }
@@ -913,10 +964,22 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     cogsCash: cogsCash[i],
     materialCost: materialCost[i],
     directLabor: directLabor[i],
+    transportCost: transportCost[i],
+    directCost: directCost[i],
     overhead: overhead[i],
     electricityCost: electricityCost[i] * costMul,
+    productionPersonnel: productionPersonnel[i],
+    productionOther: productionOther[i],
+    productionOverhead: productionOverhead[i],
+    productionDepreciation: productionDepreciation[i],
     grossProfit: grossProfit[i],
+    grossMarginPct: grossMarginPct[i],
+    marginalProfit: marginalProfit[i],
+    contributionMarginPct: contributionMarginPct[i],
     sga: sga[i],
+    sgaPersonnel: sgaPersonnel[i],
+    sgaOther: sgaOther[i],
+    sgaDepreciation: sgaDepreciation[i],
     otherIncome: otherIncome[i],
     otherExpense: otherExpense[i],
     ebitda: ebitda[i],
