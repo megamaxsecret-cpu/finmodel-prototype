@@ -277,6 +277,17 @@ export function ReportsPanel({ result }: Props) {
         <Kpi label="EBITDA за горизонт" value={fmt(result.totals.ebitda)} />
       </div>
 
+      <section className="report">
+        <h3>P&L</h3>
+        <PnlTable years={years} nodes={plTree} />
+      </section>
+      <p className="muted small">
+        Амортизация в разбивке производственных и коммерческих расходов
+        показана справочно («в т.ч.») и вычитается один раз в строке
+        «Амортизация» после EBITDA. Группы строк можно сворачивать кнопками
+        «+» / «−».
+      </p>
+
       <CashFlowBlock
         title="FCFF — свободный денежный поток фирмы"
         subtitle="Unlevered: после налогов, до обслуживания долга"
@@ -290,16 +301,6 @@ export function ReportsPanel({ result }: Props) {
         years={years}
       />
 
-      <section className="report">
-        <h3>P&L</h3>
-        <PnlTable years={years} nodes={plTree} />
-      </section>
-      <p className="muted small">
-        Амортизация в разбивке производственных и коммерческих расходов
-        показана справочно («в т.ч.») и вычитается один раз в строке
-        «Амортизация» после EBITDA. Группы строк можно сворачивать кнопками
-        «+» / «−».
-      </p>
       <ReportTable title="Cash Flow" years={years} lines={cf} />
       <ReportTable title="Источники и использование" years={years} lines={funding} />
       <ReportTable title="Баланс" years={years} lines={balance} />
