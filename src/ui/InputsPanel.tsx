@@ -26,6 +26,7 @@ import { ProductsSection } from './sections/ProductsSection';
 import { CapacitySection } from './sections/CapacitySection';
 import { PricesSection } from './sections/PricesSection';
 import { RoutingSection } from './sections/RoutingSection';
+import { ToolingPaymentsSection } from './sections/ToolingPaymentsSection';
 import type { SectionProps } from './sections/common';
 
 interface Props {
@@ -72,6 +73,7 @@ const groups: NavGroup[] = [
       { id: 'overhead', label: 'Производственные накладные', component: OverheadSection },
       { id: 'sga', label: 'Коммерческие и административные', component: SgaSection },
       { id: 'capex', label: 'CAPEX и амортизация', component: CapexSection },
+      { id: 'tooling_payments', label: 'Оснастка', component: ToolingPaymentsSection },
     ],
   },
   {

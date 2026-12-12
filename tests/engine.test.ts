@@ -44,6 +44,27 @@ describe('sample project', () => {
     expect(row2026.depreciation).toBeCloseTo(byYear(2026).depreciation, 6);
   });
 
+  it('spreads capex payments across years for any asset', () => {
+    const scheduled = structuredClone(input);
+    const equipment = scheduled.capex.find((c) => c.id === 'A1')!;
+    equipment.payments = {
+      '2026': 50000,
+      '2027': 50000,
+      '2028': 50000,
+    };
+
+    const scheduledResult = runModel(scheduled);
+    const row2026 = scheduledResult.rows.find((r) => r.year === 2026)!;
+    const row2027 = scheduledResult.rows.find((r) => r.year === 2027)!;
+    const row2028 = scheduledResult.rows.find((r) => r.year === 2028)!;
+
+    // 2026: 50000 + tooling 20000 + building 50000 = 120000
+    expect(row2026.capex).toBeCloseTo(120000, 1);
+    // 2027: 50000 + certification 3000 = 53000
+    expect(row2027.capex).toBeCloseTo(53000, 1);
+    expect(row2028.capex).toBeCloseTo(50000, 1);
+  });
+
   it('computes debt interest and principal', () => {
     expect(byYear(2026).interest).toBeCloseTo(14400, 1);
     expect(byYear(2026).principal).toBeCloseTo(0, 1);

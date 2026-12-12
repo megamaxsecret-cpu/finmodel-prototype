@@ -6,6 +6,7 @@ import {
   type GridRow,
 } from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
+import { CapexPaymentsGrid } from './CapexPaymentsGrid';
 import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
 
 export function ProjectSection({ project }: SectionProps) {
@@ -557,7 +558,6 @@ const capexNumber = new Intl.NumberFormat('ru-RU', {
 });
 
 export function CapexSection({ project, update }: SectionProps) {
-  const years = yearsOf(project);
   const [selectedId, setSelectedId] = useState(project.capex[0]?.id ?? '');
   const selectedItem = project.capex.find((c) => c.id === selectedId);
 
@@ -624,42 +624,6 @@ export function CapexSection({ project, update }: SectionProps) {
     { field: '__delete', header: '', width: 60, minWidth: 40 },
   ];
 
-  const toolingItems = project.capex.filter((c) => c.group === 'tooling');
-
-  const toolingRows: GridRow[] = toolingItems.map((c) => {
-    const row: GridRow = {
-      id: c.id,
-      asset: c.asset,
-      amount: c.amount,
-      payments_total: years.reduce(
-        (sum, year) => sum + (c.payments?.[String(year)] ?? 0),
-        0,
-      ),
-    };
-    years.forEach((year) => {
-      row[`p${year}`] = c.payments?.[String(year)] ?? 0;
-    });
-    return row;
-  });
-
-  const toolingColumns: GridColumn[] = [
-    { field: 'asset', header: 'Оснастка', width: 190 },
-    ...years.map((year) => ({
-      field: `p${year}`,
-      header: String(year),
-      editable: true,
-      numeric: true,
-      width: 100,
-    })),
-    {
-      field: 'payments_total',
-      header: 'Итого платежей',
-      numeric: true,
-      width: 140,
-    },
-    { field: 'amount', header: 'Сумма актива', numeric: true, width: 130 },
-  ];
-
   const onChange = (id: string, field: string, value: unknown) => {
     update((p) => {
       const item = p.capex.find((c) => c.id === id);
@@ -672,26 +636,6 @@ export function CapexSection({ project, update }: SectionProps) {
       else if (field === 'commissioning_year') item.commissioning_year = Number(value);
       else if (field === 'amount') item.amount = Number(value);
       else if (field === 'life') item.life = Number(value);
-    });
-  };
-
-  const onToolingPaymentChange = (
-    id: string,
-    field: string,
-    value: unknown,
-  ) => {
-    if (!field.startsWith('p')) return;
-    const year = field.slice(1);
-
-    update((p) => {
-      const item = p.capex.find((c) => c.id === id);
-      if (!item) return;
-
-      const payments = { ...(item.payments ?? {}) };
-      const amount = Number(value);
-      if (amount === 0) delete payments[year];
-      else payments[year] = amount;
-      item.payments = payments;
     });
   };
 
@@ -783,28 +727,19 @@ export function CapexSection({ project, update }: SectionProps) {
         height={280}
       />
 
-      <h4 className="subhead">Платежи по оснастке по годам</h4>
-      {toolingItems.length > 0 ? (
-        <>
-          <InputGrid
-            rows={toolingRows}
-            columns={toolingColumns}
-            onCellChange={onToolingPaymentChange}
-            autoHeight
-          />
-          <p className="muted small">
-            График платежей заменяет разовый платёж года затрат: если хотя бы
-            одна ячейка заполнена, в денежный поток идут указанные суммы.
-            Пустой график — платёж относится на год актива. «Сумма актива» —
-            полная стоимость для амортизации.
-          </p>
-        </>
-      ) : (
-        <p className="muted small">
-          Добавьте актив с группой <code>tooling</code>, чтобы задать платежи
-          по годам.
-        </p>
-      )}
+      <h4 className="subhead">Распределение CAPEX по годам</h4>
+      <CapexPaymentsGrid
+        project={project}
+        update={update}
+        items={project.capex}
+        showGroup
+      />
+      <p className="muted small">
+        График платежей заменяет разовый платёж года затрат: если хотя бы одна
+        ячейка заполнена, в денежный поток идут указанные суммы. Пустой график —
+        платёж относится на год актива. Амортизация считается от полной
+        стоимости актива.
+      </p>
 
       <p className="muted small">
         Итого CAPEX (база): {capexNumber.format(totalCapex)} · амортизация в
