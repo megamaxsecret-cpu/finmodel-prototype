@@ -120,6 +120,27 @@ describe('sample project', () => {
     ).toBeCloseTo(28.5, 3);
   });
 
+  it('splits overhead into calculated and manual components', () => {
+    const keys = result.overheadBreakdown.map((component) => component.key);
+    expect(keys).toContain('electricity');
+    expect(keys).toContain('maintenance');
+    expect(keys).toContain('repair');
+    expect(keys).toContain('auxiliary');
+    expect(keys).toContain('other');
+    expect(result.overheadBreakdown.some((c) => c.type === 'manual')).toBe(
+      true,
+    );
+
+    for (const row of result.rows) {
+      const index = result.years.indexOf(row.year);
+      const total = result.overheadBreakdown.reduce(
+        (sum, component) => sum + (component.values[index] ?? 0),
+        0,
+      );
+      expect(row.overhead).toBeCloseTo(total, 6);
+    }
+  });
+
   it('computes debt interest and principal', () => {
     expect(byYear(2026).interest).toBeCloseTo(14400, 1);
     expect(byYear(2026).principal).toBeCloseTo(0, 1);

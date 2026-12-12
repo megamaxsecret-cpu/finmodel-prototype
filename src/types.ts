@@ -347,6 +347,13 @@ export interface YearRow {
   grants: number;
 }
 
+export interface OverheadComponentBreakdown {
+  key: string;
+  label: string;
+  type: 'calculated' | 'manual';
+  values: number[];
+}
+
 export interface EngineResult {
   years: number[];
   rows: YearRow[];
@@ -359,6 +366,7 @@ export interface EngineResult {
   fcfe: CashFlowMetrics;
   productMetrics: ProductMetricYear[];
   balance: BalanceRow[];
+  overheadBreakdown: OverheadComponentBreakdown[];
   totals: {
     revenue: number;
     ebitda: number;

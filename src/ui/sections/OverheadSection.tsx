@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { OverheadItem } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
-import { fmt } from '../utils';
+import { yearsOf } from '../utils';
 import { SectionShell, type SectionProps } from './common';
 
 const DRIVERS: OverheadItem['driver'][] = [
@@ -10,14 +10,77 @@ const DRIVERS: OverheadItem['driver'][] = [
   'per_machine_hour',
   'per_labor_hour',
   'pct_of_direct_labor',
-  'electricity',
+];
+
+const METHODOLOGY: string[][] = [
+  [
+    'Электроэнергия',
+    'Мощность (кВт) × цикл net (с) / 3600 / штук за цикл × объём × тариф / 1000. Оборудование и цикл — из «Техпроцесса», мощность и тариф — из «Машино-часов».',
+  ],
+  [
+    'Обслуживание оборудования',
+    'Годовые затраты из карточки оборудования (категория «Обслуживание») × индекс категории.',
+  ],
+  [
+    'Ремонт оборудования',
+    'Годовые затраты из карточки оборудования (категория «Ремонт») × индекс категории.',
+  ],
+  [
+    'Вспомогательные материалы',
+    'Годовые затраты из карточки оборудования (категория «Вспомогательные материалы») × индекс категории.',
+  ],
+  [
+    'Прочее (машино-часы)',
+    'Годовые затраты из карточки оборудования (категория «Прочее») × индекс категории.',
+  ],
 ];
 
 export function OverheadSection({ project, update, result }: SectionProps) {
+  const years = yearsOf(project);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const items = project.overhead;
   const selected = items[selectedIndex];
+
+  const breakdown = result?.overheadBreakdown ?? [];
+
+  const summaryRows: GridRow[] = breakdown.map((component, index) => {
+    const row: GridRow = {
+      id: component.key || `component-${index}`,
+      name: component.label,
+      type: component.type === 'calculated' ? 'Расчётная' : 'Ручная',
+      total: component.values.reduce((sum, value) => sum + value, 0),
+    };
+    years.forEach((year, i) => {
+      row[`y${year}`] = component.values[i] ?? 0;
+    });
+    return row;
+  });
+
+  const totalRow: GridRow = { id: '__total', name: 'Итого', type: '' };
+  years.forEach((year, i) => {
+    totalRow[`y${year}`] = breakdown.reduce(
+      (sum, component) => sum + (component.values[i] ?? 0),
+      0,
+    );
+  });
+  totalRow.total = breakdown.reduce(
+    (sum, component) =>
+      sum + component.values.reduce((inner, value) => inner + value, 0),
+    0,
+  );
+
+  const summaryColumns: GridColumn[] = [
+    { field: 'name', header: 'Статья', width: 280 },
+    { field: 'type', header: 'Тип', width: 110 },
+    ...years.map((year) => ({
+      field: `y${year}`,
+      header: String(year),
+      numeric: true,
+      width: 110,
+    })),
+    { field: 'total', header: 'Итого', numeric: true, width: 130 },
+  ];
 
   const rows: GridRow[] = items.map((item, index) => ({
     id: String(index),
@@ -31,7 +94,7 @@ export function OverheadSection({ project, update, result }: SectionProps) {
 
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'name', header: 'Статья', editable: true, width: 240 },
+    { field: 'name', header: 'Статья', editable: true, width: 250 },
     {
       field: 'driver',
       header: 'Драйвер',
@@ -108,8 +171,41 @@ export function OverheadSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Производственные накладные"
-      hint="Статьи и драйверы начисления. Значения индексируются по CPI, электроэнергия — по индексу из карточки оборудования."
+      hint="Производственные накладные по годам: расчётные статьи из техпроцесса и машино-часов плюс ручные статьи на этой вкладке."
     >
+      <h4 className="subhead">Сводная таблица по годам, тыс. руб.</h4>
+      <InputGrid
+        rows={[...summaryRows, totalRow]}
+        columns={summaryColumns}
+        onCellChange={() => {}}
+        autoHeight
+      />
+
+      <h4 className="subhead">Расчётные накладные: методика</h4>
+      <div className="table-scroll method-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Статья</th>
+              <th>Методика расчёта</th>
+            </tr>
+          </thead>
+          <tbody>
+            {METHODOLOGY.map(([name, description]) => (
+              <tr key={name}>
+                <td>{name}</td>
+                <td>{description}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Амортизация оборудования и здания в накладные не включается, чтобы не
+        дублировать отдельную строку «Амортизация» в отчёте о прибыли.
+      </p>
+
+      <h4 className="subhead">Ручные накладные</h4>
       <div className="toolbar">
         <button onClick={addItem}>Добавить статью</button>
         <button
@@ -131,29 +227,20 @@ export function OverheadSection({ project, update, result }: SectionProps) {
         columns={columns}
         onCellChange={onChange}
         onCellClicked={onClick}
-        height={300}
+        height={280}
       />
 
       <p className="muted small">
         Драйверы: <code>fixed</code> — фиксированная сумма;{' '}
         <code>per_unit</code> — на единицу продукции;{' '}
-        <code>per_machine_hour</code> — на машино-час;{' '}
-        <code>per_labor_hour</code> — на нормо-час;{' '}
-        <code>pct_of_direct_labor</code> — % от прямого труда;{' '}
-        <code>electricity</code> — расчёт по техпроцессу и машино-часам
-        (значение не используется).
+        <code>per_machine_hour</code> — на машино-час (базовые часы из
+        «Машино-часов»); <code>per_labor_hour</code> — на нормо-час;{' '}
+        <code>pct_of_direct_labor</code> — % от прямого труда.
       </p>
-      {result?.rows[0] && (
-        <p className="muted small">
-          Электроэнергия за {result.rows[0].year}:{' '}
-          {fmt(result.rows[0].electricityCost)} тыс. руб. Оборудование и время
-          цикла берутся из «Техпроцесса», мощность и тариф — из «Машино-часов».
-        </p>
-      )}
       <p className="muted small">
-        Техпроцесс сейчас справочный, поэтому драйверы{' '}
-        <code>per_machine_hour</code> и <code>per_labor_hour</code> в расчёте
-        дают 0.
+        Техпроцесс сейчас справочный, поэтому <code>per_labor_hour</code> в
+        расчёте даёт 0. Электроэнергия рассчитывается автоматически и в ручной
+        таблице не задаётся.
       </p>
     </SectionShell>
   );

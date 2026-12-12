@@ -158,11 +158,10 @@
   ],
 
   "overhead": [
-    { "name": "Электроэнергия",          "driver": "electricity",      "value": 0 },
-    { "name": "Качество",                "driver": "per_unit",         "value": 0.01 },
-    { "name": "Обслуживание оборудования","driver": "per_machine_hour", "value": 0.1 },
-    { "name": "Ремонт и содержание",     "driver": "fixed",            "value": 5000 },
-    { "name": "Аренда",                  "driver": "fixed",            "value": 3000 }
+    { "name": "Качество",                    "driver": "per_unit",         "value": 0.01 },
+    { "name": "Прочие расходы на машино-час","driver": "per_machine_hour", "value": 0.1 },
+    { "name": "Прочие фиксированные расходы","driver": "fixed",            "value": 5000 },
+    { "name": "Аренда",                      "driver": "fixed",            "value": 3000 }
   ],
 
   "sga": [

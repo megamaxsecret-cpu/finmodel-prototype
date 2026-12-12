@@ -124,12 +124,20 @@ labor_hours[y]   = Σ_p Σ_ops run_time_min_per_unit / 60 * volume_gross[p,y]
 ## 6. Производственные накладные
 
 ```
-overhead[y] = Σ fixed_elements
+overhead[y] = Σ fixed_elements * CPI_factor[y]
             + Σ per_unit * volume_good
             + Σ per_machine_hour * machine_hours[y]
             + Σ per_labor_hour * labor_hours[y]
             + Σ pct_of_direct_labor * direct_labor
+            + electricity[y]
+            + Σ machine_hour_categories * index_factor[y]
 ```
+К ручным статьям относятся драйверы `fixed`, `per_unit`,
+`per_machine_hour`, `per_labor_hour`, `pct_of_direct_labor`.
+К расчётным — электроэнергия и категории карточки оборудования:
+обслуживание, ремонт, вспомогательные материалы, прочее.
+Амортизация в накладные не включается, чтобы не дублировать строку
+«Амортизация» в P&L.
 Затем индексируются по `indexation_rule` и умножаются на `cost_multiplier`.
 При справочном техпроцессе (`use_routing_in_calc = false`) `labor_hours`
 равны 0, а `machine_hours` берутся из ручного раздела «Машино-часы»:

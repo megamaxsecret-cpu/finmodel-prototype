@@ -2,6 +2,7 @@ import type {
   SampleProject,
   YearRow,
   EngineResult,
+  OverheadComponentBreakdown,
   PayrollRole,
   Scenario,
   BalanceRow,
@@ -519,32 +520,74 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     }
   }
 
-  const usesElectricity = input.overhead.some(
-    (item) => item.driver === 'electricity',
-  );
+  // ---- manufacturing overhead: calculated + manual components ----
+  const overheadBreakdown: OverheadComponentBreakdown[] = [];
 
-  // ---- manufacturing overhead ----
-  const overhead = new Array<number>(n).fill(0);
-  for (let i = 0; i < n; i++) {
-    let fixed = 0;
-    let perUnit = 0;
-    let perMachineHour = 0;
-    let perLaborHour = 0;
-    let pctDirect = 0;
-    for (const o of input.overhead) {
-      if (o.driver === 'fixed') fixed += o.value;
-      else if (o.driver === 'per_unit') perUnit += o.value * totalVolume[i];
-      else if (o.driver === 'per_machine_hour') perMachineHour += o.value * machineHours[i];
-      else if (o.driver === 'per_labor_hour') perLaborHour += o.value * laborHours[i];
-      else if (o.driver === 'pct_of_direct_labor') {
-        pctDirect += (o.value / 100) * directLabor[i];
+  overheadBreakdown.push({
+    key: 'electricity',
+    label: 'Электроэнергия',
+    type: 'calculated',
+    values: electricityCost.map((value) => value * costMul),
+  });
+
+  const machineCostCategories: Array<{
+    key: 'maintenance' | 'repair' | 'auxiliary' | 'other';
+    label: string;
+  }> = [
+    { key: 'maintenance', label: 'Обслуживание оборудования' },
+    { key: 'repair', label: 'Ремонт оборудования' },
+    { key: 'auxiliary', label: 'Вспомогательные материалы' },
+    { key: 'other', label: 'Прочее (машино-часы)' },
+  ];
+
+  for (const category of machineCostCategories) {
+    const values = new Array<number>(n).fill(0);
+    for (const item of input.machine_hours ?? []) {
+      const annual = item[category.key] ?? 0;
+      if (annual === 0) continue;
+      const indexCode =
+        item.indexes?.[category.key] ?? item.index_indicator ?? 'PPI';
+      const factors = cumulativeFactor(input.macro[indexCode], n);
+      for (let i = 0; i < n; i++) {
+        values[i] += annual * factors[i] * costMul;
       }
     }
-    overhead[i] =
-      ((fixed + perUnit + perMachineHour + perLaborHour) * cpiFactor[i] +
-        pctDirect +
-        (usesElectricity ? electricityCost[i] : 0)) *
-      costMul;
+    overheadBreakdown.push({
+      key: category.key,
+      label: category.label,
+      type: 'calculated',
+      values,
+    });
+  }
+
+  input.overhead.forEach((item, index) => {
+    if (item.driver === 'electricity') return;
+    const values = new Array<number>(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      let value = 0;
+      if (item.driver === 'fixed') value = item.value * cpiFactor[i];
+      else if (item.driver === 'per_unit') {
+        value = item.value * totalVolume[i];
+      } else if (item.driver === 'per_machine_hour') {
+        value = item.value * machineHours[i];
+      } else if (item.driver === 'per_labor_hour') {
+        value = item.value * laborHours[i];
+      } else if (item.driver === 'pct_of_direct_labor') {
+        value = (item.value / 100) * directLabor[i];
+      }
+      values[i] = value * costMul;
+    }
+    overheadBreakdown.push({
+      key: `manual-${index}`,
+      label: item.name,
+      type: 'manual',
+      values,
+    });
+  });
+
+  const overhead = new Array<number>(n).fill(0);
+  for (const component of overheadBreakdown) {
+    for (let i = 0; i < n; i++) overhead[i] += component.values[i];
   }
 
   // ---- SGA (sticky: scenario cost multiplier is not applied) ----
@@ -871,7 +914,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     materialCost: materialCost[i],
     directLabor: directLabor[i],
     overhead: overhead[i],
-    electricityCost: usesElectricity ? electricityCost[i] * costMul : 0,
+    electricityCost: electricityCost[i] * costMul,
     grossProfit: grossProfit[i],
     sga: sga[i],
     otherIncome: otherIncome[i],
@@ -924,6 +967,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     fcfe,
     productMetrics,
     balance,
+    overheadBreakdown,
     totals: {
       revenue: sum(revenue),
       ebitda: sum(ebitda),

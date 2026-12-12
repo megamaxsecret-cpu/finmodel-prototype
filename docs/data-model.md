@@ -198,8 +198,12 @@ driver (headcount/revenue/time/machine_hours), year_from, year_to`
 ### 11. Производственные накладные — `mfg_overhead`
 
 `cost_element_id, year, scenario, driver (fixed_annual/per_machine_hour/
-per_labor_hour/per_unit/pct_of_direct_labor/electricity), value, currency,
+per_labor_hour/per_unit/pct_of_direct_labor), value, currency,
 index_indicator_id, allocation_driver, notes`
+
+Расчётные компоненты (электроэнергия и категории карточки оборудования)
+формируются движком автоматически; в `overhead` хранятся только ручные
+статьи.
 
 **`machine_hours`** (ручной ввод, когда routing не используется):
 `id, equipment, power_kw, base_hours, tariff, index_indicator,
