@@ -65,6 +65,22 @@ describe('sample project', () => {
     expect(row2028.capex).toBeCloseTo(50000, 1);
   });
 
+  it('uses manual machine hours for overhead when routing is off', () => {
+    const manual = structuredClone(input);
+    manual.machine_hours = [
+      { id: 'MH1', equipment: 'CNC-1', hours: [1000, 500] },
+    ];
+
+    const manualResult = runModel(manual);
+    const row2026 = manualResult.rows.find((r) => r.year === 2026)!;
+    const row2027 = manualResult.rows.find((r) => r.year === 2027)!;
+
+    expect(row2026.machineHours).toBeCloseTo(1000, 0);
+    expect(row2027.machineHours).toBeCloseTo(500, 0);
+    // per_machine_hour = 0.1, CPI factor in 2026 = 1
+    expect(row2026.overhead - byYear(2026).overhead).toBeCloseTo(100, 1);
+  });
+
   it('computes debt interest and principal', () => {
     expect(byYear(2026).interest).toBeCloseTo(14400, 1);
     expect(byYear(2026).principal).toBeCloseTo(0, 1);

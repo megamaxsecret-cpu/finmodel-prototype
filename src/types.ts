@@ -170,6 +170,12 @@ export interface PayrollRole {
   allocation_pct?: number;
 }
 
+export interface MachineHoursItem {
+  id: string;
+  equipment: string;
+  hours: number[];
+}
+
 export interface OverheadItem {
   name: string;
   driver: 'fixed' | 'per_unit' | 'per_machine_hour' | 'per_labor_hour' | 'pct_of_direct_labor';
@@ -245,6 +251,7 @@ export interface SampleProject {
     indirect: PayrollRole[];
     sga: PayrollRole[];
   };
+  machine_hours?: MachineHoursItem[];
   overhead: OverheadItem[];
   sga: SgaItem[];
   capex: CapexItem[];

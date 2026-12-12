@@ -148,6 +148,11 @@
     ]
   },
 
+  "machine_hours": [
+    { "id": "MH1", "equipment": "CNC-1",         "hours": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { "id": "MH2", "equipment": "Assembly line", "hours": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+  ],
+
   "overhead": [
     { "name": "Электроэнергия",          "driver": "per_unit",         "value": 0.03 },
     { "name": "Качество",                "driver": "per_unit",         "value": 0.01 },

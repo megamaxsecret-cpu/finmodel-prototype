@@ -399,6 +399,16 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     }
   }
 
+  // When routing is not used in the model, manual machine hours feed the
+  // per_machine_hour overhead driver.
+  if (!input.project.use_routing_in_calc) {
+    for (const item of input.machine_hours ?? []) {
+      for (let i = 0; i < n; i++) {
+        machineHours[i] += item.hours?.[i] ?? 0;
+      }
+    }
+  }
+
   // ---- product-level metrics ----
   const productMetrics: ProductMetricYear[] = years.map((year, i) => ({
     year,

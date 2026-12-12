@@ -201,6 +201,10 @@ driver (headcount/revenue/time/machine_hours), year_from, year_to`
 per_labor_hour/per_unit/pct_of_direct_labor), value, currency,
 index_indicator_id, allocation_driver, notes`
 
+**`machine_hours`** (ручной ввод, когда routing не используется):
+`id, equipment, hours[]` — часы по годам. Питают драйвер
+`per_machine_hour`.
+
 ### 12. Коммерческие и административные — `sga`
 
 `cost_element_id, subgroup (commercial/admin), year, scenario,

@@ -21,6 +21,7 @@ import {
   WorkingCapitalSection,
 } from './sections/ReadOnlySections';
 import { OverheadSection } from './sections/OverheadSection';
+import { MachineHoursSection } from './sections/MachineHoursSection';
 import { MaterialsSection } from './sections/MaterialsSection';
 import { ProductsSection } from './sections/ProductsSection';
 import { CapacitySection } from './sections/CapacitySection';
@@ -70,6 +71,7 @@ const groups: NavGroup[] = [
     title: 'Затраты',
     items: [
       { id: 'personnel', label: 'Персонал', component: PersonnelSection },
+      { id: 'machine_hours', label: 'Машино-часы', component: MachineHoursSection },
       { id: 'overhead', label: 'Производственные накладные', component: OverheadSection },
       { id: 'sga', label: 'Коммерческие и административные', component: SgaSection },
       { id: 'capex', label: 'CAPEX и амортизация', component: CapexSection },
