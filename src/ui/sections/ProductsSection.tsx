@@ -120,7 +120,8 @@ export function ProductsSection({ project, update }: SectionProps) {
         price_index: 'CPI',
         price_rule: {
           index_indicator: 'CPI',
-          fx_currency: 'RUB',
+          price_currency: p.project.currency,
+          fx_currency: p.project.currency,
           inflatable_amount: 0,
           fx_amount: 0,
           discount_base_amount: 0,

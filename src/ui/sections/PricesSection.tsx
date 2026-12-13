@@ -4,15 +4,21 @@ import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { fmt, yearsOf } from '../utils';
 
+const CURRENCY_OPTIONS = ['RUB', 'USD', 'EUR', 'CNY'];
+
 export function PricesSection({ project, update, result }: SectionProps) {
   const years = yearsOf(project);
+  const currencyOptions = Array.from(
+    new Set([project.project.currency, ...CURRENCY_OPTIONS]),
+  );
   const [previewId, setPreviewId] = useState(project.products[0]?.id ?? '');
 
   const ensureRule = (product: Product): PriceRule => {
     if (!product.price_rule) {
       product.price_rule = {
         index_indicator: product.price_index,
-        fx_currency: 'RUB',
+        price_currency: project.project.currency,
+        fx_currency: project.project.currency,
         inflatable_amount: product.base_price,
         fx_amount: 0,
         discount_base_amount: product.base_price,
@@ -39,8 +45,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
       code: p.id,
       name: p.name,
       base_price: p.base_price,
+      price_currency: rule?.price_currency ?? project.project.currency,
       index_indicator: rule?.index_indicator ?? p.price_index,
-      fx_currency: rule?.fx_currency ?? 'RUB',
+      fx_currency: rule?.fx_currency ?? project.project.currency,
       inflatable_amount: inflatable,
       fx_amount: fxAmount,
       fixed_amount: Math.max(0, p.base_price - inflatable - fxAmount),
@@ -59,6 +66,13 @@ export function PricesSection({ project, update, result }: SectionProps) {
       width: 110,
     },
     {
+      field: 'price_currency',
+      header: 'Валюта цены',
+      editable: true,
+      options: currencyOptions,
+      width: 110,
+    },
+    {
       field: 'index_indicator',
       header: 'Индекс',
       editable: true,
@@ -67,10 +81,10 @@ export function PricesSection({ project, update, result }: SectionProps) {
     },
     {
       field: 'fx_currency',
-      header: 'FX',
+      header: 'Валюта FX',
       editable: true,
-      options: ['RUB', 'USD', 'EUR', 'CNY'],
-      width: 80,
+      options: currencyOptions,
+      width: 105,
     },
     {
       field: 'inflatable_amount',
@@ -119,6 +133,8 @@ export function PricesSection({ project, update, result }: SectionProps) {
       } else if (field === 'index_indicator') {
         rule.index_indicator = String(value);
         product.price_index = String(value);
+      } else if (field === 'price_currency') {
+        rule.price_currency = String(value);
       } else if (field === 'fx_currency') {
         rule.fx_currency = String(value);
       } else if (field === 'inflatable_amount') {
@@ -166,35 +182,23 @@ export function PricesSection({ project, update, result }: SectionProps) {
 
   const previewProduct =
     project.products.find((p) => p.id === previewId) ?? project.products[0];
-
-  const fxRatesFor = (product: Product | undefined, year: number) => {
-    const projectCurrency = project.project.currency;
-    const fxCurrency = product?.price_rule?.fx_currency ?? projectCurrency;
-    if (!fxCurrency || fxCurrency === projectCurrency) {
-      return { base: 1, current: 1 };
-    }
-
-    const code =
-      product?.price_rule?.fx_indicator ?? `${fxCurrency}_${projectCurrency}`;
-    const series = project.macro[code];
-    const base = series?.[0] ?? 1;
-    const index = year - project.project.start_year;
-
-    return { base, current: series?.[index] ?? base };
-  };
+  const previewPriceCurrency =
+    previewProduct?.price_rule?.price_currency ?? project.project.currency;
+  const previewFxCurrency =
+    previewProduct?.price_rule?.fx_currency ?? project.project.currency;
+  const fxPairLabel = `${previewFxCurrency}/${previewPriceCurrency}`;
 
   const previewRows = years.map((year) => {
     const metric = result?.productMetrics
       .find((metricYear) => metricYear.year === year)
       ?.products.find((item) => item.productId === previewProduct?.id);
-    const fxRates = fxRatesFor(previewProduct, year);
 
     return [
       year,
       metric ? metric.indexFactor.toFixed(4) : '—',
       metric ? metric.fxFactor.toFixed(4) : '—',
-      fxRates.base,
-      fxRates.current,
+      metric?.baseFxRate ?? 1,
+      metric?.currentFxRate ?? 1,
       metric?.grossPrice ?? 0,
       `${fmt(metric?.discountPct ?? 0)}%`,
       metric?.discountAmount ?? 0,
@@ -205,7 +209,7 @@ export function PricesSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Цены и индексация"
-      hint="Цена = инфлируемая часть × индекс + FX-часть × курс + фиксированная часть − скидка. Части и база скидки задаются абсолютными суммами."
+      hint="Цена = инфлируемая часть × индекс + FX-часть × курс + фиксированная часть − скидка. Валюта цены и валюта FX-части задаются отдельно."
     >
       <h4 className="subhead">Правило пересмотра</h4>
       <InputGrid
@@ -215,14 +219,14 @@ export function PricesSection({ project, update, result }: SectionProps) {
         height={260}
       />
       <p className="muted small">
-        Инфлируемая и FX-части, а также база скидки задаются абсолютными
-        суммами в валюте проекта, а не процентами. Фиксированная часть =
-        базовая цена − инфлируемая часть − FX-часть. Если сумма частей больше
-        базовой цены, фиксированная часть = 0. Сумма скидки = база скидки ×
-        процент скидки. Единый курс валюты задаётся по годам во вкладке
-        «Макро». FX-фактор = 1 + (курс года − курс базового года) / курс
-        базового года; базовый год — первый год проекта. Если FX-валюта
-        совпадает с валютой проекта, оба курса равны 1 и FX-фактор = 1.
+        Валюта цены определяет, в какой валюте заданы базовая цена, абсолютные
+        части и база скидки. Валюта FX — валюта, по разнице курса которой
+        индексируется FX-часть. Итоговая цена пересчитывается в валюту
+        проекта. Фиксированная часть = базовая цена − инфлируемая часть −
+        FX-часть; если сумма частей больше базовой цены, она равна 0. Сумма
+        скидки = база скидки × процент скидки. FX-фактор = 1 + (курс FX/цены
+        года − курс FX/цены базового года) / курс FX/цены базового года;
+        базовый год — первый год проекта. Курсы задаются во вкладке «Макро».
       </p>
 
       <h4 className="subhead">Обещанные скидки, %</h4>
@@ -258,8 +262,8 @@ export function PricesSection({ project, update, result }: SectionProps) {
           'Год',
           'Индекс-фактор',
           'FX-фактор',
-          'Курс базового года',
-          'Курс года',
+          `Курс ${fxPairLabel}, база`,
+          `Курс ${fxPairLabel}, год`,
           'Цена брутто',
           'Скидка, %',
           'Сумма скидки',

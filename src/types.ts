@@ -89,6 +89,7 @@ export interface TechProcessDocument {
 
 export interface PriceRule {
   index_indicator?: string;
+  price_currency: string;
   fx_currency?: string;
   fx_indicator?: string;
   inflatable_amount: number;
@@ -130,6 +131,8 @@ export interface ProductMetric {
   discountAmount: number;
   indexFactor: number;
   fxFactor: number;
+  baseFxRate: number;
+  currentFxRate: number;
   revenue: number;
   materialCostPerUnit: number;
   materialMarginPerUnit: number;

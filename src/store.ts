@@ -153,6 +153,9 @@ function migrateProject(project: SampleProject): void {
     const rule = product.price_rule as LegacyPriceRule | undefined;
     if (!rule) return;
 
+    if (rule.price_currency == null) {
+      rule.price_currency = project.project.currency;
+    }
     if (rule.inflatable_amount == null) {
       rule.inflatable_amount =
         product.base_price * ((rule.inflatable_share_pct ?? 100) / 100);

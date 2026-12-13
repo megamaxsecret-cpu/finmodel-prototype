@@ -48,6 +48,18 @@ function fxRate(input: SampleProject, currency: string, i: number): number {
   return 1;
 }
 
+/** Курс fromCurrency → toCurrency через валюту проекта. */
+function fxPairRate(
+  input: SampleProject,
+  fromCurrency: string,
+  toCurrency: string,
+  i: number,
+): number {
+  if (fromCurrency === toCurrency) return 1;
+  const toRate = fxRate(input, toCurrency, i);
+  return toRate !== 0 ? fxRate(input, fromCurrency, i) / toRate : 1;
+}
+
 interface PricePoint {
   gross: number;
   net: number;
@@ -55,6 +67,8 @@ interface PricePoint {
   discountAmount: number;
   indexFactor: number;
   fxFactor: number;
+  baseFxRate: number;
+  currentFxRate: number;
 }
 
 function buildPriceSeries(
@@ -68,12 +82,11 @@ function buildPriceSeries(
   const indexFactors = cumulativeFactor(input.macro[indexCode], n);
 
   const projectCurrency = input.project.currency;
+  const priceCurrency = rule?.price_currency ?? projectCurrency;
   const fxCurrency = rule?.fx_currency ?? projectCurrency;
-  const fxCode = rule?.fx_indicator ?? `${fxCurrency}_${projectCurrency}`;
-  const fxSeries =
-    fxCurrency === projectCurrency
-      ? new Array<number>(n).fill(1)
-      : (input.macro[fxCode] ?? new Array<number>(n).fill(1));
+  const fxPairSeries = Array.from({ length: n }, (_, i) =>
+    fxPairRate(input, fxCurrency, priceCurrency, i),
+  );
 
   const inflatable = rule?.inflatable_amount ?? product.base_price;
   const fxAmount = rule?.fx_amount ?? 0;
@@ -83,16 +96,19 @@ function buildPriceSeries(
   return Array.from({ length: n }, (_, i) => {
     const indexFactor = indexFactors[i] ?? 1;
     // Базовый год — первый год проекта. FX-фактор показывает изменение
-    // курса относительно этого года: 1 + (курс года − курс базы) / курс базы.
-    const baseFx = fxSeries[0] ?? 1;
-    const currentFx = fxSeries[i] ?? baseFx;
+    // курса FX-валюты к валюте цены относительно этого года.
+    const baseFx = fxPairSeries[0] ?? 1;
+    const currentFx = fxPairSeries[i] ?? baseFx;
     const fxFactor = baseFx > 0 ? 1 + (currentFx - baseFx) / baseFx : 1;
-    const gross =
+    const priceToProject = fxRate(input, priceCurrency, i);
+    const grossLocal =
       priceMul *
       (inflatable * indexFactor + fxAmount * fxFactor + fixed);
+    const gross = grossLocal * priceToProject;
     const discountPct = rule?.discounts?.[i] ?? 0;
-    const discountAmount =
+    const discountLocal =
       discountBase * priceMul * (discountPct / 100);
+    const discountAmount = discountLocal * priceToProject;
 
     return {
       gross,
@@ -101,6 +117,8 @@ function buildPriceSeries(
       discountAmount,
       indexFactor,
       fxFactor,
+      baseFxRate: baseFx,
+      currentFxRate: currentFx,
     };
   });
 }
@@ -492,6 +510,8 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
         discountAmount: pricePoint.discountAmount,
         indexFactor: pricePoint.indexFactor,
         fxFactor: pricePoint.fxFactor,
+        baseFxRate: pricePoint.baseFxRate,
+        currentFxRate: pricePoint.currentFxRate,
         revenue: revenueValue,
         materialCostPerUnit,
         materialMarginPerUnit,

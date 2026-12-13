@@ -385,6 +385,7 @@ describe('sample project', () => {
     p1.base_price = 10;
     p1.price_rule = {
       index_indicator: 'CPI',
+      price_currency: 'RUB',
       fx_currency: 'USD',
       inflatable_amount: 4,
       fx_amount: 2,
@@ -404,6 +405,51 @@ describe('sample project', () => {
     expect(y2027.price).toBeCloseTo(gross - 0.5, 4);
   });
 
+  it('converts product price from its price currency to project currency', () => {
+    const custom = structuredClone(input);
+    const p1 = custom.products.find((p) => p.id === 'P1')!;
+    p1.base_price = 5;
+    p1.price_rule = {
+      index_indicator: 'CPI',
+      price_currency: 'USD',
+      fx_currency: 'USD',
+      inflatable_amount: 5,
+      fx_amount: 0,
+      discount_base_amount: 5,
+      discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
+
+    const metric = runModel(custom).productMetrics
+      .find((m) => m.year === 2027)!
+      .products.find((p) => p.productId === 'P1')!;
+
+    expect(metric.grossPrice).toBeCloseTo(5 * 1.04 * 92, 4);
+    expect(metric.price).toBeCloseTo(5 * 1.04 * 92, 4);
+  });
+
+  it('uses separate price and FX currencies for the FX part', () => {
+    const custom = structuredClone(input);
+    const p1 = custom.products.find((p) => p.id === 'P1')!;
+    p1.base_price = 5;
+    p1.price_rule = {
+      index_indicator: 'CPI',
+      price_currency: 'USD',
+      fx_currency: 'EUR',
+      inflatable_amount: 0,
+      fx_amount: 5,
+      discount_base_amount: 5,
+      discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    };
+
+    const metric = runModel(custom).productMetrics
+      .find((m) => m.year === 2027)!
+      .products.find((p) => p.productId === 'P1')!;
+
+    // 5 USD, привязанные к EUR/USD, в 2027 году = 459 RUB.
+    expect(metric.grossPrice).toBeCloseTo(459, 4);
+    expect(metric.price).toBeCloseTo(459, 4);
+  });
+
   it('uses the first-year exchange rate as the price FX base', () => {
     const custom = structuredClone(input);
     custom.macro.USD_RUB = [85, 92, 95, 97, 100, 102, 104, 106, 108, 110];
@@ -412,6 +458,7 @@ describe('sample project', () => {
     p1.price_rule = {
       ...(p1.price_rule ?? {}),
       index_indicator: 'CPI',
+      price_currency: 'RUB',
       fx_currency: 'USD',
       inflatable_amount: 2.5,
       fx_amount: 2.5,

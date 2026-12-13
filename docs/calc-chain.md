@@ -36,31 +36,37 @@ capex[y] = payments[y] * capex_multiplier
 
 ```
 index_factor[y] = Π (1 + index[k] / 100)
-fx_factor[y]    = 1 + (fx_rate[y] − fx_rate[base]) / fx_rate[base]
 
-fixed_amount   = max(0, base_price − inflatable_amount − fx_amount)
-gross_price[y] = price_mul * (
-                   inflatable_amount * index_factor[y]
-                 + fx_amount * fx_factor[y]
-                 + fixed_amount)
+fx_pair[y]  = FX(fx_currency → project, y) / FX(price_currency → project, y)
+fx_factor[y] = 1 + (fx_pair[y] − fx_pair[base]) / fx_pair[base]
 
-discount_amount[y] = price_mul * discount_base_amount * discount_pct[y] / 100
-price[y]           = gross_price[y] - discount_amount[y]
+fixed_amount    = max(0, base_price − inflatable_amount − fx_amount)
+gross_local[y]  = price_mul * (
+                    inflatable_amount * index_factor[y]
+                  + fx_amount * fx_factor[y]
+                  + fixed_amount)
+gross_price[y]  = gross_local[y] * FX(price_currency → project, y)
+
+discount_local[y] = price_mul * discount_base_amount * discount_pct[y] / 100
+discount_amount[y] = discount_local[y] * FX(price_currency → project, y)
+price[y]           = gross_price[y] − discount_amount[y]
 ```
 
+- `price_currency` — валюта базовой цены, абсолютных частей и базы скидки;
+- `fx_currency` — отдельная валюта FX-части;
+- `fx_pair[y]` — курс FX-валюты к валюте цены;
 - `inflatable_amount` — абсолютная индексируемая часть цены;
-- `fx_amount` — абсолютная часть цены, зависящая от курса;
+- `fx_amount` — абсолютная часть цены, зависящая от разницы курсов;
 - `fixed_amount` — остаток базовой цены: `base_price − inflatable_amount −
   fx_amount`, не ниже 0;
-- части задаются в валюте проекта;
 - `discount_base_amount` — абсолютная база, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
-- `fx_rate[y]` — единый курс валюты из вкладки «Макро»;
-- `base` — первый год проекта: FX-фактор считается от разницы курсов
-  базового и расчётного года, отдельная база FX не задаётся;
-- сценарный множитель цены применяется к gross price;
-- если правило не задано: `inflatable_amount = base_price`, `fx_amount = 0`,
-  скидка 0 — поведение совпадает с простой индексацией.
+- курсы берутся из вкладки «Макро»; `base` — первый год проекта;
+- цена и скидка пересчитываются из валюты цены в валюту проекта;
+- сценарный множитель цены применяется до пересчёта в валюту проекта;
+- если правило не задано: `price_currency = project.currency`,
+  `inflatable_amount = base_price`, `fx_amount = 0`, скидка 0 — поведение
+  совпадает с простой индексацией в валюте проекта.
 
 ## 2. Объём
 

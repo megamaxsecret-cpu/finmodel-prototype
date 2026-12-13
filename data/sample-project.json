@@ -49,6 +49,7 @@
       "price_index": "CPI",
       "price_rule": {
         "index_indicator": "CPI",
+        "price_currency": "RUB",
         "fx_currency": "RUB",
         "inflatable_amount": 5,
         "fx_amount": 0,
@@ -78,6 +79,7 @@
       "price_index": "CPI",
       "price_rule": {
         "index_indicator": "CPI",
+        "price_currency": "RUB",
         "fx_currency": "RUB",
         "inflatable_amount": 12,
         "fx_amount": 0,
