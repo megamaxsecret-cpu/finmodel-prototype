@@ -91,13 +91,9 @@ function buildPriceSeries(
   const inflatable = rule?.inflatable_amount ?? product.base_price;
   const fxAmount = rule?.fx_amount ?? 0;
   const baseFxRate = fxPairSeries[0] ?? 1;
-  // FX-часть задана в валюте FX: для базовой цены переводим её
-  // в валюту цены по курсу базового года.
+  // FX-часть задана в валюте FX: переводим её в валюту цены
+  // по курсу базового года только для расчёта изменения.
   const fxAmountInPrice = fxAmount * baseFxRate;
-  const fixed = Math.max(
-    0,
-    product.base_price - inflatable - fxAmountInPrice,
-  );
   const discountBase = rule?.discount_base_amount ?? product.base_price;
 
   return Array.from({ length: n }, (_, i) => {
@@ -110,9 +106,12 @@ function buildPriceSeries(
         ? 1 + (currentFx - baseFxRate) / baseFxRate
         : 1;
     const priceToProject = fxRate(input, priceCurrency, i);
+    const inflationChange = inflatable * (indexFactor - 1);
+    const fxChange = fxAmountInPrice * (fxFactor - 1);
+    // Базовая цена — цена базового года. Части задают только
+    // изменение к ней и не обязаны суммироваться в базовую цену.
     const grossLocal =
-      priceMul *
-      (inflatable * indexFactor + fxAmountInPrice * fxFactor + fixed);
+      priceMul * (product.base_price + inflationChange + fxChange);
     const gross = grossLocal * priceToProject;
     const discountPct = rule?.discounts?.[i] ?? 0;
     const discountLocal =

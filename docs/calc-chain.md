@@ -41,12 +41,11 @@ fx_pair[y]  = FX(fx_currency → project, y) / FX(price_currency → project, y)
 fx_factor[y] = 1 + (fx_pair[y] − fx_pair[base]) / fx_pair[base]
 fx_amount_in_price = fx_amount * fx_pair[base]
 
-fixed_amount    = max(0, base_price − inflatable_amount − fx_amount_in_price)
-gross_local[y]  = price_mul * (
-                    inflatable_amount * index_factor[y]
-                  + fx_amount_in_price * fx_factor[y]
-                  + fixed_amount)
-gross_price[y]  = gross_local[y] * FX(price_currency → project, y)
+inflation_change[y] = inflatable_amount * (index_factor[y] − 1)
+fx_change[y]        = fx_amount_in_price * (fx_factor[y] − 1)
+gross_local[y]      = price_mul * (
+                        base_price + inflation_change[y] + fx_change[y])
+gross_price[y]      = gross_local[y] * FX(price_currency → project, y)
 
 discount_local[y] = price_mul * discount_base_amount * discount_pct[y] / 100
 discount_amount[y] = discount_local[y] * FX(price_currency → project, y)
@@ -56,12 +55,13 @@ price[y]           = gross_price[y] − discount_amount[y]
 - `price_currency` — валюта базовой цены, инфлируемой части и базы скидки;
 - `fx_currency` — отдельная валюта FX-части;
 - `fx_pair[y]` — курс FX-валюты к валюте цены;
-- `inflatable_amount` — абсолютная индексируемая часть цены;
+- `base_price` — цена базового года;
+- `inflatable_amount` — абсолютная часть, задающая изменение от инфляции;
 - `fx_amount` — абсолютная FX-часть **в валюте FX**;
 - `fx_amount_in_price` — FX-часть, пересчитанная в валюту цены по курсу
   базового года;
-- `fixed_amount` — остаток базовой цены: `base_price − inflatable_amount −
-  fx_amount_in_price`, не ниже 0;
+- `inflatable_amount` и `fx_amount` не обязаны суммироваться в `base_price`:
+  они задают только изменение цены в будущих периодах;
 - `discount_base_amount` — абсолютная база, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
 - курсы берутся из вкладки «Макро»; `base` — первый год проекта;

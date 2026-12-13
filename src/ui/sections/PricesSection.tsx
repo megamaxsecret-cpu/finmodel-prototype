@@ -35,18 +35,10 @@ export function PricesSection({ project, update, result }: SectionProps) {
     return product.price_rule;
   };
 
-  const baseFxByProduct = new Map(
-    (result?.productMetrics[0]?.products ?? []).map((metric) => [
-      metric.productId,
-      metric.baseFxRate,
-    ]),
-  );
-
   const ruleRows: GridRow[] = project.products.map((p) => {
     const rule = p.price_rule;
     const inflatable = rule?.inflatable_amount ?? p.base_price;
     const fxAmount = rule?.fx_amount ?? 0;
-    const fxAmountInPrice = fxAmount * (baseFxByProduct.get(p.id) ?? 1);
     const discountBase = rule?.discount_base_amount ?? p.base_price;
     return {
       id: p.id,
@@ -58,10 +50,6 @@ export function PricesSection({ project, update, result }: SectionProps) {
       fx_currency: rule?.fx_currency ?? project.project.currency,
       inflatable_amount: inflatable,
       fx_amount: fxAmount,
-      fixed_amount: Math.max(
-        0,
-        p.base_price - inflatable - fxAmountInPrice,
-      ),
       discount_base_amount: discountBase,
     };
   });
@@ -110,12 +98,6 @@ export function PricesSection({ project, update, result }: SectionProps) {
       editable: true,
       numeric: true,
       width: 150,
-    },
-    {
-      field: 'fixed_amount',
-      header: 'Фикс. часть',
-      numeric: true,
-      width: 120,
     },
     {
       field: 'discount_base_amount',
@@ -193,24 +175,58 @@ export function PricesSection({ project, update, result }: SectionProps) {
 
   const previewProduct =
     project.products.find((p) => p.id === previewId) ?? project.products[0];
+  const previewRule = previewProduct?.price_rule;
+  const previewBasePrice = previewProduct?.base_price ?? 0;
+  const previewInflatable =
+    previewRule?.inflatable_amount ?? previewBasePrice;
+  const previewFxAmount = previewRule?.fx_amount ?? 0;
+  const previewDiscountBase =
+    previewRule?.discount_base_amount ?? previewBasePrice;
   const previewPriceCurrency =
-    previewProduct?.price_rule?.price_currency ?? project.project.currency;
+    previewRule?.price_currency ?? project.project.currency;
   const previewFxCurrency =
-    previewProduct?.price_rule?.fx_currency ?? project.project.currency;
+    previewRule?.fx_currency ?? project.project.currency;
+  const projectCurrency = project.project.currency;
   const fxPairLabel = `${previewFxCurrency}/${previewPriceCurrency}`;
+  const priceMultiplier =
+    project.scenarios?.find(
+      (scenario) => scenario.id === result?.scenarioId,
+    )?.price_multiplier ?? 1;
 
   const previewRows = years.map((year) => {
     const metric = result?.productMetrics
       .find((metricYear) => metricYear.year === year)
       ?.products.find((item) => item.productId === previewProduct?.id);
 
+    const indexFactor = metric?.indexFactor ?? 1;
+    const fxFactor = metric?.fxFactor ?? 1;
+    const baseFxRate = metric?.baseFxRate ?? 1;
+    const currentFxRate = metric?.currentFxRate ?? baseFxRate;
+    const inflationChange = previewInflatable * (indexFactor - 1);
+    const fxAmountInPrice = previewFxAmount * baseFxRate;
+    const fxChange = fxAmountInPrice * (fxFactor - 1);
+    const grossLocal =
+      priceMultiplier *
+      (previewBasePrice + inflationChange + fxChange);
+    const grossPrice = metric?.grossPrice ?? grossLocal;
+    const priceToProject = grossLocal !== 0 ? grossPrice / grossLocal : 1;
+
     return [
       year,
-      metric ? metric.indexFactor.toFixed(4) : '—',
-      metric ? metric.fxFactor.toFixed(4) : '—',
-      metric?.baseFxRate ?? 1,
-      metric?.currentFxRate ?? 1,
-      metric?.grossPrice ?? 0,
+      previewBasePrice,
+      previewInflatable,
+      indexFactor,
+      inflationChange,
+      previewFxAmount,
+      fxFactor,
+      baseFxRate,
+      currentFxRate,
+      fxChange,
+      priceMultiplier,
+      grossLocal,
+      priceToProject,
+      grossPrice,
+      previewDiscountBase,
       `${fmt(metric?.discountPct ?? 0)}%`,
       metric?.discountAmount ?? 0,
       metric?.price ?? 0,
@@ -220,7 +236,7 @@ export function PricesSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Цены и индексация"
-      hint="Цена = инфлируемая часть × индекс + FX-часть в валюте FX × курс + фиксированная часть − скидка. Валюта цены и валюта FX-части задаются отдельно."
+      hint="Цена = базовая цена + изменение инфляции + изменение FX − скидка. Инфлируемая и FX-части задают только изменение к базовой цене."
     >
       <h4 className="subhead">Правило пересмотра</h4>
       <InputGrid
@@ -232,10 +248,11 @@ export function PricesSection({ project, update, result }: SectionProps) {
       <p className="muted small">
         Валюта цены определяет, в какой валюте заданы базовая цена,
         инфлируемая часть и база скидки. FX-часть задаётся в валюте FX и
-        пересчитывается в валюту цены по курсу базового года. Фиксированная
-        часть = базовая цена − инфлируемая часть − FX-часть в валюте цены;
-        если сумма частей больше базовой цены, она равна 0. Итоговая цена
-        пересчитывается в валюту проекта. Сумма скидки = база скидки ×
+        пересчитывается в валюту цены по курсу базового года. Базовая цена —
+        цена базового года; инфлируемая и FX-части не суммируются в неё,
+        а задают изменение: цена = базовая цена + инфлируемая часть ×
+        (индекс − 1) + FX-часть в валюте цены × (FX-фактор − 1). Итоговая
+        цена пересчитывается в валюту проекта. Сумма скидки = база скидки ×
         процент скидки. FX-фактор = 1 + (курс FX/цены года − курс FX/цены
         базового года) / курс FX/цены базового года; базовый год — первый
         год проекта. Курсы задаются во вкладке «Макро».
@@ -272,14 +289,23 @@ export function PricesSection({ project, update, result }: SectionProps) {
       <ReadOnlyTable
         headers={[
           'Год',
+          `Базовая цена, ${previewPriceCurrency}`,
+          `Инфл. часть, ${previewPriceCurrency}`,
           'Индекс-фактор',
+          `Изменение инфляции, ${previewPriceCurrency}`,
+          `FX-часть, ${previewFxCurrency}`,
           'FX-фактор',
           `Курс ${fxPairLabel}, база`,
           `Курс ${fxPairLabel}, год`,
-          'Цена брутто',
+          `Изменение FX, ${previewPriceCurrency}`,
+          'Множитель сценария',
+          `Цена в ${previewPriceCurrency}`,
+          `Курс ${previewPriceCurrency}/${projectCurrency}`,
+          `Цена брутто, ${projectCurrency}`,
+          `База скидки, ${previewPriceCurrency}`,
           'Скидка, %',
-          'Сумма скидки',
-          'Цена нетто',
+          `Сумма скидки, ${projectCurrency}`,
+          `Цена нетто, ${projectCurrency}`,
         ]}
         rows={previewRows}
         formats={[
@@ -292,8 +318,24 @@ export function PricesSection({ project, update, result }: SectionProps) {
           'number',
           'number',
           'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
         ]}
       />
+      <p className="muted small">
+        Базовая цена — цена базового года. Инфлируемая и FX-части задают
+        только изменение: цена до множителя = базовая цена + изменение
+        инфляции + изменение FX. Сумма частей не обязана равняться базовой
+        цене. Затем применяется множитель сценария и пересчёт в валюту
+        проекта. Скидка считается от базы скидки с тем же множителем.
+      </p>
     </SectionShell>
   );
 }

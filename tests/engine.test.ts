@@ -398,7 +398,7 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    const gross = 4 * 1.04 + 0.02 * 92 + 4.2;
+    const gross = 10 + 4 * 0.04 + 0.02 * 90 * (92 / 90 - 1);
     expect(y2027.grossPrice).toBeCloseTo(gross, 4);
     expect(y2027.discountPct).toBeCloseTo(10, 4);
     expect(y2027.discountAmount).toBeCloseTo(0.5, 4);
@@ -445,9 +445,11 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    // FX-часть 5 EUR по курсу 2027 года 102 RUB/EUR = 510 RUB.
-    expect(metric.grossPrice).toBeCloseTo(510, 4);
-    expect(metric.price).toBeCloseTo(510, 4);
+    const basePair = 100 / 90;
+    const currentPair = 102 / 92;
+    const gross = (5 + 5 * (currentPair - basePair)) * 92;
+    expect(metric.grossPrice).toBeCloseTo(gross, 4);
+    expect(metric.price).toBeCloseTo(gross, 4);
   });
 
   it('uses the first-year exchange rate as the price FX base', () => {
@@ -471,12 +473,9 @@ describe('sample project', () => {
       .products.find((p) => p.productId === 'P1')!;
 
     const fxFactor = 1 + (92 - 85) / 85;
-    const fixed = 5 - 2.5 - 0.025 * 85;
+    const gross = 5 + 2.5 * 0.04 + 0.025 * 85 * (fxFactor - 1);
     expect(metric.fxFactor).toBeCloseTo(fxFactor, 4);
-    expect(metric.grossPrice).toBeCloseTo(
-      2.5 * 1.04 + 0.025 * 92 + fixed,
-      4,
-    );
+    expect(metric.grossPrice).toBeCloseTo(gross, 4);
   });
 
   it('produces a balanced balance sheet every year', () => {
