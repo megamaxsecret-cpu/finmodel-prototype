@@ -390,7 +390,11 @@ function Workspace({
               result={result}
             />
           ) : tab === 'master' ? (
-            <MasterDataPanel />
+            <MasterDataPanel
+              project={project}
+              update={update}
+              result={result}
+            />
           ) : (
             <TechnicalPanel />
           )}

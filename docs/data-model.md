@@ -216,7 +216,7 @@ index_indicator_id, allocation_driver, notes`
 формируются движком автоматически; в `overhead` хранятся только ручные
 статьи.
 
-**`machine_hours`** (ручной ввод, когда routing не используется):
+**`machine_hours`** (ручной ввод в «Мастер-данных», когда routing не используется):
 `id, equipment, power_kw, base_hours, tariff, index_indicator,
 maintenance, repair, auxiliary, depreciation, building, other, indexes` —
 базовый год и индексация. `base_hours` питают драйвер `per_machine_hour`,
