@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { collapsedByDefault } from './hierarchy';
 
 export interface SummaryNode {
   id: string;
@@ -24,7 +25,9 @@ export function SummaryTable({
   years: number[];
   nodes: SummaryNode[];
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
+    collapsedByDefault(nodes),
+  );
 
   const toggle = (id: string) =>
     setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));

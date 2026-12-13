@@ -5,6 +5,7 @@ import type {
   OverheadCategory,
   SgaCategory,
 } from '../types';
+import { collapsedByDefault } from './hierarchy';
 import { OVERHEAD_CATEGORIES } from '../overheadCategories';
 import {
   SGA_CATEGORIES,
@@ -507,7 +508,9 @@ function PnlTable({
   years: number[];
   nodes: PlNode[];
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
+    collapsedByDefault(nodes),
+  );
 
   const toggle = (id: string) =>
     setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
