@@ -82,15 +82,19 @@ export function MaterialsSection({ project, update }: SectionProps) {
   ];
 
   const bomList = project.bom[bomProduct] ?? [];
-  const bomRows: GridRow[] = bomList.map((b, index) => ({
-    id: `${bomProduct}|${index}`,
-    material: b.material,
-    uom: project.materials.find((m) => m.id === b.material)?.uom ?? '',
-    category: project.materials.find((m) => m.id === b.material)?.category ?? '',
-    qty: b.qty,
-    scrap_pct: b.scrap_pct,
-    __delete: 'Удалить',
-  }));
+  const bomRows: GridRow[] = bomList.map((b, index) => {
+    const material = project.materials.find((m) => m.id === b.material);
+    return {
+      id: `${bomProduct}|${index}`,
+      material: b.material,
+      material_name: material?.name ?? '',
+      uom: material?.uom ?? '',
+      category: material?.category ?? '',
+      qty: b.qty,
+      scrap_pct: b.scrap_pct,
+      __delete: 'Удалить',
+    };
+  });
 
   const bomColumns: GridColumn[] = [
     {
@@ -100,6 +104,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
       options: materialIds,
       width: 150,
     },
+    { field: 'material_name', header: 'Название материала', width: 190 },
     { field: 'uom', header: 'UoM', width: 70 },
     { field: 'category', header: 'Категория', width: 180 },
     { field: 'qty', header: 'Кол-во на ед.', editable: true, numeric: true, width: 140 },
