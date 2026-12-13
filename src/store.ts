@@ -104,6 +104,7 @@ export function createBlankProjectRecord(
   data.bom = {};
   data.routing = [];
   data.tech_process_documents = [];
+  data.price_documents = [];
   data.machine_hours = [];
   data.payroll = { direct: [], indirect: [], sga: [] };
   data.overhead = [];
@@ -130,6 +131,14 @@ function stripDocumentContent(data: SampleProject): SampleProject {
       size: doc.size,
       type: doc.type,
       uploaded_at: doc.uploaded_at,
+    })),
+    price_documents: (data.price_documents ?? []).map((doc) => ({
+      id: doc.id,
+      name: doc.name,
+      size: doc.size,
+      type: doc.type,
+      uploaded_at: doc.uploaded_at,
+      document_type: doc.document_type,
     })),
   };
 }

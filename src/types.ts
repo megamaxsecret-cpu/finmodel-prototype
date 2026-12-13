@@ -87,6 +87,10 @@ export interface TechProcessDocument {
   data_url?: string;
 }
 
+export interface PriceDocument extends TechProcessDocument {
+  document_type: string;
+}
+
 export interface PriceRule {
   index_indicator?: string;
   price_currency: string;
@@ -328,6 +332,7 @@ export interface SampleProject {
   bom: Record<string, BomItem[]>;
   routing?: RoutingItem[];
   tech_process_documents?: TechProcessDocument[];
+  price_documents?: PriceDocument[];
   payroll: {
     direct: PayrollRole[];
     indirect: PayrollRole[];

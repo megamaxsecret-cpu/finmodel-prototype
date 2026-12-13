@@ -1,10 +1,56 @@
-import { useState } from 'react';
-import type { PriceRule, Product } from '../../types';
+import { useState, type ChangeEvent } from 'react';
+import type { PriceDocument, PriceRule, Product } from '../../types';
+import { PRICE_DOCUMENT_TYPES } from '../../priceDocumentTypes';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { fmt, yearsOf } from '../utils';
 
 const CURRENCY_OPTIONS = ['RUB', 'USD', 'EUR', 'CNY'];
+
+function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
+  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / 1024 ** index;
+  return `${index === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${
+    units[index]
+  }`;
+}
+
+function readPriceFile(
+  file: File,
+  documentType: string,
+): Promise<PriceDocument> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve({
+        id:
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        uploaded_at: new Date().toISOString(),
+        document_type: documentType,
+        data_url: typeof reader.result === 'string' ? reader.result : undefined,
+      });
+    reader.onerror = () =>
+      resolve({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: file.name,
+        size: file.size,
+        type: file.type || 'application/octet-stream',
+        uploaded_at: new Date().toISOString(),
+        document_type: documentType,
+      });
+    reader.readAsDataURL(file);
+  });
+}
 
 export function PricesSection({ project, update, result }: SectionProps) {
   const years = yearsOf(project);
@@ -12,6 +58,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
     new Set([project.project.currency, ...CURRENCY_OPTIONS]),
   );
   const [previewId, setPreviewId] = useState(project.products[0]?.id ?? '');
+  const [documentType, setDocumentType] = useState<string>(
+    PRICE_DOCUMENT_TYPES[0],
+  );
 
   const ensureRule = (product: Product): PriceRule => {
     if (!product.price_rule) {
@@ -193,6 +242,40 @@ export function PricesSection({ project, update, result }: SectionProps) {
       (scenario) => scenario.id === result?.scenarioId,
     )?.price_multiplier ?? 1;
 
+  const documents = project.price_documents ?? [];
+
+  const onDocumentsSelected = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
+
+    const uploaded = await Promise.all(
+      files.map((file) => readPriceFile(file, documentType)),
+    );
+    update((p) => {
+      p.price_documents = [...(p.price_documents ?? []), ...uploaded];
+    });
+    event.target.value = '';
+  };
+
+  const removeDocument = (id: string) => {
+    update((p) => {
+      p.price_documents = (p.price_documents ?? []).filter(
+        (document) => document.id !== id,
+      );
+    });
+  };
+
+  const changeDocumentType = (id: string, type: string) => {
+    update((p) => {
+      const document = (p.price_documents ?? []).find(
+        (item) => item.id === id,
+      );
+      if (document) document.document_type = type;
+    });
+  };
+
   const previewRows = years.map((year) => {
     const metric = result?.productMetrics
       .find((metricYear) => metricYear.year === year)
@@ -336,6 +419,77 @@ export function PricesSection({ project, update, result }: SectionProps) {
         цене. Затем применяется множитель сценария и пересчёт в валюту
         проекта. Скидка считается от базы скидки с тем же множителем.
       </p>
+
+      <div className="documents-block">
+        <div className="documents-head">
+          <label className="documents-label" htmlFor="price-documents">
+            Документы по ценам
+          </label>
+          <span className="muted small">
+            Любой формат · тип документа выбирается из справочника
+          </span>
+        </div>
+
+        <div className="toolbar">
+          <label className="inline-field">
+            Тип документа:
+            <select
+              value={documentType}
+              onChange={(event) => setDocumentType(event.target.value)}
+            >
+              {PRICE_DOCUMENT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            id="price-documents"
+            type="file"
+            multiple
+            onChange={onDocumentsSelected}
+          />
+        </div>
+
+        {documents.length > 0 && (
+          <ul className="document-list">
+            {documents.map((document) => (
+              <li key={document.id}>
+                <select
+                  value={document.document_type}
+                  onChange={(event) =>
+                    changeDocumentType(document.id, event.target.value)
+                  }
+                  aria-label="Тип документа"
+                >
+                  {PRICE_DOCUMENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                {document.data_url ? (
+                  <a href={document.data_url} download={document.name}>
+                    {document.name}
+                  </a>
+                ) : (
+                  <span>{document.name}</span>
+                )}
+                <span className="doc-size">
+                  {formatFileSize(document.size)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDocument(document.id)}
+                >
+                  Удалить
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </SectionShell>
   );
 }
