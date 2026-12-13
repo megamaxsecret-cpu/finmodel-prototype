@@ -321,9 +321,9 @@ export function MacroSection({ project, update }: SectionProps) {
 }
 
 const PAYROLL_GROUPS = [
-  { id: 'direct', label: 'Прямой' },
-  { id: 'indirect', label: 'Косвенный' },
-  { id: 'sga', label: 'АУП' },
+  { id: 'direct', label: 'Прямые' },
+  { id: 'indirect', label: 'Производственные накладные' },
+  { id: 'sga', label: 'Коммерческие и административные' },
 ] as const;
 
 type PayrollGroupId = (typeof PAYROLL_GROUPS)[number]['id'];
@@ -375,7 +375,7 @@ export function PersonnelSection({ project, update }: SectionProps) {
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
     ...(filter === 'all'
-      ? [{ field: 'group_label', header: 'Группа', width: 120 }]
+      ? [{ field: 'group_label', header: 'Группа', width: 220 }]
       : []),
     { field: 'role', header: 'Роль', editable: true, width: 190 },
     {
@@ -494,7 +494,7 @@ export function PersonnelSection({ project, update }: SectionProps) {
   return (
     <SectionShell
       title="Персонал"
-      hint="Численность по годам, оклад в месяц (тыс. руб.), страховые взносы и распределение — по каждой роли."
+      hint="Группы соответствуют трём категориям затрат: прямые, производственные накладные, коммерческие и административные. Численность по годам, оклад в месяц (тыс. руб.), страховые взносы и распределение — по каждой роли."
     >
       <div className="toolbar">
         <label className="inline-field">
