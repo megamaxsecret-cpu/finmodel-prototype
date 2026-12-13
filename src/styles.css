@@ -758,6 +758,21 @@ td.indent {
   margin-right: 6px;
 }
 
+.summary-table {
+  table-layout: fixed;
+}
+
+.summary-table th,
+.summary-table td {
+  vertical-align: top;
+}
+
+.summary-table th:first-child,
+.summary-table td:first-child {
+  white-space: normal;
+  line-height: 1.35;
+}
+
 .method-wrap table {
   table-layout: fixed;
 }

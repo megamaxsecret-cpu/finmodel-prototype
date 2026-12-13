@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { OverheadCategory, OverheadItem } from '../../types';
 import { OVERHEAD_CATEGORIES } from '../../overheadCategories';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import { SummaryTable, type SummaryNode } from '../SummaryTable';
 import { yearsOf } from '../utils';
 import { SectionShell, type SectionProps } from './common';
 
@@ -86,43 +87,33 @@ export function OverheadSection({ project, update, result }: SectionProps) {
       otherTotalValues[index],
   );
 
-  const indent = (level: number) => '\u00A0\u00A0'.repeat(level);
-
-  const makeRow = (id: string, name: string, values: number[]): GridRow => {
-    const row: GridRow = {
-      id,
-      name,
-      total: values.reduce((sum, value) => sum + value, 0),
-    };
-    years.forEach((year, index) => {
-      row[`y${year}`] = values[index] ?? 0;
-    });
-    return row;
-  };
-
-  const summaryRows: GridRow[] = [
-    makeRow('labor', 'Оплата труда, вкл. налоги', laborValues),
-    makeRow('depreciation', 'Амортизация', depreciationValues),
-    makeRow('other-total', 'Прочие ПНР, вкл.', otherTotalValues),
-    ...OVERHEAD_CATEGORIES.map((category) =>
-      makeRow(
-        `cat-${category.key}`,
-        `${indent(1)}${category.label}`,
-        categoryValues.get(category.key) ?? [],
-      ),
-    ),
-    makeRow('total', 'Итого ПНР', totalValues),
-  ];
-
-  const summaryColumns: GridColumn[] = [
-    { field: 'name', header: 'Статья', width: 330 },
-    ...years.map((year) => ({
-      field: `y${year}`,
-      header: String(year),
-      numeric: true,
-      width: 110,
-    })),
-    { field: 'total', header: 'Итого', numeric: true, width: 130 },
+  const summaryNodes: SummaryNode[] = [
+    {
+      id: 'labor',
+      label: 'Оплата труда, вкл. налоги',
+      values: laborValues,
+    },
+    {
+      id: 'depreciation',
+      label: 'Амортизация',
+      values: depreciationValues,
+    },
+    {
+      id: 'other-total',
+      label: 'Прочие ПНР, вкл.',
+      values: otherTotalValues,
+      children: OVERHEAD_CATEGORIES.map((category) => ({
+        id: `cat-${category.key}`,
+        label: category.label,
+        values: categoryValues.get(category.key) ?? [],
+      })),
+    },
+    {
+      id: 'total',
+      label: 'Итого ПНР',
+      values: totalValues,
+      bold: true,
+    },
   ];
 
   const rows: GridRow[] = items.map((item, index) => ({
@@ -227,12 +218,7 @@ export function OverheadSection({ project, update, result }: SectionProps) {
       hint="Структура ПНР: оплата труда, амортизация и прочие ПНР по категориям. Расчётные статьи формируются из техпроцесса и машино-часов, остальные вводятся вручную."
     >
       <h4 className="subhead">Структура ПНР по годам, тыс. руб.</h4>
-      <InputGrid
-        rows={summaryRows}
-        columns={summaryColumns}
-        onCellChange={() => {}}
-        autoHeight
-      />
+      <SummaryTable years={years} nodes={summaryNodes} />
 
       <h4 className="subhead">Методика расчётных статей</h4>
       <div className="table-scroll method-wrap">

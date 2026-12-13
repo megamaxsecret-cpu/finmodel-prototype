@@ -6,6 +6,7 @@ import {
   SGA_TOP_CATEGORIES,
 } from '../../sgaCategories';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
+import { SummaryTable, type SummaryNode } from '../SummaryTable';
 import { yearsOf } from '../utils';
 import { SectionShell, type SectionProps } from './common';
 
@@ -14,7 +15,6 @@ const CATEGORY_OPTIONS = SGA_CATEGORIES.map((category) => category.label);
 
 export function SgaSection({ project, update, result }: SectionProps) {
   const years = yearsOf(project);
-  const [view, setView] = useState<'structure' | 'manual'>('structure');
   const [selectedId, setSelectedId] = useState('');
   const resultRows = result?.rows ?? [];
   const breakdown = result?.sgaBreakdown ?? [];
@@ -56,18 +56,6 @@ export function SgaSection({ project, update, result }: SectionProps) {
       otherValues[index],
   );
 
-  const makeRow = (id: string, name: string, values: number[]): GridRow => {
-    const row: GridRow = {
-      id,
-      name,
-      total: values.reduce((sum, value) => sum + value, 0),
-    };
-    years.forEach((year, index) => {
-      row[`y${year}`] = values[index] ?? 0;
-    });
-    return row;
-  };
-
   const marketingValues = (categoryValues.get('marketing') ?? []).map(
     (value, index) =>
       value +
@@ -78,67 +66,103 @@ export function SgaSection({ project, update, result }: SectionProps) {
       ),
   );
 
-  const categoryRows: GridRow[] = [];
-  for (const category of SGA_TOP_CATEGORIES) {
+  const categoryNodes: SummaryNode[] = SGA_TOP_CATEGORIES.map((category) => {
     if (category.key === 'marketing') {
-      categoryRows.push(
-        makeRow('sga-cat-marketing', '— Маркетинговые услуги', marketingValues),
-      );
-      for (const child of SGA_MARKETING_CHILDREN) {
-        categoryRows.push(
-          makeRow(
-            `sga-cat-${child.key}`,
-            `—— ${child.label}`,
-            categoryValues.get(child.key) ?? [],
-          ),
-        );
-      }
-    } else {
-      categoryRows.push(
-        makeRow(
-          `sga-cat-${category.key}`,
-          `— ${category.label}`,
-          categoryValues.get(category.key) ?? [],
-        ),
-      );
+      return {
+        id: 'sga-cat-marketing',
+        label: 'Маркетинговые услуги',
+        values: marketingValues,
+        children: SGA_MARKETING_CHILDREN.map((child) => ({
+          id: `sga-cat-${child.key}`,
+          label: child.label,
+          values: categoryValues.get(child.key) ?? [],
+        })),
+      };
     }
-  }
+    return {
+      id: `sga-cat-${category.key}`,
+      label: category.label,
+      values: categoryValues.get(category.key) ?? [],
+    };
+  });
 
-  const summaryRows: GridRow[] = [
-    makeRow('sga-labor', 'Оплата труда, вкл. налоги', laborValues),
-    makeRow('sga-payroll', '— ФОТ', payrollValues),
-    makeRow('sga-worked', '—— Оплата за отработанное время', payrollValues),
-    makeRow('sga-incentives', '—— Поощрительные выплаты', zeros),
-    makeRow('sga-vacation', '—— Оплата отпусков', zeros),
-    makeRow('sga-vacation-reserve', '—— Резерв на отпуска', zeros),
-    makeRow(
-      'sga-nonworked',
-      '—— Оплата за неотработанное время (кроме отпусков)',
-      zeros,
-    ),
-    makeRow('sga-other-accruals', '—— Прочие виды начислений', zeros),
-    makeRow(
-      'sga-bonus-reserve',
-      '— Резерв на премию по итогам года с ЕСН',
-      zeros,
-    ),
-    makeRow('sga-social', '— Страховые взносы', socialValues),
-    makeRow('sga-other-personnel', '— Прочие расходы на персонал', zeros),
-    makeRow('sga-depreciation', 'Амортизация', depreciationValues),
-    makeRow('sga-other', 'Прочие, вкл.', otherValues),
-    ...categoryRows,
-    makeRow('sga-total', 'Итого SG&A', totalValues),
-  ];
-
-  const summaryColumns: GridColumn[] = [
-    { field: 'name', header: 'Статья', width: 380 },
-    ...years.map((year) => ({
-      field: `y${year}`,
-      header: String(year),
-      numeric: true,
-      width: 110,
-    })),
-    { field: 'total', header: 'Итого', numeric: true, width: 130 },
+  const summaryNodes: SummaryNode[] = [
+    {
+      id: 'sga-labor',
+      label: 'Оплата труда, вкл. налоги',
+      values: laborValues,
+      children: [
+        {
+          id: 'sga-payroll',
+          label: 'ФОТ',
+          values: payrollValues,
+          children: [
+            {
+              id: 'sga-worked',
+              label: 'Оплата за отработанное время',
+              values: payrollValues,
+            },
+            {
+              id: 'sga-incentives',
+              label: 'Поощрительные выплаты',
+              values: zeros,
+            },
+            {
+              id: 'sga-vacation',
+              label: 'Оплата отпусков',
+              values: zeros,
+            },
+            {
+              id: 'sga-vacation-reserve',
+              label: 'Резерв на отпуска',
+              values: zeros,
+            },
+            {
+              id: 'sga-nonworked',
+              label: 'Оплата за неотработанное время (кроме отпусков)',
+              values: zeros,
+            },
+            {
+              id: 'sga-other-accruals',
+              label: 'Прочие виды начислений',
+              values: zeros,
+            },
+          ],
+        },
+        {
+          id: 'sga-bonus-reserve',
+          label: 'Резерв на премию по итогам года с ЕСН',
+          values: zeros,
+        },
+        {
+          id: 'sga-social',
+          label: 'Страховые взносы',
+          values: socialValues,
+        },
+        {
+          id: 'sga-other-personnel',
+          label: 'Прочие расходы на персонал',
+          values: zeros,
+        },
+      ],
+    },
+    {
+      id: 'sga-depreciation',
+      label: 'Амортизация',
+      values: depreciationValues,
+    },
+    {
+      id: 'sga-other',
+      label: 'Прочие, вкл.',
+      values: otherValues,
+      children: categoryNodes,
+    },
+    {
+      id: 'sga-total',
+      label: 'Итого SG&A',
+      values: totalValues,
+      bold: true,
+    },
   ];
 
   const rows: GridRow[] = visibleItems.map(({ item, index }) => ({
@@ -243,86 +267,59 @@ export function SgaSection({ project, update, result }: SectionProps) {
       title="Коммерческие и административные"
       hint="Структура SG&A по годам: оплата труда, амортизация и прочие расходы по категориям. Ручные статьи вводятся с категорией и драйвером."
     >
-      <div className="subtabs">
+      <h4 className="subhead">Структура SG&A по годам, тыс. руб.</h4>
+      <SummaryTable years={years} nodes={summaryNodes} />
+      <p className="muted small">
+        Оплата труда и взносы ведутся в разделе «Персонал», категория
+        «Коммерческие и административные». Детализация ФОТ пока справочная:
+        базовая оплата отнесена на «Оплата за отработанное время», остальные
+        компоненты равны 0.
+      </p>
+      <p className="muted small">
+        Амортизация — из CAPEX (НМА и прочие группы). В P&L она показывается
+        справочно и вычитается отдельной строкой после EBITDA. Прочие расходы —
+        ручные статьи с драйверами из таблицы ниже.
+      </p>
+      <p className="muted small">
+        Транспортные расходы учитываются в прямой себестоимости P&L и в этой
+        структуре не дублируются.
+      </p>
+
+      <h4 className="subhead">Ручные статьи</h4>
+      <div className="toolbar">
+        <button onClick={addItem}>Добавить статью</button>
         <button
-          type="button"
-          className={view === 'structure' ? 'active' : ''}
-          onClick={() => setView('structure')}
+          onClick={() => duplicateItem(selected ? selectedId : '')}
+          disabled={!selected}
         >
-          Структура SG&A
+          Дублировать выбранную
         </button>
         <button
-          type="button"
-          className={view === 'manual' ? 'active' : ''}
-          onClick={() => setView('manual')}
+          onClick={() => deleteItem(selected ? selectedId : '')}
+          disabled={!selected}
         >
-          Ручные статьи
+          Удалить выбранную
         </button>
       </div>
 
-      {view === 'structure' ? (
-        <>
-          <InputGrid
-            rows={summaryRows}
-            columns={summaryColumns}
-            onCellChange={() => {}}
-            autoHeight
-          />
-          <p className="muted small">
-            Оплата труда и взносы ведутся в разделе «Персонал», категория
-            «Коммерческие и административные».
-            Детализация ФОТ пока справочная: базовая оплата отнесена на
-            «Оплата за отработанное время», остальные компоненты равны 0.
-          </p>
-          <p className="muted small">
-            Амортизация — из CAPEX (НМА и прочие группы). В P&L она
-            показывается справочно и вычитается отдельной строкой после
-            EBITDA. Прочие расходы — ручные статьи с драйверами из вкладки
-            «Ручные статьи».
-          </p>
-          <p className="muted small">
-            Транспортные расходы учитываются в прямой себестоимости P&L и в
-            этой структуре не дублируются.
-          </p>
-        </>
-      ) : (
-        <>
-          <div className="toolbar">
-            <button onClick={addItem}>Добавить статью</button>
-            <button
-              onClick={() => duplicateItem(selected ? selectedId : '')}
-              disabled={!selected}
-            >
-              Дублировать выбранную
-            </button>
-            <button
-              onClick={() => deleteItem(selected ? selectedId : '')}
-              disabled={!selected}
-            >
-              Удалить выбранную
-            </button>
-          </div>
+      <InputGrid
+        rows={rows}
+        columns={columns}
+        onCellChange={onChange}
+        onCellClicked={onClick}
+        height={300}
+      />
 
-          <InputGrid
-            rows={rows}
-            columns={columns}
-            onCellChange={onChange}
-            onCellClicked={onClick}
-            height={300}
-          />
-
-          <p className="muted small">
-            Драйверы: <code>fixed</code> — фиксированная сумма;{' '}
-            <code>pct_revenue</code> — % от выручки;{' '}
-            <code>per_unit</code> — на единицу продукции. Категория определяет
-            строку в структуре SG&A.
-          </p>
-          <p className="muted small">
-            Транспортные расходы в этой таблице не показываются — они в прямой
-            себестоимости P&L.
-          </p>
-        </>
-      )}
+      <p className="muted small">
+        Драйверы: <code>fixed</code> — фиксированная сумма;{' '}
+        <code>pct_revenue</code> — % от выручки;{' '}
+        <code>per_unit</code> — на единицу продукции. Категория определяет
+        строку в структуре SG&A.
+      </p>
+      <p className="muted small">
+        Транспортные расходы в этой таблице не показываются — они в прямой
+        себестоимости P&L.
+      </p>
     </SectionShell>
   );
 }
