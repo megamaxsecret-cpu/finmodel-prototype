@@ -183,6 +183,45 @@ describe('sample project', () => {
     ).toBe('it');
   });
 
+  it('adds per-employee personnel overhead to SG&A', () => {
+    const overheadInput = structuredClone(input);
+    overheadInput.personnel_overhead = {
+      incentives: 10,
+      vacation: 2,
+      vacation_reserve: 1,
+      non_worked: 1,
+      other_accruals: 1,
+      bonus_reserve: 20,
+      social_override: 0,
+      other: 5,
+      index_indicator: 'WAGE_INDEX',
+    };
+
+    const overheadResult = runModel(overheadInput);
+    const row = overheadResult.rows[0];
+    const base = result.rows[0];
+
+    // 2026 SGA headcount = 6 commercial + 9 admin = 15
+    expect(row.sgaIncentives).toBeCloseTo(150, 6);
+    expect(row.sgaFot).toBeCloseTo(base.sgaPayrollBase + 225, 6);
+    expect(row.sgaBonusReserve).toBeCloseTo(300, 6);
+    expect(row.sgaOtherPersonnel).toBeCloseTo(75, 6);
+    expect(row.sgaSocial).toBeCloseTo(base.sgaSocial, 6);
+    expect(row.sgaPersonnel).toBeCloseTo(
+      row.sgaFot + row.sgaBonusReserve + row.sgaSocial + row.sgaOtherPersonnel,
+      6,
+    );
+
+    overheadInput.personnel_overhead.social_override = 500;
+    const overrideResult = runModel(overheadInput);
+    const overrideRow = overrideResult.rows[0];
+    expect(overrideRow.sgaSocial).toBeCloseTo(7500, 6);
+    expect(overrideRow.sgaPersonnel - row.sgaPersonnel).toBeCloseTo(
+      7500 - base.sgaSocial,
+      6,
+    );
+  });
+
   it('splits overhead into calculated and manual components', () => {
     const keys = result.overheadBreakdown.map((component) => component.key);
     expect(keys).toContain('electricity');

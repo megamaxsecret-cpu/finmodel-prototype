@@ -189,6 +189,10 @@ department_id, year, scenario, headcount, fte, location, start_year`
 **`payroll`**: `role_id, monthly_salary, currency, index_indicator_id,
 social_rate_pct, bonus_pct, months_per_year, notes`
 
+**`personnel_overhead`**: `incentives, vacation, vacation_reserve,
+non_worked, other_accruals, bonus_reserve, social_override, other,
+index_indicator` — суммы на одного сотрудника в базовом году.
+
 **`allocation_rule`**: `cost_center_id, project_id, allocation_pct,
 driver (headcount/revenue/time/machine_hours), year_from, year_to`
 

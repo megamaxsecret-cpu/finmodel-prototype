@@ -41,10 +41,27 @@ export function SgaSection({ project, update, result }: SectionProps) {
 
   const series = (values: number[]) =>
     years.map((_, index) => values[index] ?? 0);
-  const zeros = years.map(() => 0);
   const laborValues = series(resultRows.map((row) => row.sgaPersonnel));
   const payrollValues = series(resultRows.map((row) => row.sgaPayrollBase));
+  const fotValues = series(resultRows.map((row) => row.sgaFot));
+  const incentivesValues = series(
+    resultRows.map((row) => row.sgaIncentives),
+  );
+  const vacationValues = series(resultRows.map((row) => row.sgaVacation));
+  const vacationReserveValues = series(
+    resultRows.map((row) => row.sgaVacationReserve),
+  );
+  const nonWorkedValues = series(resultRows.map((row) => row.sgaNonWorked));
+  const otherAccrualsValues = series(
+    resultRows.map((row) => row.sgaOtherAccruals),
+  );
   const socialValues = series(resultRows.map((row) => row.sgaSocial));
+  const bonusReserveValues = series(
+    resultRows.map((row) => row.sgaBonusReserve),
+  );
+  const otherPersonnelValues = series(
+    resultRows.map((row) => row.sgaOtherPersonnel),
+  );
   const depreciationValues = series(
     resultRows.map((row) => row.sgaDepreciation),
   );
@@ -95,7 +112,7 @@ export function SgaSection({ project, update, result }: SectionProps) {
         {
           id: 'sga-payroll',
           label: 'ФОТ',
-          values: payrollValues,
+          values: fotValues,
           children: [
             {
               id: 'sga-worked',
@@ -105,34 +122,34 @@ export function SgaSection({ project, update, result }: SectionProps) {
             {
               id: 'sga-incentives',
               label: 'Поощрительные выплаты',
-              values: zeros,
+              values: incentivesValues,
             },
             {
               id: 'sga-vacation',
               label: 'Оплата отпусков',
-              values: zeros,
+              values: vacationValues,
             },
             {
               id: 'sga-vacation-reserve',
               label: 'Резерв на отпуска',
-              values: zeros,
+              values: vacationReserveValues,
             },
             {
               id: 'sga-nonworked',
               label: 'Оплата за неотработанное время (кроме отпусков)',
-              values: zeros,
+              values: nonWorkedValues,
             },
             {
               id: 'sga-other-accruals',
               label: 'Прочие виды начислений',
-              values: zeros,
+              values: otherAccrualsValues,
             },
           ],
         },
         {
           id: 'sga-bonus-reserve',
           label: 'Резерв на премию по итогам года с ЕСН',
-          values: zeros,
+          values: bonusReserveValues,
         },
         {
           id: 'sga-social',
@@ -142,7 +159,7 @@ export function SgaSection({ project, update, result }: SectionProps) {
         {
           id: 'sga-other-personnel',
           label: 'Прочие расходы на персонал',
-          values: zeros,
+          values: otherPersonnelValues,
         },
       ],
     },
@@ -270,10 +287,11 @@ export function SgaSection({ project, update, result }: SectionProps) {
       <h4 className="subhead">Структура SG&A по годам, тыс. руб.</h4>
       <SummaryTable years={years} nodes={summaryNodes} />
       <p className="muted small">
-        Оплата труда и взносы ведутся в разделе «Персонал», категория
-        «Коммерческие и административные». Детализация ФОТ пока справочная:
-        базовая оплата отнесена на «Оплата за отработанное время», остальные
-        компоненты равны 0.
+        Оплата труда и накладные расходы на персонал ведутся в разделе
+        «Персонал», категория «Коммерческие и административные», на одного
+        сотрудника. Базовая оплата за отработанное время рассчитывается по
+        ролям; остальные компоненты вводятся в таблице «Накладные расходы на
+        персонал».
       </p>
       <p className="muted small">
         Амортизация — из CAPEX (НМА и прочие группы). В P&L она показывается

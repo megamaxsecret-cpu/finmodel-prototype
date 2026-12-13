@@ -143,6 +143,19 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 function migrateProject(project: SampleProject): void {
+  project.personnel_overhead = {
+    incentives: project.personnel_overhead?.incentives ?? 0,
+    vacation: project.personnel_overhead?.vacation ?? 0,
+    vacation_reserve: project.personnel_overhead?.vacation_reserve ?? 0,
+    non_worked: project.personnel_overhead?.non_worked ?? 0,
+    other_accruals: project.personnel_overhead?.other_accruals ?? 0,
+    bonus_reserve: project.personnel_overhead?.bonus_reserve ?? 0,
+    social_override: project.personnel_overhead?.social_override ?? 0,
+    other: project.personnel_overhead?.other ?? 0,
+    index_indicator:
+      project.personnel_overhead?.index_indicator ?? 'WAGE_INDEX',
+  };
+
   project.overhead.forEach((item) => {
     if (!item.category) {
       item.category = inferOverheadCategory(item.name);

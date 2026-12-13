@@ -119,12 +119,11 @@ export function ReportsPanel({ result }: Props) {
     };
   });
 
-  const zeroValues = r.map(() => 0);
   const sgaLaborChildren: PlNode[] = [
     {
       id: 'sga-payroll',
       label: 'ФОТ',
-      values: r.map((x) => -x.sgaPayrollBase),
+      values: r.map((x) => -x.sgaFot),
       children: [
         {
           id: 'sga-worked',
@@ -134,34 +133,34 @@ export function ReportsPanel({ result }: Props) {
         {
           id: 'sga-incentives',
           label: 'Поощрительные выплаты',
-          values: zeroValues,
+          values: r.map((x) => -x.sgaIncentives),
         },
         {
           id: 'sga-vacation',
           label: 'Оплата отпусков',
-          values: zeroValues,
+          values: r.map((x) => -x.sgaVacation),
         },
         {
           id: 'sga-vacation-reserve',
           label: 'Резерв на отпуска',
-          values: zeroValues,
+          values: r.map((x) => -x.sgaVacationReserve),
         },
         {
           id: 'sga-nonworked',
           label: 'Оплата за неотработанное время (кроме отпусков)',
-          values: zeroValues,
+          values: r.map((x) => -x.sgaNonWorked),
         },
         {
           id: 'sga-other-accruals',
           label: 'Прочие виды начислений',
-          values: zeroValues,
+          values: r.map((x) => -x.sgaOtherAccruals),
         },
       ],
     },
     {
       id: 'sga-bonus-reserve',
       label: 'Резерв на премию по итогам года с ЕСН',
-      values: zeroValues,
+      values: r.map((x) => -x.sgaBonusReserve),
     },
     {
       id: 'sga-social',
@@ -171,7 +170,7 @@ export function ReportsPanel({ result }: Props) {
     {
       id: 'sga-other-personnel',
       label: 'Прочие расходы на персонал',
-      values: zeroValues,
+      values: r.map((x) => -x.sgaOtherPersonnel),
     },
   ];
 
@@ -411,8 +410,8 @@ export function ReportsPanel({ result }: Props) {
       <p className="muted small">
         Амортизация в разбивке производственных и коммерческих расходов
         показана справочно («в т.ч.») и вычитается один раз в строке
-        «Амортизация» после EBITDA. Детализация ФОТ в SG&A справочная:
-        базовая оплата отнесена на «Оплата за отработанное время». Группы
+        «Амортизация» после EBITDA. Детализация ФОТ и накладные расходы на
+        персонал вводятся в разделе «Персонал» на одного сотрудника. Группы
         строк можно сворачивать кнопками «+» / «−».
       </p>
 

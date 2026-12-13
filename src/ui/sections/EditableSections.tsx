@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { PersonnelOverheadConfig } from '../../types';
 import {
   InputGrid,
   type CellPaste,
@@ -335,6 +336,18 @@ const PAYROLL_FILTERS = [
 
 type PayrollFilter = (typeof PAYROLL_FILTERS)[number]['id'];
 
+const PERSONNEL_OVERHEAD_DEFAULTS: PersonnelOverheadConfig = {
+  incentives: 0,
+  vacation: 0,
+  vacation_reserve: 0,
+  non_worked: 0,
+  other_accruals: 0,
+  bonus_reserve: 0,
+  social_override: 0,
+  other: 0,
+  index_indicator: 'WAGE_INDEX',
+};
+
 export function PersonnelSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
   const [filter, setFilter] = useState<PayrollFilter>('all');
@@ -491,6 +504,91 @@ export function PersonnelSection({ project, update }: SectionProps) {
     }
   };
 
+  const personnelOverhead: PersonnelOverheadConfig = {
+    ...PERSONNEL_OVERHEAD_DEFAULTS,
+    ...(project.personnel_overhead ?? {}),
+  };
+
+  const personnelOverheadRows: GridRow[] = [
+    {
+      id: 'incentives',
+      name: 'Поощрительные выплаты',
+      amount: personnelOverhead.incentives ?? 0,
+    },
+    {
+      id: 'vacation',
+      name: 'Оплата отпусков',
+      amount: personnelOverhead.vacation ?? 0,
+    },
+    {
+      id: 'vacation_reserve',
+      name: 'Резерв на отпуска',
+      amount: personnelOverhead.vacation_reserve ?? 0,
+    },
+    {
+      id: 'non_worked',
+      name: 'Оплата за неотработанное время (кроме отпусков)',
+      amount: personnelOverhead.non_worked ?? 0,
+    },
+    {
+      id: 'other_accruals',
+      name: 'Прочие виды начислений',
+      amount: personnelOverhead.other_accruals ?? 0,
+    },
+    {
+      id: 'bonus_reserve',
+      name: 'Резерв на премию по итогам года с ЕСН',
+      amount: personnelOverhead.bonus_reserve ?? 0,
+    },
+    {
+      id: 'social_override',
+      name: 'Страховые взносы',
+      amount: personnelOverhead.social_override ?? 0,
+    },
+    {
+      id: 'other',
+      name: 'Прочие расходы на персонал',
+      amount: personnelOverhead.other ?? 0,
+    },
+  ];
+
+  const personnelOverheadColumns: GridColumn[] = [
+    { field: 'name', header: 'Статья', width: 360 },
+    {
+      field: 'amount',
+      header: 'На сотрудника, тыс. руб./год',
+      editable: true,
+      numeric: true,
+      width: 240,
+    },
+  ];
+
+  const onPersonnelOverheadChange = (
+    rowId: string,
+    field: string,
+    value: unknown,
+  ) => {
+    if (field !== 'amount') return;
+    const key = rowId as keyof PersonnelOverheadConfig;
+    update((p) => {
+      const current = {
+        ...PERSONNEL_OVERHEAD_DEFAULTS,
+        ...(p.personnel_overhead ?? {}),
+      };
+      p.personnel_overhead = { ...current, [key]: Number(value) };
+    });
+  };
+
+  const onPersonnelOverheadIndexChange = (value: string) => {
+    update((p) => {
+      const current = {
+        ...PERSONNEL_OVERHEAD_DEFAULTS,
+        ...(p.personnel_overhead ?? {}),
+      };
+      p.personnel_overhead = { ...current, index_indicator: value };
+    });
+  };
+
   return (
     <SectionShell
       title="Персонал"
@@ -547,6 +645,40 @@ export function PersonnelSection({ project, update }: SectionProps) {
             : 'В этой группе пока нет ролей.'}
         </p>
       )}
+
+      <h4 className="subhead">Накладные расходы на персонал (SG&A)</h4>
+      <div className="toolbar">
+        <label className="inline-field">
+          Индексация:
+          <select
+            value={personnelOverhead.index_indicator ?? 'WAGE_INDEX'}
+            onChange={(event) =>
+              onPersonnelOverheadIndexChange(event.target.value)
+            }
+          >
+            <option value="WAGE_INDEX">WAGE_INDEX</option>
+            <option value="CPI">CPI</option>
+            <option value="NONE">NONE</option>
+          </select>
+        </label>
+      </div>
+
+      <InputGrid
+        rows={personnelOverheadRows}
+        columns={personnelOverheadColumns}
+        onCellChange={onPersonnelOverheadChange}
+        height={300}
+      />
+
+      <p className="muted small">
+        Суммы вводятся в базовом году на одного сотрудника группы
+        «Коммерческие и административные», тыс. руб./год. По годам умножаются
+        на численность группы и индексируются.
+      </p>
+      <p className="muted small">
+        «Страховые взносы»: 0 — использовать расчёт от ФОТ по ролям;
+        положительное значение — задать сумму на сотрудника вручную.
+      </p>
     </SectionShell>
   );
 }

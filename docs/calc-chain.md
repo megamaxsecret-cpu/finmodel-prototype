@@ -230,16 +230,29 @@ contribution_margin  = marginal_profit / revenue * 100
 ## 10. SGA, EBITDA / EBIT
 
 ```
+sga_headcount    = Σ SGA roles headcount
 sga_payroll_base = Σ headcount * monthly_salary * 12
                    * wage_index * allocation_pct/100
-sga_social       = sga_payroll_base * social_pct/100
-sga_personnel    = sga_payroll_base + sga_social
+component[y]     = per_employee_component
+                   * sga_headcount[y] * index_factor[y]
+sga_fot          = sga_payroll_base
+                   + incentives + vacation + vacation_reserve
+                   + non_worked + other_accruals
+sga_social       = social_override > 0
+                   ? social_override * sga_headcount * index_factor
+                   : sga_payroll_base * social_pct/100
+sga_personnel    = sga_fot + bonus_reserve + sga_social + other_personnel
 sga_other        = Σ fixed + Σ pct_of_revenue * revenue
                    + Σ per_unit * volume
 sga[y]           = sga_personnel + sga_other
 ebitda[y]        = marginal_profit - sga + other_income - other_expense
 ebit[y]          = ebitda - depreciation_total
 ```
+
+Компоненты `incentives`, `vacation`, `vacation_reserve`, `non_worked`,
+`other_accruals`, `bonus_reserve`, `social_override`, `other` вводятся
+в разделе «Персонал» на одного сотрудника в базовом году. Если
+`social_override = 0`, страховые взносы считаются от ФОТ по ролям.
 
 Структура прочих SG&A:
 ```

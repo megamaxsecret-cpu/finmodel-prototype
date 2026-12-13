@@ -517,7 +517,64 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     (v) => v * costMul,
   );
   const sgaPayrollParts = laborCostParts(input.payroll.sga, wageFactor, n);
-  const sgaPayroll = sgaPayrollParts.total;
+
+  const sgaHeadcount = new Array<number>(n).fill(0);
+  for (const role of input.payroll.sga) {
+    for (let i = 0; i < n; i++) {
+      sgaHeadcount[i] += role.headcount[i] ?? 0;
+    }
+  }
+
+  const personnelOverhead = input.personnel_overhead ?? {
+    incentives: 0,
+    vacation: 0,
+    vacation_reserve: 0,
+    non_worked: 0,
+    other_accruals: 0,
+    bonus_reserve: 0,
+    social_override: 0,
+    other: 0,
+    index_indicator: 'WAGE_INDEX',
+  };
+  const personnelOverheadFactors = cumulativeFactor(
+    input.macro[personnelOverhead.index_indicator ?? 'WAGE_INDEX'],
+    n,
+  );
+  const perEmployeeSeries = (amount: number) =>
+    personnelOverheadFactors.map(
+      (factor, i) => (amount ?? 0) * sgaHeadcount[i] * factor,
+    );
+
+  const sgaIncentives = perEmployeeSeries(personnelOverhead.incentives);
+  const sgaVacation = perEmployeeSeries(personnelOverhead.vacation);
+  const sgaVacationReserve = perEmployeeSeries(
+    personnelOverhead.vacation_reserve,
+  );
+  const sgaNonWorked = perEmployeeSeries(personnelOverhead.non_worked);
+  const sgaOtherAccruals = perEmployeeSeries(
+    personnelOverhead.other_accruals,
+  );
+  const sgaBonusReserve = perEmployeeSeries(personnelOverhead.bonus_reserve);
+  const sgaOtherPersonnel = perEmployeeSeries(personnelOverhead.other);
+  const sgaSocialOverride = perEmployeeSeries(
+    personnelOverhead.social_override,
+  );
+  const sgaSocial = sgaPayrollParts.social.map((value, i) =>
+    sgaSocialOverride[i] > 0 ? sgaSocialOverride[i] : value,
+  );
+  const sgaFot = sgaPayrollParts.base.map(
+    (base, i) =>
+      base +
+      sgaIncentives[i] +
+      sgaVacation[i] +
+      sgaVacationReserve[i] +
+      sgaNonWorked[i] +
+      sgaOtherAccruals[i],
+  );
+  const sgaPersonnel = sgaFot.map(
+    (fot, i) =>
+      fot + sgaBonusReserve[i] + sgaSocial[i] + sgaOtherPersonnel[i],
+  );
 
   // ---- electricity: equipment power × routing cycle time × volume ----
   const electricityCost = new Array<number>(n).fill(0);
@@ -663,7 +720,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     transportCost[i] =
       transportFixed * cpiFactor[i] + transportPct + transportPerUnit;
     sga[i] =
-      sgaFixed * cpiFactor[i] + sgaPctRevenue + sgaPerUnit + sgaPayroll[i];
+      sgaFixed * cpiFactor[i] + sgaPctRevenue + sgaPerUnit + sgaPersonnel[i];
   }
 
   const sgaBreakdown: BreakdownItem[] = [];
@@ -877,8 +934,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     value !== 0 ? (marginalProfit[i] / value) * 100 : 0,
   );
 
-  const sgaPersonnel = sgaPayroll;
-  const sgaOther = sga.map((value, i) => value - sgaPayroll[i]);
+  const sgaOther = sga.map((value, i) => value - sgaPersonnel[i]);
 
   const ebitda = new Array<number>(n).fill(0);
   const ebit = new Array<number>(n).fill(0);
@@ -1047,7 +1103,15 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     sga: sga[i],
     sgaPersonnel: sgaPersonnel[i],
     sgaPayrollBase: sgaPayrollParts.base[i],
-    sgaSocial: sgaPayrollParts.social[i],
+    sgaFot: sgaFot[i],
+    sgaIncentives: sgaIncentives[i],
+    sgaVacation: sgaVacation[i],
+    sgaVacationReserve: sgaVacationReserve[i],
+    sgaNonWorked: sgaNonWorked[i],
+    sgaOtherAccruals: sgaOtherAccruals[i],
+    sgaSocial: sgaSocial[i],
+    sgaBonusReserve: sgaBonusReserve[i],
+    sgaOtherPersonnel: sgaOtherPersonnel[i],
     sgaOther: sgaOther[i],
     sgaDepreciation: sgaDepreciation[i],
     otherIncome: otherIncome[i],

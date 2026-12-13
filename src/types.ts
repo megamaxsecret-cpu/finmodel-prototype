@@ -249,6 +249,18 @@ export type SgaCategory =
   | 'commissions'
   | 'other_admin';
 
+export interface PersonnelOverheadConfig {
+  incentives: number;
+  vacation: number;
+  vacation_reserve: number;
+  non_worked: number;
+  other_accruals: number;
+  bonus_reserve: number;
+  social_override: number;
+  other: number;
+  index_indicator?: string;
+}
+
 export interface SgaItem {
   name: string;
   driver: 'fixed' | 'pct_revenue' | 'per_unit';
@@ -320,6 +332,7 @@ export interface SampleProject {
     indirect: PayrollRole[];
     sga: PayrollRole[];
   };
+  personnel_overhead?: PersonnelOverheadConfig;
   machine_hours?: MachineHoursItem[];
   overhead: OverheadItem[];
   sga: SgaItem[];
@@ -366,7 +379,15 @@ export interface YearRow {
   sga: number;
   sgaPersonnel: number;
   sgaPayrollBase: number;
+  sgaFot: number;
+  sgaIncentives: number;
+  sgaVacation: number;
+  sgaVacationReserve: number;
+  sgaNonWorked: number;
+  sgaOtherAccruals: number;
   sgaSocial: number;
+  sgaBonusReserve: number;
+  sgaOtherPersonnel: number;
   sgaOther: number;
   sgaDepreciation: number;
   otherIncome: number;

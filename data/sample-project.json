@@ -148,6 +148,18 @@
     ]
   },
 
+  "personnel_overhead": {
+    "incentives": 0,
+    "vacation": 0,
+    "vacation_reserve": 0,
+    "non_worked": 0,
+    "other_accruals": 0,
+    "bonus_reserve": 0,
+    "social_override": 0,
+    "other": 0,
+    "index_indicator": "WAGE_INDEX"
+  },
+
   "machine_hours": [
     { "id": "MH1", "equipment": "CNC-1",         "power_kw": 12, "base_hours": 2000, "tariff": 5, "index_indicator": "PPI",
       "maintenance": 300, "repair": 200, "auxiliary": 100, "depreciation": 500, "building": 150, "other": 50 },
