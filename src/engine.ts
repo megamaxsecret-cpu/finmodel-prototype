@@ -772,6 +772,9 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   // ---- capex: contingency is capitalised and depreciated ----
   const contingencyRate = input.contingency.capex_pct / 100;
   const allCapex = [...input.capex, ...(input.tooling_assets ?? [])];
+  const depreciableCapex = input.capex.filter(
+    (item) => item.group !== 'tooling',
+  );
   const capex = new Array<number>(n).fill(0);
   for (const c of allCapex) {
     const hasPaymentSchedule =
@@ -793,9 +796,9 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const depreciation = new Array<number>(n).fill(0);
   const productionDepreciation = new Array<number>(n).fill(0);
   const sgaDepreciation = new Array<number>(n).fill(0);
-  const productionGroups = new Set(['equipment', 'tooling', 'building']);
+  const productionGroups = new Set(['equipment', 'building']);
 
-  for (const c of allCapex) {
+  for (const c of depreciableCapex) {
     const startDep = c.commissioning_year ?? c.year;
     const cost = c.amount * capexMul * (1 + contingencyRate);
     const annual = cost / c.life;
@@ -824,13 +827,26 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   for (let i = 0; i < n; i++) {
     terminalCumulative += terminal[i];
     let assetsNbv = 0;
-    for (const c of allCapex) {
+    for (const c of depreciableCapex) {
       const cost = c.amount * capexMul * (1 + contingencyRate);
       const startDep = c.commissioning_year ?? c.year;
       if (years[i] < startDep) continue;
       const annual = cost / c.life;
       const depThrough = Math.min(Math.max(0, years[i] - startDep + 1), c.life) * annual;
       assetsNbv += Math.max(0, cost - depThrough);
+    }
+    for (const c of input.tooling_assets ?? []) {
+      const costRate = capexMul * (1 + contingencyRate);
+      const payments = c.payments ?? {};
+      const paidThrough = years
+        .slice(0, i + 1)
+        .reduce((sum, year) => sum + (payments[String(year)] ?? 0), 0);
+      if (paidThrough > 0) {
+        assetsNbv += paidThrough * costRate;
+      } else {
+        const startDep = c.commissioning_year ?? c.year;
+        if (years[i] >= startDep) assetsNbv += c.amount * costRate;
+      }
     }
     nbv[i] = Math.max(0, assetsNbv - terminalCumulative);
   }
@@ -843,7 +859,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       const yearValue = years[i];
       let startNbv = 0;
       let endNbv = 0;
-      for (const c of allCapex) {
+      for (const c of depreciableCapex) {
         if (c.group === 'intangibles') continue;
         const cost = c.amount * capexMul * (1 + contingencyRate);
         const startDep = c.commissioning_year ?? c.year;

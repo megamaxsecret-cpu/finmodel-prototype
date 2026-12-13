@@ -155,10 +155,18 @@ function migrateProject(project: SampleProject): void {
       ...toolingFromCapex,
     ];
   }
-  project.tooling_assets = (project.tooling_assets ?? []).map((item) => ({
-    ...item,
-    group: 'tooling',
-  }));
+  project.tooling_assets = (project.tooling_assets ?? []).map((item) => {
+    const hasPayments =
+      item.payments != null &&
+      Object.values(item.payments).some((value) => value !== 0);
+    return {
+      ...item,
+      group: 'tooling',
+      payments: hasPayments || item.amount <= 0
+        ? item.payments
+        : { ...(item.payments ?? {}), [String(item.year)]: item.amount },
+    };
+  });
 
   project.personnel_overhead = {
     incentives: project.personnel_overhead?.incentives ?? 0,

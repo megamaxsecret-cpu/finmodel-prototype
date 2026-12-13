@@ -291,9 +291,11 @@ revenue, direct_cost, currency, vat_included, recognition
 Валидация: `amount > 0`, `life > 0`, `commissioning_year ≥ year`.
 
 **Оснастка** вынесена в `tooling_assets`:
-`id, asset_name, year, amount, useful_life_years, commissioning_year,
-payments`. Движок обрабатывает `capex` и `tooling_assets` вместе для
-денежного потока и амортизации, но в CAPEX-вкладке оснастка не показывается.
+`id, asset_name, year, amount, commissioning_year, payments`.
+Платежи включаются в денежный поток, но амортизация по оснастке
+**не начисляется**: она продаётся заказчику после ввода в эксплуатацию.
+`amount` — сумма платежей; для баланса оснастка учитывается как
+неамортизируемый актив, выбытие пока не моделируется отдельной операцией.
 
 ### 18. Политика амортизации — `depreciation_policy`
 

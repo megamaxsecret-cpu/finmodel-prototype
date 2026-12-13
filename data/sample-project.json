@@ -189,7 +189,7 @@
   ],
 
   "tooling_assets": [
-    { "id": "T1", "asset": "Tooling", "group": "tooling", "year": 2026, "amount": 20000, "life": 5, "commissioning_year": 2026 }
+    { "id": "T1", "asset": "Tooling", "group": "tooling", "year": 2026, "amount": 20000, "life": 5, "commissioning_year": 2026, "payments": { "2026": 20000 } }
   ],
 
   "depreciation": {

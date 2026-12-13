@@ -20,11 +20,11 @@ describe('sample project', () => {
   });
 
   it('computes straight-line depreciation on effective capex', () => {
-    // capex 220000 * 1.1 contingency = 242000
-    // 165000/10 + 22000/5 + 55000/20 = 23650
-    expect(byYear(2026).depreciation).toBeCloseTo(23650, 1);
+    // capex 220000 * 1.1 contingency = 242000; tooling is not depreciated
+    // 165000/10 + 55000/20 = 19250
+    expect(byYear(2026).depreciation).toBeCloseTo(19250, 1);
     // + certification 3300/5 = 660 from 2027
-    expect(byYear(2027).depreciation).toBeCloseTo(24310, 1);
+    expect(byYear(2027).depreciation).toBeCloseTo(19910, 1);
   });
 
   it('uses a tooling payment schedule across years', () => {
@@ -47,7 +47,7 @@ describe('sample project', () => {
     expect(row2026.capex).toBeCloseTo(210000, 1);
     // 2027: certification 3000 + tooling 10000 = 13000
     expect(row2027.capex).toBeCloseTo(13000, 1);
-    // depreciation still uses the full asset amount
+    // tooling is not depreciated
     expect(row2026.depreciation).toBeCloseTo(byYear(2026).depreciation, 6);
   });
 
@@ -271,8 +271,9 @@ describe('sample project', () => {
   });
 
   it('computes property tax on average net book value', () => {
-    // (242000 + 218350) / 2 * 2.2% = 5063.85
-    expect(byYear(2026).propertyTax).toBeCloseTo(5063.85, 1);
+    // non-tooling assets: 220000 + (220000 - 19250) = 420750
+    // 420750 / 2 * 2.2% = 4628.25
+    expect(byYear(2026).propertyTax).toBeCloseTo(4628.25, 1);
   });
 
   it('computes net VAT for 2026', () => {

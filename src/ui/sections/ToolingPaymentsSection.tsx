@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import type { CapexItem } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { yearsOf } from '../utils';
-import { CapexPaymentsGrid } from './CapexPaymentsGrid';
 import { SectionShell, type SectionProps } from './common';
 
 const money = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
@@ -13,60 +11,37 @@ export function ToolingPaymentsSection({ project, update }: SectionProps) {
   const [selectedId, setSelectedId] = useState(items[0]?.id ?? '');
   const selected = items.find((item) => item.id === selectedId);
 
-  const contingencyRate = project.contingency.capex_pct / 100;
-  const annualDepreciation = (amount: number, life: number) =>
-    life > 0 ? (amount * (1 + contingencyRate)) / life : 0;
-
-  const rows: GridRow[] = items.map((item) => ({
-    id: item.id,
-    __selected: item.id === selectedId ? 1 : 0,
-    asset: item.asset,
-    year: item.year,
-    commissioning_year: item.commissioning_year ?? item.year,
-    amount: item.amount,
-    life: item.life,
-    depreciation_year: annualDepreciation(item.amount, item.life),
-    __duplicate: '',
-    __delete: '',
-  }));
+  const rows: GridRow[] = items.map((item) => {
+    const row: GridRow = {
+      id: item.id,
+      __selected: item.id === selectedId ? 1 : 0,
+      asset: item.asset,
+      payments_total: years.reduce(
+        (sum, year) => sum + (item.payments?.[String(year)] ?? 0),
+        0,
+      ),
+      __duplicate: '',
+      __delete: '',
+    };
+    years.forEach((year) => {
+      row[`p${year}`] = item.payments?.[String(year)] ?? 0;
+    });
+    return row;
+  });
 
   const columns: GridColumn[] = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'asset', header: 'Оснастка', editable: true, width: 200 },
-    {
-      field: 'year',
-      header: 'Год',
+    { field: 'asset', header: 'Оснастка', editable: true, width: 220 },
+    ...years.map((year) => ({
+      field: `p${year}`,
+      header: String(year),
       editable: true,
       numeric: true,
-      width: 90,
-      groupDigits: false,
-    },
+      width: 110,
+    })),
     {
-      field: 'commissioning_year',
-      header: 'Ввод в экспл.',
-      editable: true,
-      numeric: true,
-      width: 120,
-      groupDigits: false,
-    },
-    {
-      field: 'amount',
-      header: 'Стоимость',
-      editable: true,
-      numeric: true,
-      width: 140,
-    },
-    {
-      field: 'life',
-      header: 'Срок, лет',
-      editable: true,
-      numeric: true,
-      width: 100,
-      groupDigits: false,
-    },
-    {
-      field: 'depreciation_year',
-      header: 'Амортизация/год',
+      field: 'payments_total',
+      header: 'Итого платежей',
       numeric: true,
       width: 150,
     },
@@ -79,12 +54,22 @@ export function ToolingPaymentsSection({ project, update }: SectionProps) {
       const item = (p.tooling_assets ?? []).find((row) => row.id === id);
       if (!item) return;
 
-      if (field === 'asset') item.asset = String(value);
-      else if (field === 'year') item.year = Number(value);
-      else if (field === 'commissioning_year') {
-        item.commissioning_year = Number(value);
-      } else if (field === 'amount') item.amount = Number(value);
-      else if (field === 'life') item.life = Number(value);
+      if (field === 'asset') {
+        item.asset = String(value);
+        return;
+      }
+      if (!field.startsWith('p')) return;
+
+      const year = field.slice(1);
+      const payments = { ...(item.payments ?? {}) };
+      const amount = Number(value);
+      if (amount === 0) delete payments[year];
+      else payments[year] = amount;
+      item.payments = payments;
+      item.amount = Object.values(payments).reduce(
+        (sum, payment) => sum + payment,
+        0,
+      );
     });
   };
 
@@ -110,7 +95,7 @@ export function ToolingPaymentsSection({ project, update }: SectionProps) {
           group: 'tooling',
           year,
           amount: 0,
-          life: 5,
+          life: 1,
           commissioning_year: year,
         },
       ];
@@ -162,16 +147,11 @@ export function ToolingPaymentsSection({ project, update }: SectionProps) {
       ),
     0,
   );
-  const totalAssets = items.reduce((sum, item) => sum + item.amount, 0);
-  const totalDepreciation = items.reduce(
-    (sum, item) => sum + annualDepreciation(item.amount, item.life),
-    0,
-  );
 
   return (
     <SectionShell
       title="Оснастка"
-      hint="Оснастка вынесена из CAPEX: здесь ведутся её стоимость, срок, ввод в эксплуатацию и платежи по годам."
+      hint="Оснастка продаётся заказчику после ввода в эксплуатацию и не амортизируется. Здесь ведутся только платежи по годам."
     >
       <div className="toolbar">
         <button onClick={addItem}>Добавить оснастку</button>
@@ -192,42 +172,23 @@ export function ToolingPaymentsSection({ project, update }: SectionProps) {
           columns={columns}
           onCellChange={onChange}
           onCellClicked={onClick}
-          height={260}
+          height={280}
         />
       ) : (
         <p className="muted small">
-          Пока нет оснастки. Добавьте строку и заполните стоимость и срок.
+          Пока нет оснастки. Добавьте строку и заполните платежи по годам.
         </p>
       )}
 
       <p className="muted small">
-        Итого стоимость оснастки: {money.format(totalAssets)} · амортизация в
-        год: {money.format(totalDepreciation)} · платежи по графику:{' '}
-        {money.format(totalPayments)}.
+        Итого платежей по оснастке: {money.format(totalPayments)}. Амортизация
+        по оснастке не начисляется. Выручка от продажи оснастки учитывается в
+        разделе «Оснастка и НИОКР».
       </p>
-
-      <h4 className="subhead">Платежи по оснастке по годам</h4>
-      {items.length > 0 ? (
-        <>
-          <CapexPaymentsGrid
-            project={project}
-            update={update}
-            items={items}
-            assetHeader="Оснастка"
-            storeKey="tooling_assets"
-          />
-          <p className="muted small">
-            График платежей заменяет разовый платёж года затрат: если хотя бы
-            одна ячейка заполнена, в денежный поток идут указанные суммы.
-            Пустой график — платёж относится на год актива. «Сумма актива» —
-            полная стоимость для амортизации.
-          </p>
-        </>
-      ) : (
-        <p className="muted small">
-          Добавьте оснастку, чтобы задать график платежей.
-        </p>
-      )}
+      <p className="muted small">
+        Если график платежей пуст, строка не создаёт денежный поток. Платежи
+        уменьшают CFI в соответствующих годах.
+      </p>
     </SectionShell>
   );
 }

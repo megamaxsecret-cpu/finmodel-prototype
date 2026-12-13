@@ -8,7 +8,6 @@ interface Props {
   items: CapexItem[];
   showGroup?: boolean;
   assetHeader?: string;
-  storeKey?: 'capex' | 'tooling_assets';
 }
 
 export function CapexPaymentsGrid({
@@ -17,7 +16,6 @@ export function CapexPaymentsGrid({
   items,
   showGroup = false,
   assetHeader = 'Актив',
-  storeKey = 'capex',
 }: Props) {
   const years = yearsOf(project);
 
@@ -64,7 +62,7 @@ export function CapexPaymentsGrid({
     const year = field.slice(1);
 
     update((p) => {
-      const item = (p[storeKey] ?? []).find((c) => c.id === id);
+      const item = p.capex.find((c) => c.id === id);
       if (!item) return;
 
       const payments = { ...(item.payments ?? {}) };
