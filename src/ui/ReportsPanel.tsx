@@ -3,9 +3,11 @@ import type {
   CashFlowMetrics,
   EngineResult,
   OverheadCategory,
+  ProductMetric,
   SgaCategory,
 } from '../types';
 import { collapsedByDefault } from './hierarchy';
+import { FieldList, ReadOnlyTable } from './sections/common';
 import { OVERHEAD_CATEGORIES } from '../overheadCategories';
 import {
   SGA_CATEGORIES,
@@ -432,8 +434,138 @@ export function ReportsPanel({ result }: Props) {
       <ReportTable title="Cash Flow" years={years} lines={cf} />
       <ReportTable title="Источники и использование" years={years} lines={funding} />
       <ReportTable title="Баланс" years={years} lines={balance} />
+      <Product360Report result={result} />
     </div>
   );
+}
+
+function Product360Report({ result }: { result: EngineResult }) {
+  const [year, setYear] = useState(result.years[0]);
+  const [productId, setProductId] = useState(
+    result.productMetrics[0]?.products[0]?.productId ?? '',
+  );
+
+  const activeYear = result.years.includes(year) ? year : result.years[0];
+  const yearData =
+    result.productMetrics.find((item) => item.year === activeYear) ??
+    result.productMetrics[0];
+  const products = yearData?.products ?? [];
+  const selected =
+    products.find((item) => item.productId === productId) ?? products[0];
+
+  const rows = products.map((metric) => metricRows(metric));
+
+  return (
+    <section className="report product-360">
+      <h3>Product 360</h3>
+      <p className="muted small">
+        Метрики по выбранному продукту и году. Сценарий: {result.scenarioName}.
+      </p>
+
+      <div className="toolbar">
+        <label className="inline-field">
+          Год:
+          <select
+            value={activeYear}
+            onChange={(event) => setYear(Number(event.target.value))}
+          >
+            {result.years.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="inline-field">
+          Продукт:
+          <select
+            value={selected?.productId ?? ''}
+            onChange={(event) => setProductId(event.target.value)}
+            disabled={products.length === 0}
+          >
+            {products.map((item) => (
+              <option key={item.productId} value={item.productId}>
+                {item.productId} — {item.productName}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {selected ? (
+        <FieldList
+          items={[
+            { label: 'Объём', value: fmt(selected.volume) },
+            { label: 'Цена', value: fmt(selected.price) },
+            { label: 'Выручка', value: fmt(selected.revenue) },
+            {
+              label: 'Материалы/ед.',
+              value: fmt(selected.materialCostPerUnit),
+            },
+            {
+              label: 'Маржа/ед.',
+              value: fmt(selected.materialMarginPerUnit),
+            },
+            {
+              label: 'Маржа, %',
+              value: `${fmt(selected.materialMarginPct)}%`,
+            },
+            {
+              label: 'Доля выручки',
+              value: `${fmt(selected.revenueSharePct)}%`,
+            },
+            {
+              label: 'Нормо-часы/ед.',
+              value: fmt(selected.laborHoursPerUnit),
+            },
+            {
+              label: 'Маш.-часы/ед.',
+              value: fmt(selected.machineHoursPerUnit),
+            },
+          ]}
+        />
+      ) : (
+        <p className="muted">Нет продуктов для расчёта.</p>
+      )}
+
+      {yearData ? (
+        <ReadOnlyTable
+          headers={[
+            'Код',
+            'Продукт',
+            'Объём',
+            'Цена',
+            'Выручка',
+            'Материалы/ед.',
+            'Маржа/ед.',
+            'Маржа, %',
+            'Доля выручки',
+            'Нормо-часы/ед.',
+            'Маш.-часы/ед.',
+          ]}
+          rows={rows}
+        />
+      ) : (
+        <p className="muted">Нет данных за выбранный год.</p>
+      )}
+    </section>
+  );
+}
+
+function metricRows(metric: ProductMetric): (string | number)[] {
+  return [
+    metric.productId,
+    metric.productName,
+    metric.volume,
+    metric.price,
+    metric.revenue,
+    metric.materialCostPerUnit,
+    metric.materialMarginPerUnit,
+    `${fmt(metric.materialMarginPct)}%`,
+    `${fmt(metric.revenueSharePct)}%`,
+    metric.laborHoursPerUnit,
+    metric.machineHoursPerUnit,
+  ];
 }
 
 function CashFlowBlock({

@@ -1,22 +1,16 @@
 import { useState } from 'react';
 import type { Product } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
-import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
-import { fmt, yearsOf } from '../utils';
+import { SectionShell, type SectionProps } from './common';
+import { yearsOf } from '../utils';
 
-export function ProductsSection({ project, update, result }: SectionProps) {
+export function ProductsSection({ project, update }: SectionProps) {
   const [selectedId, setSelectedId] = useState(project.products[0]?.id ?? '');
-  const [metricYear, setMetricYear] = useState(project.project.start_year);
   const [error, setError] = useState<string | null>(null);
 
   const years = yearsOf(project);
   const selected =
     project.products.find((p) => p.id === selectedId) ?? project.products[0];
-
-  const metricYearData = result?.productMetrics.find((m) => m.year === metricYear);
-  const selectedMetric = metricYearData?.products.find(
-    (p) => p.productId === selected?.id,
-  );
 
   const warnings = (p: Product): string => {
     const list: string[] = [];
@@ -225,22 +219,6 @@ export function ProductsSection({ project, update, result }: SectionProps) {
     else if (field === '__delete') deleteProduct(id);
   };
 
-  const metricRows = metricYearData
-    ? metricYearData.products.map((m) => [
-        m.productId,
-        m.productName,
-        m.volume,
-        m.price,
-        m.revenue,
-        m.materialCostPerUnit,
-        m.materialMarginPerUnit,
-        `${fmt(m.materialMarginPct)}%`,
-        `${fmt(m.revenueSharePct)}%`,
-        m.laborHoursPerUnit,
-        m.machineHoursPerUnit,
-      ])
-    : [];
-
   return (
     <SectionShell
       title="Продукты"
@@ -264,83 +242,6 @@ export function ProductsSection({ project, update, result }: SectionProps) {
         onCellClicked={onClick}
         height={340}
       />
-
-      <h4 className="subhead">Product 360</h4>
-      <div className="toolbar">
-        <label className="inline-field">
-          Год:
-          <select
-            value={metricYear}
-            onChange={(e) => setMetricYear(Number(e.target.value))}
-          >
-            {(result?.years ?? years).map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
-        {result && (
-          <span className="muted small">
-            Метрики по сценарию: {result.scenarioName}
-          </span>
-        )}
-      </div>
-
-      {selectedMetric && (
-        <FieldList
-          items={[
-            { label: 'Объём', value: fmt(selectedMetric.volume) },
-            { label: 'Цена', value: fmt(selectedMetric.price) },
-            { label: 'Выручка', value: fmt(selectedMetric.revenue) },
-            {
-              label: 'Материалы/ед.',
-              value: fmt(selectedMetric.materialCostPerUnit),
-            },
-            {
-              label: 'Маржа/ед.',
-              value: fmt(selectedMetric.materialMarginPerUnit),
-            },
-            {
-              label: 'Маржа, %',
-              value: `${fmt(selectedMetric.materialMarginPct)}%`,
-            },
-            {
-              label: 'Доля выручки',
-              value: `${fmt(selectedMetric.revenueSharePct)}%`,
-            },
-            {
-              label: 'Нормо-часы/ед.',
-              value: fmt(selectedMetric.laborHoursPerUnit),
-            },
-            {
-              label: 'Маш.-часы/ед.',
-              value: fmt(selectedMetric.machineHoursPerUnit),
-            },
-          ]}
-        />
-      )}
-
-      {metricYearData ? (
-        <ReadOnlyTable
-          headers={[
-            'Код',
-            'Продукт',
-            'Объём',
-            'Цена',
-            'Выручка',
-            'Материалы/ед.',
-            'Маржа/ед.',
-            'Маржа, %',
-            'Доля выручки',
-            'Нормо-часы/ед.',
-            'Маш.-часы/ед.',
-          ]}
-          rows={metricRows}
-        />
-      ) : (
-        <p className="muted">Нет данных за выбранный год.</p>
-      )}
     </SectionShell>
   );
 }

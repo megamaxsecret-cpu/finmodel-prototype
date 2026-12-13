@@ -10,6 +10,7 @@ import {
 } from './store';
 import { projectStorage } from './storage';
 import { InputsPanel } from './ui/InputsPanel';
+import { MasterDataPanel } from './ui/MasterDataPanel';
 import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
 import { ReportsPanel } from './ui/ReportsPanel';
@@ -71,7 +72,9 @@ function Workspace({
     store.projects[0]!;
   const project = activeProject.data;
 
-  const [tab, setTab] = useState<'reports' | 'inputs' | 'technical'>('reports');
+  const [tab, setTab] = useState<
+    'reports' | 'inputs' | 'master' | 'technical'
+  >('reports');
   const [scenarioId, setScenarioId] = useState(
     activeProject.scenarioId ?? 'base',
   );
@@ -345,6 +348,12 @@ function Workspace({
             Ввод данных
           </button>
           <button
+            className={tab === 'master' ? 'active' : ''}
+            onClick={() => setTab('master')}
+          >
+            Мастер-данные
+          </button>
+          <button
             className={tab === 'technical' ? 'active' : ''}
             onClick={() => setTab('technical')}
           >
@@ -380,6 +389,8 @@ function Workspace({
               update={update}
               result={result}
             />
+          ) : tab === 'master' ? (
+            <MasterDataPanel />
           ) : (
             <TechnicalPanel />
           )}
