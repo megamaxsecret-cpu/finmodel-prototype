@@ -50,13 +50,21 @@ gross_price[y]      = gross_local[y] * FX(price_currency → project, y)
 discount_local[y] = price_mul * discount_base_amount * discount_pct[y] / 100
 discount_amount[y] = discount_local[y] * FX(price_currency → project, y)
 price[y]           = gross_price[y] − discount_amount[y]
+
+unit_scale = 1000 для unit = thousand, иначе 1
+price_report[y] = price[y] / unit_scale
 ```
+
+`base_price` и абсолютные части задаются в **фактических** единицах валюты
+цены (для RUB — в рублях). В отчётах цена и сумма переводятся в единицы
+проекта: при `unit = thousand` — в тыс. руб.
 
 - `price_currency` — валюта базовой цены, инфлируемой части и базы скидки;
 - `fx_currency` — отдельная валюта FX-части;
 - `fx_pair[y]` — курс FX-валюты к валюте цены;
-- `base_price` — цена базового года;
-- `inflatable_amount` — абсолютная часть, задающая изменение от инфляции;
+- `base_price` — цена базового года в фактических рублях (или валюте цены);
+- `inflatable_amount` — абсолютная часть в фактических рублях, задающая
+  изменение от инфляции;
 - `fx_amount` — абсолютная FX-часть **в валюте FX**;
 - `fx_amount_in_price` — FX-часть, пересчитанная в валюту цены по курсу
   базового года;
@@ -94,7 +102,7 @@ volume_gross[p,y]     = volume_effective[p,y]
 ## 3. Выручка
 
 ```
-revenue_core[y]  = Σ_p volume_good[p,y] * price[p,y]
+revenue_core[y]  = Σ_p volume_good[p,y] * price[p,y] / unit_scale
 revenue_other[y] = tooling_revenue[y] + rd_service_revenue[y]
 revenue[y]       = revenue_core[y] + revenue_other[y]
 ```

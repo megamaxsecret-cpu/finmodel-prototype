@@ -51,7 +51,7 @@ terminal value, условия грантов).
 
 | Справочник | Ключевые поля |
 |---|---|
-| `projects` | id, name, currency, unit, start_year, end_year, discount_rate_pct, use_wacc, status |
+| `projects` | id, name, currency, unit, start_year, end_year, price_inputs_in_rub, discount_rate_pct, use_wacc, status |
 | `products` | id, code, name, product_group, customer, part_number, uom, base_price, price_index, price_rule, launch_year, end_year, lifecycle_stage, production_line, is_new, status, notes |
 | `materials` | id, code, name, uom, category, base_price, currency, index |
 | `cost_elements` | id, code, name, group, pl_line, cf_line, behavior (fixed/variable/semi), allocation_driver, is_capex, is_cash |
@@ -114,12 +114,14 @@ inflatable_amount, fx_amount, discount_base_amount, discounts[]`
 `fx_currency` — отдельная валюта FX-части. `fx_amount` задаётся в
 `fx_currency`, затем пересчитывается в валюту цены по курсу базового года.
 `inflatable_amount` и `discount_base_amount` — абсолютные суммы в валюте
-цены. `base_price` — цена базового года; `inflatable_amount` и `fx_amount`
+цены. `base_price` — цена базового года в фактических единицах валюты
+(для RUB — в рублях), а не в тыс. руб.; `inflatable_amount` и `fx_amount`
 задают только изменение к ней и не обязаны суммироваться в базовую цену.
 Итоговая цена пересчитывается из `price_currency` в валюту проекта.
-FX-фактор считается от разницы курса FX-валюты к валюте цены между
-расчётным и первым (базовым) годом проекта: отдельная `fx_bases`
-и `base_fx_rate` не используются.
+Для отчётов фактическая цена делится на `unit_scale` проекта
+(`thousand` → 1000). FX-фактор считается от разницы курса FX-валюты
+к валюте цены между расчётным и первым (базовым) годом проекта:
+отдельная `fx_bases` и `base_fx_rate` не используются.
 
 Документы по ценам — `price_documents`:
 `id, name, size, type, uploaded_at, document_type, data_url`.

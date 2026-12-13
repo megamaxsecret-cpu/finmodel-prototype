@@ -496,14 +496,14 @@ function Product360Report({ result }: { result: EngineResult }) {
         <FieldList
           items={[
             { label: 'Объём', value: fmt(selected.volume) },
-            { label: 'Цена', value: fmt(selected.price) },
-            { label: 'Выручка', value: fmt(selected.revenue) },
+            { label: 'Цена, тыс. руб./ед.', value: fmt(selected.price) },
+            { label: 'Выручка, тыс. руб.', value: fmt(selected.revenue) },
             {
-              label: 'Материалы/ед.',
+              label: 'Материалы, тыс. руб./ед.',
               value: fmt(selected.materialCostPerUnit),
             },
             {
-              label: 'Маржа/ед.',
+              label: 'Маржа, тыс. руб./ед.',
               value: fmt(selected.materialMarginPerUnit),
             },
             {
@@ -534,10 +534,10 @@ function Product360Report({ result }: { result: EngineResult }) {
             'Код',
             'Продукт',
             'Объём',
-            'Цена',
-            'Выручка',
-            'Материалы/ед.',
-            'Маржа/ед.',
+            'Цена, тыс. руб./ед.',
+            'Выручка, тыс. руб.',
+            'Материалы, тыс. руб./ед.',
+            'Маржа, тыс. руб./ед.',
             'Маржа, %',
             'Доля выручки',
             'Нормо-часы/ед.',

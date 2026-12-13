@@ -382,14 +382,14 @@ describe('sample project', () => {
   it('applies mixed index, FX and discount price rule', () => {
     const priced = structuredClone(input);
     const p1 = priced.products.find((p) => p.id === 'P1')!;
-    p1.base_price = 10;
+    p1.base_price = 10000;
     p1.price_rule = {
       index_indicator: 'CPI',
       price_currency: 'RUB',
       fx_currency: 'USD',
-      inflatable_amount: 4,
-      fx_amount: 0.02,
-      discount_base_amount: 5,
+      inflatable_amount: 4000,
+      fx_amount: 2,
+      discount_base_amount: 5000,
       discounts: [0, 10, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -398,7 +398,8 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    const gross = 10 + 4 * 0.04 + 0.02 * 90 * (92 / 90 - 1);
+    const gross =
+      (10000 + 4000 * 0.04 + 2 * 90 * (92 / 90 - 1)) / 1000;
     expect(y2027.grossPrice).toBeCloseTo(gross, 4);
     expect(y2027.discountPct).toBeCloseTo(10, 4);
     expect(y2027.discountAmount).toBeCloseTo(0.5, 4);
@@ -408,14 +409,14 @@ describe('sample project', () => {
   it('converts product price from its price currency to project currency', () => {
     const custom = structuredClone(input);
     const p1 = custom.products.find((p) => p.id === 'P1')!;
-    p1.base_price = 5;
+    p1.base_price = 5000;
     p1.price_rule = {
       index_indicator: 'CPI',
       price_currency: 'USD',
       fx_currency: 'USD',
-      inflatable_amount: 5,
+      inflatable_amount: 5000,
       fx_amount: 0,
-      discount_base_amount: 5,
+      discount_base_amount: 5000,
       discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -423,21 +424,21 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    expect(metric.grossPrice).toBeCloseTo(5 * 1.04 * 92, 4);
-    expect(metric.price).toBeCloseTo(5 * 1.04 * 92, 4);
+    expect(metric.grossPrice).toBeCloseTo((5000 * 1.04 * 92) / 1000, 4);
+    expect(metric.price).toBeCloseTo((5000 * 1.04 * 92) / 1000, 4);
   });
 
   it('uses separate price and FX currencies for the FX part', () => {
     const custom = structuredClone(input);
     const p1 = custom.products.find((p) => p.id === 'P1')!;
-    p1.base_price = 5;
+    p1.base_price = 5000;
     p1.price_rule = {
       index_indicator: 'CPI',
       price_currency: 'USD',
       fx_currency: 'EUR',
       inflatable_amount: 0,
-      fx_amount: 5,
-      discount_base_amount: 5,
+      fx_amount: 5000,
+      discount_base_amount: 5000,
       discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -447,7 +448,8 @@ describe('sample project', () => {
 
     const basePair = 100 / 90;
     const currentPair = 102 / 92;
-    const gross = (5 + 5 * (currentPair - basePair)) * 92;
+    const gross =
+      ((5000 + 5000 * (currentPair - basePair)) * 92) / 1000;
     expect(metric.grossPrice).toBeCloseTo(gross, 4);
     expect(metric.price).toBeCloseTo(gross, 4);
   });
@@ -462,9 +464,9 @@ describe('sample project', () => {
       index_indicator: 'CPI',
       price_currency: 'RUB',
       fx_currency: 'USD',
-      inflatable_amount: 2.5,
-      fx_amount: 0.025,
-      discount_base_amount: 5,
+      inflatable_amount: 2500,
+      fx_amount: 25,
+      discount_base_amount: 5000,
       discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -473,7 +475,8 @@ describe('sample project', () => {
       .products.find((p) => p.productId === 'P1')!;
 
     const fxFactor = 1 + (92 - 85) / 85;
-    const gross = 5 + 2.5 * 0.04 + 0.025 * 85 * (fxFactor - 1);
+    const gross =
+      (5000 + 2500 * 0.04 + 25 * 85 * (fxFactor - 1)) / 1000;
     expect(metric.fxFactor).toBeCloseTo(fxFactor, 4);
     expect(metric.grossPrice).toBeCloseTo(gross, 4);
   });

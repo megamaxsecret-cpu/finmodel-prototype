@@ -158,30 +158,45 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 function migrateProject(project: SampleProject): void {
+  const scalePriceInputs = !project.project.price_inputs_in_rub;
+
   project.products.forEach((product) => {
     const rule = product.price_rule as LegacyPriceRule | undefined;
-    if (!rule) return;
 
-    if (rule.price_currency == null) {
-      rule.price_currency = project.project.currency;
-    }
-    if (rule.inflatable_amount == null) {
-      rule.inflatable_amount =
-        product.base_price * ((rule.inflatable_share_pct ?? 100) / 100);
-    }
-    if (rule.fx_amount == null) {
-      rule.fx_amount =
-        product.base_price * ((rule.fx_share_pct ?? 0) / 100);
-    }
-    if (rule.discount_base_amount == null) {
-      rule.discount_base_amount =
-        product.base_price * ((rule.discount_base_pct ?? 100) / 100);
+    if (rule) {
+      if (rule.price_currency == null) {
+        rule.price_currency = project.project.currency;
+      }
+      if (rule.inflatable_amount == null) {
+        rule.inflatable_amount =
+          product.base_price * ((rule.inflatable_share_pct ?? 100) / 100);
+      }
+      if (rule.fx_amount == null) {
+        rule.fx_amount =
+          product.base_price * ((rule.fx_share_pct ?? 0) / 100);
+      }
+      if (rule.discount_base_amount == null) {
+        rule.discount_base_amount =
+          product.base_price * ((rule.discount_base_pct ?? 100) / 100);
+      }
     }
 
-    delete rule.inflatable_share_pct;
-    delete rule.fx_share_pct;
-    delete rule.discount_base_pct;
+    if (scalePriceInputs) {
+      product.base_price *= 1000;
+      if (rule) {
+        rule.inflatable_amount *= 1000;
+        rule.discount_base_amount *= 1000;
+      }
+    }
+
+    if (rule) {
+      delete rule.inflatable_share_pct;
+      delete rule.fx_share_pct;
+      delete rule.discount_base_pct;
+    }
   });
+
+  project.project.price_inputs_in_rub = true;
 
   const toolingFromCapex = project.capex.filter(
     (item) => item.group === 'tooling',

@@ -20,6 +20,18 @@ function yearsOf(start: number, end: number): number[] {
   return out;
 }
 
+/** Сколько фактических денежных единиц содержит одна единица проекта. */
+function projectUnitScale(unit: string | undefined): number {
+  const value = (unit ?? '').trim().toLowerCase();
+  if (value === 'thousand' || value === 'тыс' || value === 'тыс.') {
+    return 1000;
+  }
+  if (value === 'million' || value === 'млн' || value === 'млн.') {
+    return 1_000_000;
+  }
+  return 1;
+}
+
 /** Cumulative index factor. Year 0 is the base (factor = 1). */
 function cumulativeFactor(series: number[] | undefined, n: number): number[] {
   const out = new Array<number>(n).fill(1);
@@ -63,8 +75,12 @@ function fxPairRate(
 interface PricePoint {
   gross: number;
   net: number;
+  grossProject: number;
+  netProject: number;
   discountPct: number;
   discountAmount: number;
+  discountAmountProject: number;
+  priceToProject: number;
   indexFactor: number;
   fxFactor: number;
   baseFxRate: number;
@@ -80,6 +96,7 @@ function buildPriceSeries(
   const rule = product.price_rule;
   const indexCode = rule?.index_indicator ?? product.price_index;
   const indexFactors = cumulativeFactor(input.macro[indexCode], n);
+  const unitScale = projectUnitScale(input.project.unit);
 
   const projectCurrency = input.project.currency;
   const priceCurrency = rule?.price_currency ?? projectCurrency;
@@ -121,8 +138,12 @@ function buildPriceSeries(
     return {
       gross,
       net: gross - discountAmount,
+      grossProject: gross / unitScale,
+      netProject: (gross - discountAmount) / unitScale,
       discountPct,
       discountAmount,
+      discountAmountProject: discountAmount / unitScale,
+      priceToProject,
       indexFactor,
       fxFactor,
       baseFxRate,
@@ -362,7 +383,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     pricePointsByProduct.set(p.id, points);
     priceByProduct.set(
       p.id,
-      points.map((point) => point.net),
+      points.map((point) => point.netProject),
     );
   }
 
@@ -477,7 +498,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     products: input.products.map((p) => {
       const volume = lifecycleVolume(input, p, year, i, volumeMul);
       const pricePoint = pricePointsByProduct.get(p.id)![i];
-      const price = pricePoint.net;
+      const price = pricePoint.netProject;
       const revenueValue = productRevenue.get(p.id)![i];
       const materialValue = productMaterialCost.get(p.id)![i];
       const materialCostPerUnit = volume > 0 ? materialValue / volume : 0;
@@ -513,9 +534,10 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
         productName: p.name,
         volume,
         price,
-        grossPrice: pricePoint.gross,
+        grossPrice: pricePoint.grossProject,
         discountPct: pricePoint.discountPct,
-        discountAmount: pricePoint.discountAmount,
+        discountAmount: pricePoint.discountAmountProject,
+        priceToProject: pricePoint.priceToProject,
         indexFactor: pricePoint.indexFactor,
         fxFactor: pricePoint.fxFactor,
         baseFxRate: pricePoint.baseFxRate,

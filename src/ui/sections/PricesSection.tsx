@@ -291,8 +291,13 @@ export function PricesSection({ project, update, result }: SectionProps) {
     const grossLocal =
       priceMultiplier *
       (previewBasePrice + inflationChange + fxChange);
-    const grossPrice = metric?.grossPrice ?? grossLocal;
-    const priceToProject = grossLocal !== 0 ? grossPrice / grossLocal : 1;
+    const priceToProject = metric?.priceToProject ?? 1;
+    const grossPrice = grossLocal * priceToProject;
+    const discountPct = metric?.discountPct ?? 0;
+    const discountLocal =
+      previewDiscountBase * priceMultiplier * (discountPct / 100);
+    const discountAmount = discountLocal * priceToProject;
+    const netPrice = grossPrice - discountAmount;
 
     return [
       year,
@@ -310,9 +315,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
       priceToProject,
       grossPrice,
       previewDiscountBase,
-      `${fmt(metric?.discountPct ?? 0)}%`,
-      metric?.discountAmount ?? 0,
-      metric?.price ?? 0,
+      `${fmt(discountPct)}%`,
+      discountAmount,
+      netPrice,
     ];
   });
 
@@ -321,6 +326,12 @@ export function PricesSection({ project, update, result }: SectionProps) {
       title="Цены и индексация"
       hint="Цена = базовая цена + изменение инфляции + изменение FX − скидка. Инфлируемая и FX-части задают только изменение к базовой цене."
     >
+      <div className="price-unit-note">
+        <strong>Ввод цен — в рублях.</strong> В правиле цены и предпросмотре
+        указываются фактические рубли, без деления на 1 000. В отчётах суммы
+        по-прежнему выводятся в тыс. руб.
+      </div>
+
       <h4 className="subhead">Правило пересмотра</h4>
       <InputGrid
         rows={ruleRows}

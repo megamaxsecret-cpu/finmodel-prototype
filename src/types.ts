@@ -5,6 +5,7 @@ export interface ProjectConfig {
   unit: string;
   start_year: number;
   end_year: number;
+  price_inputs_in_rub?: boolean;
   discount_rate_pct: number;
   scenario: string;
   labor_method?: 'headcount' | 'routing';
@@ -133,6 +134,7 @@ export interface ProductMetric {
   grossPrice: number;
   discountPct: number;
   discountAmount: number;
+  priceToProject: number;
   indexFactor: number;
   fxFactor: number;
   baseFxRate: number;
