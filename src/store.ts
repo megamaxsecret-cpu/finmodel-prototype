@@ -29,6 +29,7 @@ export interface ProjectRecord {
 export interface ProjectStore {
   activeId: string;
   projects: ProjectRecord[];
+  stubsSeeded?: boolean;
 }
 
 const STORAGE_KEY = 'finmodel-store-v1';
@@ -63,6 +64,55 @@ export function createInitialStore(template: SampleProject): ProjectStore {
   return { activeId: record.id, projects: [record] };
 }
 
+function withStubProjects(
+  store: ProjectStore,
+  template: SampleProject,
+): ProjectStore {
+  if (store.stubsSeeded) return store;
+  if (store.projects.length > 1) {
+    return { ...store, stubsSeeded: true };
+  }
+
+  return {
+    ...store,
+    stubsSeeded: true,
+    projects: [
+      ...store.projects,
+      ...Array.from({ length: 5 }, (_, index) =>
+        createBlankProjectRecord(template, `Проект-заглушка ${index + 1}`),
+      ),
+    ],
+  };
+}
+
+export function createBlankProjectRecord(
+  template: SampleProject,
+  name: string,
+): ProjectRecord {
+  const data = structuredClone(template);
+  data.project.name = name;
+  data.products = [];
+  data.materials = [];
+  data.bom = {};
+  data.routing = [];
+  data.tech_process_documents = [];
+  data.machine_hours = [];
+  data.payroll = { direct: [], indirect: [], sga: [] };
+  data.overhead = [];
+  data.sga = [];
+  data.capex = [];
+  data.funding = { equity: [], debt: [], grants: [] };
+  data.other_income = [];
+  data.other_expense = [];
+  data.launch_dev = [];
+  data.tooling_rd_revenue = [];
+  data.terminal_value = {
+    year: data.project.start_year,
+    amount: 0,
+  };
+  return createProjectRecord(data, name);
+}
+
 function stripDocumentContent(data: SampleProject): SampleProject {
   return {
     ...data,
@@ -91,22 +141,27 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 export function loadStore(template: SampleProject): ProjectStore {
-  if (typeof localStorage === 'undefined') return createInitialStore(template);
+  if (typeof localStorage === 'undefined') {
+    return withStubProjects(createInitialStore(template), template);
+  }
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialStore(template);
+    if (!raw) {
+      return withStubProjects(createInitialStore(template), template);
+    }
 
     const parsed = JSON.parse(raw) as ProjectStore;
     if (!parsed.projects?.length || !parsed.activeId) {
-      return createInitialStore(template);
+      return withStubProjects(createInitialStore(template), template);
     }
     if (!parsed.projects.some((project) => project.id === parsed.activeId)) {
       parsed.activeId = parsed.projects[0].id;
     }
-    return parsed;
+
+    return withStubProjects(parsed, template);
   } catch {
-    return createInitialStore(template);
+    return withStubProjects(createInitialStore(template), template);
   }
 }
 
