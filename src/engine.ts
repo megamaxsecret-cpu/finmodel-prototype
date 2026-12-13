@@ -82,9 +82,11 @@ function buildPriceSeries(
 
   return Array.from({ length: n }, (_, i) => {
     const indexFactor = indexFactors[i] ?? 1;
-    // Единый курс: базой FX служит курс первого года, отдельной базы нет.
+    // Базовый год — первый год проекта. FX-фактор показывает изменение
+    // курса относительно этого года: 1 + (курс года − курс базы) / курс базы.
     const baseFx = fxSeries[0] ?? 1;
-    const fxFactor = baseFx > 0 ? (fxSeries[i] ?? baseFx) / baseFx : 1;
+    const currentFx = fxSeries[i] ?? baseFx;
+    const fxFactor = baseFx > 0 ? 1 + (currentFx - baseFx) / baseFx : 1;
     const gross =
       priceMul *
       (inflatable * indexFactor + fxAmount * fxFactor + fixed);

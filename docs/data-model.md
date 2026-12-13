@@ -113,8 +113,8 @@ inflatable_amount, fx_amount, discount_base_amount, discounts[]`
 `inflatable_amount`, `fx_amount` и `discount_base_amount` — абсолютные суммы
 в валюте проекта. Фиксированная часть =
 `base_price − inflatable_amount − fx_amount`.
-FX-фактор считается от курса первого года проекта: отдельная `fx_bases`
-и `base_fx_rate` не используются.
+FX-фактор считается от разницы курса расчётного года и курса первого
+(базового) года проекта: отдельная `fx_bases` и `base_fx_rate` не используются.
 
 Ввод: карточка + список. Валидация: уникальный code, `launch_year ≤ end_year`.
 

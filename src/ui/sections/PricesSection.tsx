@@ -167,15 +167,34 @@ export function PricesSection({ project, update, result }: SectionProps) {
   const previewProduct =
     project.products.find((p) => p.id === previewId) ?? project.products[0];
 
+  const fxRatesFor = (product: Product | undefined, year: number) => {
+    const projectCurrency = project.project.currency;
+    const fxCurrency = product?.price_rule?.fx_currency ?? projectCurrency;
+    if (!fxCurrency || fxCurrency === projectCurrency) {
+      return { base: 1, current: 1 };
+    }
+
+    const code =
+      product?.price_rule?.fx_indicator ?? `${fxCurrency}_${projectCurrency}`;
+    const series = project.macro[code];
+    const base = series?.[0] ?? 1;
+    const index = year - project.project.start_year;
+
+    return { base, current: series?.[index] ?? base };
+  };
+
   const previewRows = years.map((year) => {
     const metric = result?.productMetrics
       .find((metricYear) => metricYear.year === year)
       ?.products.find((item) => item.productId === previewProduct?.id);
+    const fxRates = fxRatesFor(previewProduct, year);
 
     return [
       year,
       metric ? metric.indexFactor.toFixed(4) : '—',
       metric ? metric.fxFactor.toFixed(4) : '—',
+      fxRates.base,
+      fxRates.current,
       metric?.grossPrice ?? 0,
       `${fmt(metric?.discountPct ?? 0)}%`,
       metric?.discountAmount ?? 0,
@@ -201,7 +220,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
         базовая цена − инфлируемая часть − FX-часть. Если сумма частей больше
         базовой цены, фиксированная часть = 0. Сумма скидки = база скидки ×
         процент скидки. Единый курс валюты задаётся по годам во вкладке
-        «Макро»; FX-фактор = курс года / курс первого года.
+        «Макро». FX-фактор = 1 + (курс года − курс базового года) / курс
+        базового года; базовый год — первый год проекта. Если FX-валюта
+        совпадает с валютой проекта, оба курса равны 1 и FX-фактор = 1.
       </p>
 
       <h4 className="subhead">Обещанные скидки, %</h4>
@@ -237,13 +258,25 @@ export function PricesSection({ project, update, result }: SectionProps) {
           'Год',
           'Индекс-фактор',
           'FX-фактор',
+          'Курс базового года',
+          'Курс года',
           'Цена брутто',
           'Скидка, %',
           'Сумма скидки',
           'Цена нетто',
         ]}
         rows={previewRows}
-        formats={['integer', 'number', 'number', 'number', 'number', 'number', 'number']}
+        formats={[
+          'integer',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+          'number',
+        ]}
       />
     </SectionShell>
   );

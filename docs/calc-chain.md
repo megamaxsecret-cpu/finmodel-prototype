@@ -36,7 +36,7 @@ capex[y] = payments[y] * capex_multiplier
 
 ```
 index_factor[y] = Π (1 + index[k] / 100)
-fx_factor[y]    = fx_rate[y] / fx_rate[base]
+fx_factor[y]    = 1 + (fx_rate[y] − fx_rate[base]) / fx_rate[base]
 
 fixed_amount   = max(0, base_price − inflatable_amount − fx_amount)
 gross_price[y] = price_mul * (
@@ -56,8 +56,8 @@ price[y]           = gross_price[y] - discount_amount[y]
 - `discount_base_amount` — абсолютная база, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
 - `fx_rate[y]` — единый курс валюты из вкладки «Макро»;
-- `base` — первый год проекта: курс этого года служит базой FX,
-  отдельная база не задаётся;
+- `base` — первый год проекта: FX-фактор считается от разницы курсов
+  базового и расчётного года, отдельная база FX не задаётся;
 - сценарный множитель цены применяется к gross price;
 - если правило не задано: `inflatable_amount = base_price`, `fx_amount = 0`,
   скидка 0 — поведение совпадает с простой индексацией.

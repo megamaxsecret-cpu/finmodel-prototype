@@ -423,9 +423,10 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    expect(metric.fxFactor).toBeCloseTo(92 / 85, 4);
+    const fxFactor = 1 + (92 - 85) / 85;
+    expect(metric.fxFactor).toBeCloseTo(fxFactor, 4);
     expect(metric.grossPrice).toBeCloseTo(
-      2.5 * 1.04 + 2.5 * (92 / 85),
+      2.5 * 1.04 + 2.5 * fxFactor,
       4,
     );
   });
