@@ -1,6 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import type { CashFlowMetrics, EngineResult, OverheadCategory } from '../types';
+import type {
+  CashFlowMetrics,
+  EngineResult,
+  OverheadCategory,
+  SgaCategory,
+} from '../types';
 import { OVERHEAD_CATEGORIES } from '../overheadCategories';
+import {
+  SGA_CATEGORIES,
+  SGA_MARKETING_CHILDREN,
+  SGA_TOP_CATEGORIES,
+} from '../sgaCategories';
 import { fmt } from './utils';
 
 interface Props {
@@ -59,11 +69,111 @@ export function ReportsPanel({ result }: Props) {
     ),
   }));
 
-  const sgaDetail: PlNode[] = result.sgaBreakdown.map((component, index) => ({
-    id: `sga-${component.key}-${index}`,
-    label: component.label,
-    values: component.values.map((value) => -value),
-  }));
+  const sgaCategoryValues = new Map<SgaCategory, number[]>();
+  for (const category of SGA_CATEGORIES) {
+    sgaCategoryValues.set(
+      category.key,
+      new Array(result.years.length).fill(0),
+    );
+  }
+  for (const component of result.sgaBreakdown) {
+    const target =
+      sgaCategoryValues.get(component.category) ??
+      sgaCategoryValues.get('other_admin')!;
+    for (let i = 0; i < result.years.length; i++) {
+      target[i] += component.values[i] ?? 0;
+    }
+  }
+
+  const marketingValues = (sgaCategoryValues.get('marketing') ?? []).map(
+    (value, index) =>
+      value +
+      SGA_MARKETING_CHILDREN.reduce(
+        (sum, child) =>
+          sum + (sgaCategoryValues.get(child.key)?.[index] ?? 0),
+        0,
+      ),
+  );
+
+  const sgaDetail: PlNode[] = SGA_TOP_CATEGORIES.map((category) => {
+    if (category.key === 'marketing') {
+      return {
+        id: 'sga-cat-marketing',
+        label: 'Маркетинговые услуги',
+        values: marketingValues.map((value) => -value),
+        children: SGA_MARKETING_CHILDREN.map((child) => ({
+          id: `sga-cat-${child.key}`,
+          label: child.label,
+          values: (sgaCategoryValues.get(child.key) ?? []).map(
+            (value) => -value,
+          ),
+        })),
+      };
+    }
+    return {
+      id: `sga-cat-${category.key}`,
+      label: category.label,
+      values: (sgaCategoryValues.get(category.key) ?? []).map(
+        (value) => -value,
+      ),
+    };
+  });
+
+  const zeroValues = r.map(() => 0);
+  const sgaLaborChildren: PlNode[] = [
+    {
+      id: 'sga-payroll',
+      label: 'ФОТ',
+      values: r.map((x) => -x.sgaPayrollBase),
+      children: [
+        {
+          id: 'sga-worked',
+          label: 'Оплата за отработанное время',
+          values: r.map((x) => -x.sgaPayrollBase),
+        },
+        {
+          id: 'sga-incentives',
+          label: 'Поощрительные выплаты',
+          values: zeroValues,
+        },
+        {
+          id: 'sga-vacation',
+          label: 'Оплата отпусков',
+          values: zeroValues,
+        },
+        {
+          id: 'sga-vacation-reserve',
+          label: 'Резерв на отпуска',
+          values: zeroValues,
+        },
+        {
+          id: 'sga-nonworked',
+          label: 'Оплата за неотработанное время (кроме отпусков)',
+          values: zeroValues,
+        },
+        {
+          id: 'sga-other-accruals',
+          label: 'Прочие виды начислений',
+          values: zeroValues,
+        },
+      ],
+    },
+    {
+      id: 'sga-bonus-reserve',
+      label: 'Резерв на премию по итогам года с ЕСН',
+      values: zeroValues,
+    },
+    {
+      id: 'sga-social',
+      label: 'Страховые взносы',
+      values: r.map((x) => -x.sgaSocial),
+    },
+    {
+      id: 'sga-other-personnel',
+      label: 'Прочие расходы на персонал',
+      values: zeroValues,
+    },
+  ];
 
   const plTree: PlNode[] = [
     { id: 'revenue', label: 'Выручка', values: r.map((x) => x.revenue), bold: true },
@@ -148,9 +258,10 @@ export function ReportsPanel({ result }: Props) {
       bold: true,
       children: [
         {
-          id: 'sga-personnel',
-          label: 'Затраты на персонал (SGA)',
+          id: 'sga-labor',
+          label: 'Оплата труда, вкл. налоги',
           values: r.map((x) => -x.sgaPersonnel),
+          children: sgaLaborChildren,
         },
         {
           id: 'sga-depreciation',
@@ -160,7 +271,7 @@ export function ReportsPanel({ result }: Props) {
         },
         {
           id: 'sga-other',
-          label: 'Прочие коммерческие и административные',
+          label: 'Прочие, вкл.',
           values: r.map((x) => -x.sgaOther),
           children: sgaDetail,
         },
@@ -300,8 +411,9 @@ export function ReportsPanel({ result }: Props) {
       <p className="muted small">
         Амортизация в разбивке производственных и коммерческих расходов
         показана справочно («в т.ч.») и вычитается один раз в строке
-        «Амортизация» после EBITDA. Группы строк можно сворачивать кнопками
-        «+» / «−».
+        «Амортизация» после EBITDA. Детализация ФОТ в SG&A справочная:
+        базовая оплата отнесена на «Оплата за отработанное время». Группы
+        строк можно сворачивать кнопками «+» / «−».
       </p>
 
       <CashFlowBlock

@@ -14,13 +14,13 @@ import {
   GrantsSection,
   LaunchSection,
   OtherSection,
-  SgaSection,
   TaxesSection,
   TerminalSection,
   ToolingSection,
   WorkingCapitalSection,
 } from './sections/ReadOnlySections';
 import { OverheadSection } from './sections/OverheadSection';
+import { SgaSection } from './sections/SgaSection';
 import { MachineHoursSection } from './sections/MachineHoursSection';
 import { MaterialsSection } from './sections/MaterialsSection';
 import { ProductsSection } from './sections/ProductsSection';

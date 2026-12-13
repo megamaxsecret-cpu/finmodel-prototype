@@ -147,6 +147,10 @@ describe('sample project', () => {
       6,
     );
     expect(row.sga).toBeCloseTo(row.sgaPersonnel + row.sgaOther, 6);
+    expect(row.sgaPayrollBase + row.sgaSocial).toBeCloseTo(
+      row.sgaPersonnel,
+      6,
+    );
     expect(row.ebitda).toBeCloseTo(
       row.marginalProfit - row.sga + row.otherIncome - row.otherExpense,
       6,
@@ -169,6 +173,14 @@ describe('sample project', () => {
       0,
     );
     expect(sgaDetail).toBeCloseTo(row.sgaOther, 6);
+    expect(
+      result.sgaBreakdown.find((component) => component.label === 'marketing')
+        ?.category,
+    ).toBe('marketing');
+    expect(
+      result.sgaBreakdown.find((component) => component.label === 'it')
+        ?.category,
+    ).toBe('it');
   });
 
   it('splits overhead into calculated and manual components', () => {

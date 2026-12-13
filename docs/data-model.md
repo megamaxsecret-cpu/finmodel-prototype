@@ -219,8 +219,13 @@ maintenance, repair, auxiliary, depreciation, building, other, indexes` —
 ### 12. Коммерческие и административные — `sga`
 
 `cost_element_id, subgroup (commercial/admin), year, scenario,
-driver (fixed/pct_of_revenue/per_unit), value, currency,
+driver (fixed/pct_of_revenue/per_unit), category, value, currency,
 allocation_pct, index_indicator_id`
+
+`category` — категория SG&A: налоги, страхование, аренда, охрана, связь,
+корпоративные мероприятия, командировки, представительские, юридические
+услуги, ИТ, перевозки, кейтеринг, материалы, авто, обслуживание ТС,
+маркетинг и его подкатегории, комиссионеры, прочие управленческие.
 
 ### 13. Финансирование
 

@@ -1,5 +1,6 @@
 import type { EngineResult, SampleProject } from './types';
 import { inferOverheadCategory } from './overheadCategories';
+import { inferSgaCategory } from './sgaCategories';
 
 export interface VersionMetrics {
   revenue: number;
@@ -145,6 +146,16 @@ function migrateProject(project: SampleProject): void {
   project.overhead.forEach((item) => {
     if (!item.category) {
       item.category = inferOverheadCategory(item.name);
+    }
+  });
+  project.sga.forEach((item) => {
+    const inferred = inferSgaCategory(item.name);
+    if (
+      !item.category ||
+      (item.category === 'Прочие управленческие расходы' &&
+        inferred !== 'Прочие управленческие расходы')
+    ) {
+      item.category = inferred;
     }
   });
 }

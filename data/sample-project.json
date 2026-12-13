@@ -165,9 +165,9 @@
   ],
 
   "sga": [
-    { "name": "marketing", "driver": "fixed",       "value": 4000 },
-    { "name": "it",        "driver": "fixed",       "value": 1500 },
-    { "name": "Транспортные расходы", "driver": "pct_revenue", "value": 2, "group": "transport" }
+    { "name": "marketing", "driver": "fixed", "value": 4000, "category": "Маркетинговые услуги" },
+    { "name": "it",        "driver": "fixed", "value": 1500, "category": "Расходы на ИТ" },
+    { "name": "Транспортные расходы", "driver": "pct_revenue", "value": 2, "group": "transport", "category": "Услуги перевозки" }
   ],
 
   "capex": [

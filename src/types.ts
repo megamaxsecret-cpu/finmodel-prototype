@@ -225,11 +225,36 @@ export interface OverheadItem {
   category?: string;
 }
 
+export type SgaCategory =
+  | 'taxes'
+  | 'insurance'
+  | 'rent'
+  | 'security'
+  | 'communications'
+  | 'corporate_events'
+  | 'business_travel'
+  | 'representation'
+  | 'legal'
+  | 'it'
+  | 'transportation'
+  | 'catering'
+  | 'materials'
+  | 'car_compensation'
+  | 'vehicle_maintenance'
+  | 'marketing'
+  | 'marketing_design'
+  | 'marketing_events'
+  | 'marketing_advertising'
+  | 'marketing_other'
+  | 'commissions'
+  | 'other_admin';
+
 export interface SgaItem {
   name: string;
   driver: 'fixed' | 'pct_revenue' | 'per_unit';
   value: number;
   group?: 'sga' | 'transport';
+  category?: string;
 }
 
 export interface CapexItem {
@@ -340,6 +365,8 @@ export interface YearRow {
   contributionMarginPct: number;
   sga: number;
   sgaPersonnel: number;
+  sgaPayrollBase: number;
+  sgaSocial: number;
   sgaOther: number;
   sgaDepreciation: number;
   otherIncome: number;
@@ -391,6 +418,7 @@ export interface OverheadComponentBreakdown {
 export interface BreakdownItem {
   key: string;
   label: string;
+  category: SgaCategory;
   values: number[];
 }
 

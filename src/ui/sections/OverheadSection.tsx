@@ -86,6 +86,8 @@ export function OverheadSection({ project, update, result }: SectionProps) {
       otherTotalValues[index],
   );
 
+  const indent = (level: number) => '\u00A0\u00A0'.repeat(level);
+
   const makeRow = (id: string, name: string, values: number[]): GridRow => {
     const row: GridRow = {
       id,
@@ -105,7 +107,7 @@ export function OverheadSection({ project, update, result }: SectionProps) {
     ...OVERHEAD_CATEGORIES.map((category) =>
       makeRow(
         `cat-${category.key}`,
-        `— ${category.label}`,
+        `${indent(1)}${category.label}`,
         categoryValues.get(category.key) ?? [],
       ),
     ),

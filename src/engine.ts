@@ -12,6 +12,7 @@ import type {
   ProductMetricYear,
 } from './types';
 import { overheadCategoryKey } from './overheadCategories';
+import { sgaCategoryKey } from './sgaCategories';
 
 function yearsOf(start: number, end: number): number[] {
   const out: number[] = [];
@@ -120,6 +121,35 @@ function lifecycleVolume(
     (product.probability_factor_pct[index] ?? 100) / 100;
 
   return declaredVolume * probability;
+}
+
+function laborCostParts(
+  roles: PayrollRole[],
+  wageFactor: number[],
+  n: number,
+): { base: number[]; social: number[]; total: number[] } {
+  const base = new Array<number>(n).fill(0);
+  const social = new Array<number>(n).fill(0);
+
+  for (const role of roles) {
+    const alloc = (role.allocation_pct ?? 100) / 100;
+    for (let i = 0; i < n; i++) {
+      const gross =
+        (role.headcount[i] ?? 0) *
+        role.monthly_salary *
+        12 *
+        wageFactor[i] *
+        alloc;
+      base[i] += gross;
+      social[i] += gross * ((role.social_pct ?? 0) / 100);
+    }
+  }
+
+  return {
+    base,
+    social,
+    total: base.map((value, i) => value + social[i]),
+  };
 }
 
 function laborCost(roles: PayrollRole[], wageFactor: number[], n: number): number[] {
@@ -486,7 +516,8 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const indirectLabor = laborCost(input.payroll.indirect, wageFactor, n).map(
     (v) => v * costMul,
   );
-  const sgaPayroll = laborCost(input.payroll.sga, wageFactor, n);
+  const sgaPayrollParts = laborCostParts(input.payroll.sga, wageFactor, n);
+  const sgaPayroll = sgaPayrollParts.total;
 
   // ---- electricity: equipment power × routing cycle time × volume ----
   const electricityCost = new Array<number>(n).fill(0);
@@ -652,6 +683,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     sgaBreakdown.push({
       key: `sga-${index}`,
       label: item.name,
+      category: sgaCategoryKey(item.category),
       values,
     });
   });
@@ -1014,6 +1046,8 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     contributionMarginPct: contributionMarginPct[i],
     sga: sga[i],
     sgaPersonnel: sgaPersonnel[i],
+    sgaPayrollBase: sgaPayrollParts.base[i],
+    sgaSocial: sgaPayrollParts.social[i],
     sgaOther: sgaOther[i],
     sgaDepreciation: sgaDepreciation[i],
     otherIncome: otherIncome[i],

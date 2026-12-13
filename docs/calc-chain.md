@@ -230,16 +230,32 @@ contribution_margin  = marginal_profit / revenue * 100
 ## 10. SGA, EBITDA / EBIT
 
 ```
-sga[y] = Σ fixed + Σ pct_of_revenue * revenue + Σ per_unit * volume
-         + sga_payroll
-sga_personnel = sga_payroll
-sga_other     = sga - sga_personnel
-ebitda[y]     = marginal_profit - sga + other_income - other_expense
-ebit[y]       = ebitda - depreciation_total
+sga_payroll_base = Σ headcount * monthly_salary * 12
+                   * wage_index * allocation_pct/100
+sga_social       = sga_payroll_base * social_pct/100
+sga_personnel    = sga_payroll_base + sga_social
+sga_other        = Σ fixed + Σ pct_of_revenue * revenue
+                   + Σ per_unit * volume
+sga[y]           = sga_personnel + sga_other
+ebitda[y]        = marginal_profit - sga + other_income - other_expense
+ebit[y]          = ebitda - depreciation_total
 ```
+
+Структура прочих SG&A:
+```
+taxes, insurance, rent, security, communications,
+corporate_events, business_travel, representation, legal,
+it, transportation, catering, materials, car_compensation,
+vehicle_maintenance, marketing (design, events, advertising, other),
+commissions, other_admin
+```
+Маркетинговые услуги — родительская группа; её сумма включает прямые
+расходы и подкатегории.
 
 Амортизация в разбивке производственных и коммерческих расходов
 показывается справочно и вычитается один раз после EBITDA.
+Детализация ФОТ справочная: базовая оплата отнесена на «Оплата за
+отработанное время».
 
 ## 11. Проценты и долг
 
