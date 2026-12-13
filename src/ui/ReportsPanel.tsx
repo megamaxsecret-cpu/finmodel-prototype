@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import type { CashFlowMetrics, EngineResult } from '../types';
+import type { CashFlowMetrics, EngineResult, OverheadCategory } from '../types';
+import { OVERHEAD_CATEGORIES } from '../overheadCategories';
 import { fmt } from './utils';
 
 interface Props {
@@ -30,18 +31,33 @@ export function ReportsPanel({ result }: Props) {
   const years = result.years;
   const r = result.rows;
 
-  const overheadDetail: PlNode[] = [
-    ...result.overheadBreakdown.map((component, index) => ({
-      id: `oh-${component.key}-${index}`,
-      label: component.label,
-      values: component.values.map((value) => -value),
-    })),
-    {
-      id: 'oh-other-direct',
-      label: 'Прочие прямые расходы',
-      values: r.map((x) => -x.otherDirectCost),
-    },
-  ];
+  const overheadCategoryValues = new Map<OverheadCategory, number[]>();
+  for (const category of OVERHEAD_CATEGORIES) {
+    overheadCategoryValues.set(
+      category.key,
+      new Array(result.years.length).fill(0),
+    );
+  }
+  for (const component of result.overheadBreakdown) {
+    const target =
+      overheadCategoryValues.get(component.category) ??
+      overheadCategoryValues.get('other')!;
+    for (let i = 0; i < result.years.length; i++) {
+      target[i] += component.values[i] ?? 0;
+    }
+  }
+  const otherCategory = overheadCategoryValues.get('other')!;
+  r.forEach((row, i) => {
+    otherCategory[i] += row.otherDirectCost ?? 0;
+  });
+
+  const overheadDetail: PlNode[] = OVERHEAD_CATEGORIES.map((category) => ({
+    id: `oh-cat-${category.key}`,
+    label: category.label,
+    values: (overheadCategoryValues.get(category.key) ?? []).map(
+      (value) => -value,
+    ),
+  }));
 
   const sgaDetail: PlNode[] = result.sgaBreakdown.map((component, index) => ({
     id: `sga-${component.key}-${index}`,
@@ -95,18 +111,18 @@ export function ReportsPanel({ result }: Props) {
       children: [
         {
           id: 'production-personnel',
-          label: 'Затраты на персонал (производство)',
+          label: 'Оплата труда, вкл. налоги',
           values: r.map((x) => -x.productionPersonnel),
         },
         {
           id: 'production-depreciation',
-          label: 'Амортизация (производство, справочно)',
+          label: 'Амортизация (справочно)',
           values: r.map((x) => x.productionDepreciation),
           memo: true,
         },
         {
           id: 'production-other',
-          label: 'Прочие производственные накладные',
+          label: 'Прочие ПНР, вкл.',
           values: r.map((x) => -x.productionOther),
           children: overheadDetail,
         },

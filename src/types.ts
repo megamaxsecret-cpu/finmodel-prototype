@@ -194,6 +194,24 @@ export interface MachineHoursItem {
   indexes?: Partial<Record<MachineCostCategory, string>>;
 }
 
+export type OverheadCategory =
+  | 'materials'
+  | 'energy'
+  | 'repair'
+  | 'tools'
+  | 'labor_protection'
+  | 'transport'
+  | 'rent'
+  | 'defects'
+  | 'warranty'
+  | 'insurance'
+  | 'laboratories'
+  | 'it'
+  | 'waste'
+  | 'cleaning'
+  | 'security'
+  | 'other';
+
 export interface OverheadItem {
   name: string;
   driver:
@@ -204,6 +222,7 @@ export interface OverheadItem {
     | 'pct_of_direct_labor'
     | 'electricity';
   value: number;
+  category?: string;
 }
 
 export interface SgaItem {
@@ -365,6 +384,7 @@ export interface OverheadComponentBreakdown {
   key: string;
   label: string;
   type: 'calculated' | 'manual';
+  category: OverheadCategory;
   values: number[];
 }
 

@@ -1,4 +1,5 @@
 import type { EngineResult, SampleProject } from './types';
+import { inferOverheadCategory } from './overheadCategories';
 
 export interface VersionMetrics {
   revenue: number;
@@ -140,6 +141,14 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
   };
 }
 
+function migrateProject(project: SampleProject): void {
+  project.overhead.forEach((item) => {
+    if (!item.category) {
+      item.category = inferOverheadCategory(item.name);
+    }
+  });
+}
+
 export function loadStore(template: SampleProject): ProjectStore {
   if (typeof localStorage === 'undefined') {
     return withStubProjects(createInitialStore(template), template);
@@ -158,6 +167,11 @@ export function loadStore(template: SampleProject): ProjectStore {
     if (!parsed.projects.some((project) => project.id === parsed.activeId)) {
       parsed.activeId = parsed.projects[0].id;
     }
+
+    parsed.projects.forEach((project) => {
+      migrateProject(project.data);
+      project.versions.forEach((version) => migrateProject(version.data));
+    });
 
     return withStubProjects(parsed, template);
   } catch {

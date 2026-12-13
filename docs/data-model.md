@@ -198,8 +198,13 @@ driver (headcount/revenue/time/machine_hours), year_from, year_to`
 ### 11. Производственные накладные — `mfg_overhead`
 
 `cost_element_id, year, scenario, driver (fixed_annual/per_machine_hour/
-per_labor_hour/per_unit/pct_of_direct_labor), value, currency,
+per_labor_hour/per_unit/pct_of_direct_labor), category, value, currency,
 index_indicator_id, allocation_driver, notes`
+
+`category` — одна из стандартных категорий ПНР: материалы, энергоресурсы,
+ремонт и обслуживание, инструмент и оснастка, охрана труда, транспорт,
+аренда, брак, гарантийный ремонт, страхование, лаборатории и качество,
+ИТ и лицензии, вывоз отходов, клининг, охрана, прочие.
 
 Расчётные компоненты (электроэнергия и категории карточки оборудования)
 формируются движком автоматически; в `overhead` хранятся только ручные

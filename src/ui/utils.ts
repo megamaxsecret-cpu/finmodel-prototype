@@ -12,5 +12,6 @@ const nf = new Intl.NumberFormat('ru-RU', {
 });
 
 export function fmt(v: number): string {
+  if (v === 0 || Object.is(v, -0)) return '0,0';
   return nf.format(v);
 }

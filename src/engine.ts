@@ -11,6 +11,7 @@ import type {
   Product,
   ProductMetricYear,
 } from './types';
+import { overheadCategoryKey } from './overheadCategories';
 
 function yearsOf(start: number, end: number): number[] {
   const out: number[] = [];
@@ -528,17 +529,27 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     key: 'electricity',
     label: 'Электроэнергия',
     type: 'calculated',
+    category: 'energy',
     values: electricityCost.map((value) => value * costMul),
   });
 
   const machineCostCategories: Array<{
     key: 'maintenance' | 'repair' | 'auxiliary' | 'other';
     label: string;
+    category: 'repair' | 'materials' | 'other';
   }> = [
-    { key: 'maintenance', label: 'Обслуживание оборудования' },
-    { key: 'repair', label: 'Ремонт оборудования' },
-    { key: 'auxiliary', label: 'Вспомогательные материалы' },
-    { key: 'other', label: 'Прочее (машино-часы)' },
+    {
+      key: 'maintenance',
+      label: 'Обслуживание оборудования',
+      category: 'repair',
+    },
+    { key: 'repair', label: 'Ремонт оборудования', category: 'repair' },
+    {
+      key: 'auxiliary',
+      label: 'Вспомогательные материалы',
+      category: 'materials',
+    },
+    { key: 'other', label: 'Прочее (машино-часы)', category: 'other' },
   ];
 
   for (const category of machineCostCategories) {
@@ -557,6 +568,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       key: category.key,
       label: category.label,
       type: 'calculated',
+      category: category.category,
       values,
     });
   }
@@ -582,6 +594,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       key: `manual-${index}`,
       label: item.name,
       type: 'manual',
+      category: overheadCategoryKey(item.category),
       values,
     });
   });
