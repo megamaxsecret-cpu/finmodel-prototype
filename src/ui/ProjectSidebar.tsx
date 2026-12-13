@@ -23,9 +23,35 @@ export function ProjectSidebar({
   onRestoreVersion,
   onOpenManager,
 }: Props) {
+  const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('finmodel-sidebar-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set([activeProject.id]),
   );
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const projects = [...store.projects]
+    .filter((project) =>
+      project.data.project.name.toLowerCase().includes(normalizedQuery),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'finmodel-sidebar-collapsed',
+        collapsed ? '1' : '0',
+      );
+    } catch {
+      // Настройка интерфейса не критична, если хранилище недоступно.
+    }
+  }, [collapsed]);
 
   useEffect(() => {
     setExpanded((prev) => {
@@ -35,6 +61,24 @@ export function ProjectSidebar({
       return next;
     });
   }, [activeProject.id]);
+
+  if (collapsed) {
+    return (
+      <aside className="project-sidebar collapsed">
+        <button
+          type="button"
+          className="sidebar-expand"
+          onClick={() => setCollapsed(false)}
+          title="Развернуть панель проектов"
+          aria-label="Развернуть панель проектов"
+          aria-expanded={false}
+        >
+          ›
+        </button>
+        <div className="sidebar-rail-label">Проекты</div>
+      </aside>
+    );
+  }
 
   const toggle = (id: string) => {
     setExpanded((prev) => {
@@ -52,19 +96,47 @@ export function ProjectSidebar({
           <div className="sidebar-title">Проекты</div>
           <div className="muted small">Проекты и версии</div>
         </div>
-        <button
-          type="button"
-          className="sidebar-icon"
-          onClick={() => onOpenManager('projects')}
-          title="Управление проектами"
-          aria-label="Управление проектами"
-        >
-          ⋯
-        </button>
+        <div className="sidebar-head-actions">
+          <button
+            type="button"
+            className="sidebar-icon"
+            onClick={() => setCollapsed(true)}
+            title="Свернуть панель проектов"
+            aria-label="Свернуть панель проектов"
+            aria-expanded={true}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="sidebar-icon"
+            onClick={() => onOpenManager('projects')}
+            title="Управление проектами"
+            aria-label="Управление проектами"
+          >
+            ⋯
+          </button>
+        </div>
       </div>
 
+      <input
+        className="sidebar-search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Поиск проекта"
+        aria-label="Поиск проекта"
+      />
+      {normalizedQuery && (
+        <div className="muted small sidebar-search-count">
+          Найдено: {projects.length} из {store.projects.length}
+        </div>
+      )}
+
       <div className="project-tree">
-        {store.projects.map((project) => {
+        {projects.length === 0 && (
+          <div className="tree-empty">Проекты не найдены</div>
+        )}
+        {projects.map((project) => {
           const isActive = project.id === activeProject.id;
           const isExpanded = expanded.has(project.id);
           const hasVersions = project.versions.length > 0;

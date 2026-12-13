@@ -35,11 +35,13 @@ ApiProjectStorage  →  REST API  →  PostgreSQL
 
 ### `projects`
 
-`id, owner_id, name, scenario_id, data jsonb, created_at, updated_at,
-deleted_at, lock_version`
+`id, owner_id, name, scenario_id, data jsonb, is_favorite, created_at,
+updated_at, archived_at, lock_version`
 
 - `data` — текущее состояние входных данных проекта (JSON);
 - `scenario_id` — выбранный сценарий;
+- `is_favorite` — закрепление в панели;
+- `archived_at` — архив вместо безвозвратного удаления;
 - `lock_version` — оптимистическая блокировка при совместном редактировании.
 
 ### `project_versions`
@@ -64,13 +66,27 @@ storage_key, uploaded_at`
 
 `id, user_id, project_id, action, payload jsonb, created_at`
 
+## Масштабирование на 100+ проектов
+
+- Список проектов отдаёт только метаданные: `id, name, updated_at,
+  version_count, is_favorite, archived_at`.
+- Поиск и пагинация — на сервере:
+  `GET /api/projects?q=&page=&limit=&sort=updated_at&archived=false`.
+- Индексы: `lower(name)`, `updated_at`, `owner_id`, `is_favorite`.
+- Версии грузятся лениво по активному проекту, а не вместе со списком.
+- В UI: поиск, недавние, избранное, каталог проектов; дерево версий —
+  только для активного проекта.
+- Для тысяч проектов — виртуализация списка на клиенте.
+- Удаление заменяется архивированием (`archived_at`).
+
 ## API
 
 ```
-GET    /api/projects
+GET    /api/projects?q=&page=&limit=&sort=updated_at&archived=false
 POST   /api/projects
 GET    /api/projects/:id
-PATCH  /api/projects/:id          # имя, сценарий, data
+PATCH  /api/projects/:id          # имя, сценарий, data, is_favorite
+POST   /api/projects/:id/archive
 DELETE /api/projects/:id
 
 GET    /api/projects/:id/versions

@@ -55,8 +55,16 @@ export function ProjectManager({
     `Проект ${store.projects.length + 1}`,
   );
   const [versionLabel, setVersionLabel] = useState('');
+  const [projectQuery, setProjectQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+
+  const normalizedQuery = projectQuery.trim().toLowerCase();
+  const filteredProjects = [...store.projects]
+    .filter((project) =>
+      project.data.project.name.toLowerCase().includes(normalizedQuery),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const startRename = (project: ProjectRecord) => {
     setEditingId(project.id);
@@ -158,8 +166,23 @@ export function ProjectManager({
                 </button>
               </div>
 
+              <div className="search-row">
+                <input
+                  value={projectQuery}
+                  onChange={(event) => setProjectQuery(event.target.value)}
+                  placeholder="Поиск проекта по названию"
+                  aria-label="Поиск проекта по названию"
+                />
+                <span className="muted small">
+                  {filteredProjects.length} из {store.projects.length}
+                </span>
+              </div>
+
               <div className="project-list">
-                {store.projects.map((project) => (
+                {filteredProjects.length === 0 && (
+                  <p className="muted small">Проекты не найдены.</p>
+                )}
+                {filteredProjects.map((project) => (
                   <div
                     key={project.id}
                     className={`project-row ${
