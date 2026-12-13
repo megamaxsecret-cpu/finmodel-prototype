@@ -329,15 +329,27 @@ export function MachineHoursSection({ project, update }: SectionProps) {
   };
 
   const onSummaryClick = (id: string, field: string) => {
-    if (field === '__select') setSelectedId(id);
-    else if (field === '__duplicate') duplicateItem(id);
-    else if (field === '__delete') deleteItem(id);
+    if (field === '__select') {
+      setSelectedId(id);
+      return;
+    }
+    if (field === '__duplicate') {
+      duplicateItem(id);
+      return;
+    }
+    if (field === '__delete') {
+      deleteItem(id);
+      return;
+    }
+
+    setSelectedId(id);
+    setView('card');
   };
 
   return (
     <SectionShell
       title="Машино-часы"
-      hint="Ставки машино-часа по оборудованию и расчёт затрат по категориям в карточке."
+      hint="Клик по строке сводной таблицы открывает карточку оборудования. Ввод часов и параметров — в карточке."
     >
       <div className="subtabs">
         <button
