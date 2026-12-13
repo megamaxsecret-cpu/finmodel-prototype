@@ -35,10 +35,18 @@ export function PricesSection({ project, update, result }: SectionProps) {
     return product.price_rule;
   };
 
+  const baseFxByProduct = new Map(
+    (result?.productMetrics[0]?.products ?? []).map((metric) => [
+      metric.productId,
+      metric.baseFxRate,
+    ]),
+  );
+
   const ruleRows: GridRow[] = project.products.map((p) => {
     const rule = p.price_rule;
     const inflatable = rule?.inflatable_amount ?? p.base_price;
     const fxAmount = rule?.fx_amount ?? 0;
+    const fxAmountInPrice = fxAmount * (baseFxByProduct.get(p.id) ?? 1);
     const discountBase = rule?.discount_base_amount ?? p.base_price;
     return {
       id: p.id,
@@ -50,7 +58,10 @@ export function PricesSection({ project, update, result }: SectionProps) {
       fx_currency: rule?.fx_currency ?? project.project.currency,
       inflatable_amount: inflatable,
       fx_amount: fxAmount,
-      fixed_amount: Math.max(0, p.base_price - inflatable - fxAmount),
+      fixed_amount: Math.max(
+        0,
+        p.base_price - inflatable - fxAmountInPrice,
+      ),
       discount_base_amount: discountBase,
     };
   });
@@ -95,10 +106,10 @@ export function PricesSection({ project, update, result }: SectionProps) {
     },
     {
       field: 'fx_amount',
-      header: 'FX-часть',
+      header: 'FX-часть, валюта FX',
       editable: true,
       numeric: true,
-      width: 110,
+      width: 150,
     },
     {
       field: 'fixed_amount',
@@ -209,7 +220,7 @@ export function PricesSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Цены и индексация"
-      hint="Цена = инфлируемая часть × индекс + FX-часть × курс + фиксированная часть − скидка. Валюта цены и валюта FX-части задаются отдельно."
+      hint="Цена = инфлируемая часть × индекс + FX-часть в валюте FX × курс + фиксированная часть − скидка. Валюта цены и валюта FX-части задаются отдельно."
     >
       <h4 className="subhead">Правило пересмотра</h4>
       <InputGrid
@@ -219,14 +230,15 @@ export function PricesSection({ project, update, result }: SectionProps) {
         height={260}
       />
       <p className="muted small">
-        Валюта цены определяет, в какой валюте заданы базовая цена, абсолютные
-        части и база скидки. Валюта FX — валюта, по разнице курса которой
-        индексируется FX-часть. Итоговая цена пересчитывается в валюту
-        проекта. Фиксированная часть = базовая цена − инфлируемая часть −
-        FX-часть; если сумма частей больше базовой цены, она равна 0. Сумма
-        скидки = база скидки × процент скидки. FX-фактор = 1 + (курс FX/цены
-        года − курс FX/цены базового года) / курс FX/цены базового года;
-        базовый год — первый год проекта. Курсы задаются во вкладке «Макро».
+        Валюта цены определяет, в какой валюте заданы базовая цена,
+        инфлируемая часть и база скидки. FX-часть задаётся в валюте FX и
+        пересчитывается в валюту цены по курсу базового года. Фиксированная
+        часть = базовая цена − инфлируемая часть − FX-часть в валюте цены;
+        если сумма частей больше базовой цены, она равна 0. Итоговая цена
+        пересчитывается в валюту проекта. Сумма скидки = база скидки ×
+        процент скидки. FX-фактор = 1 + (курс FX/цены года − курс FX/цены
+        базового года) / курс FX/цены базового года; базовый год — первый
+        год проекта. Курсы задаются во вкладке «Макро».
       </p>
 
       <h4 className="subhead">Обещанные скидки, %</h4>

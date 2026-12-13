@@ -483,7 +483,8 @@ const groups: TermGroup[] = [
       {
         abbr: 'FX amount',
         full: 'FX-часть',
-        description: 'Абсолютная часть цены, зависящая от разницы курсов валют.',
+        description:
+          'Абсолютная часть цены в валюте FX; пересчитывается в валюту цены по курсу базового года.',
       },
       {
         abbr: 'Discount base',

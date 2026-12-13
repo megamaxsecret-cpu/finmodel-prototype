@@ -388,7 +388,7 @@ describe('sample project', () => {
       price_currency: 'RUB',
       fx_currency: 'USD',
       inflatable_amount: 4,
-      fx_amount: 2,
+      fx_amount: 0.02,
       discount_base_amount: 5,
       discounts: [0, 10, 0, 0, 0, 0, 0, 0, 0, 0],
     };
@@ -398,7 +398,7 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    const gross = 4 * 1.04 + 2 * (92 / 90) + 4;
+    const gross = 4 * 1.04 + 0.02 * 92 + 4.2;
     expect(y2027.grossPrice).toBeCloseTo(gross, 4);
     expect(y2027.discountPct).toBeCloseTo(10, 4);
     expect(y2027.discountAmount).toBeCloseTo(0.5, 4);
@@ -445,9 +445,9 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    // 5 USD, привязанные к EUR/USD, в 2027 году = 459 RUB.
-    expect(metric.grossPrice).toBeCloseTo(459, 4);
-    expect(metric.price).toBeCloseTo(459, 4);
+    // FX-часть 5 EUR по курсу 2027 года 102 RUB/EUR = 510 RUB.
+    expect(metric.grossPrice).toBeCloseTo(510, 4);
+    expect(metric.price).toBeCloseTo(510, 4);
   });
 
   it('uses the first-year exchange rate as the price FX base', () => {
@@ -461,7 +461,7 @@ describe('sample project', () => {
       price_currency: 'RUB',
       fx_currency: 'USD',
       inflatable_amount: 2.5,
-      fx_amount: 2.5,
+      fx_amount: 0.025,
       discount_base_amount: 5,
       discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
@@ -471,9 +471,10 @@ describe('sample project', () => {
       .products.find((p) => p.productId === 'P1')!;
 
     const fxFactor = 1 + (92 - 85) / 85;
+    const fixed = 5 - 2.5 - 0.025 * 85;
     expect(metric.fxFactor).toBeCloseTo(fxFactor, 4);
     expect(metric.grossPrice).toBeCloseTo(
-      2.5 * 1.04 + 2.5 * fxFactor,
+      2.5 * 1.04 + 0.025 * 92 + fixed,
       4,
     );
   });
