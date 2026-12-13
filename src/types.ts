@@ -91,7 +91,6 @@ export interface PriceRule {
   index_indicator?: string;
   fx_currency?: string;
   fx_indicator?: string;
-  base_fx_rate?: number;
   inflatable_share_pct: number;
   fx_share_pct: number;
   discount_base_pct: number;
@@ -320,7 +319,6 @@ export interface SampleProject {
   project: ProjectConfig;
   scenarios?: Scenario[];
   wacc?: WaccConfig;
-  fx_bases?: Record<string, number[]>;
   macro: Record<string, number[]>;
   products: Product[];
   materials: Material[];

@@ -403,12 +403,9 @@ describe('sample project', () => {
     expect(y2027.price).toBeCloseTo(gross * 0.95, 4);
   });
 
-  it('uses FX base from macro settings in the price rule', () => {
+  it('uses the first-year exchange rate as the price FX base', () => {
     const custom = structuredClone(input);
-    custom.fx_bases = {
-      ...(custom.fx_bases ?? {}),
-      USD: [80, 85, 80, 80, 80, 80, 80, 80, 80, 80],
-    };
+    custom.macro.USD_RUB = [85, 92, 95, 97, 100, 102, 104, 106, 108, 110];
 
     const p1 = custom.products.find((p) => p.id === 'P1')!;
     p1.price_rule = {

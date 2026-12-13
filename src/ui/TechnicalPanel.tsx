@@ -442,12 +442,6 @@ const groups: TermGroup[] = [
         description: 'Курс валют. В модели — USD_RUB, EUR_RUB, CNY_RUB.',
       },
       {
-        abbr: 'FX base',
-        full: 'База FX',
-        description:
-          'Базовый курс по годам для расчёта FX-фактора; задаётся во вкладке «Макро».',
-      },
-      {
         abbr: 'Key Rate',
         full: 'Ключевая ставка',
         description: 'Ставка центрального банка; ориентир для стоимости долга.',

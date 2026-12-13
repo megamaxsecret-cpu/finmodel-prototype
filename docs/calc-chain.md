@@ -36,7 +36,7 @@ capex[y] = payments[y] * capex_multiplier
 
 ```
 index_factor[y] = Π (1 + index[k] / 100)
-fx_factor[y]    = fx_rate[y] / fx_base[y]
+fx_factor[y]    = fx_rate[y] / fx_rate[base]
 
 gross_price[y] = base_price
                * (inflatable_share * index_factor[y]
@@ -52,8 +52,9 @@ price[y]           = gross_price[y] - discount_amount[y]
 - `fixed_share = 1 − inflatable_share − fx_share` (не ниже 0);
 - `discount_base` — доля цены, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
-- `fx_base[y]` — база FX по годам из вкладки «Макро»; если задан
-  `base_fx_rate` в правиле цены, он используется как единая база;
+- `fx_rate[y]` — единый курс валюты из вкладки «Макро»;
+- `base` — первый год проекта: курс этого года служит базой FX,
+  отдельная база не задаётся;
 - сценарный множитель цены применяется к gross price;
 - если правило не задано: 100% инфлируемая доля, 0% FX, 0% скидка —
   поведение совпадает с простой индексацией.
@@ -97,7 +98,8 @@ material_price[m,y] = base_price[m]
                    * Π (1 + index_material[k])
 ```
 
-`FX` берётся из макро-вкладки (`USD_RUB`, `EUR_RUB`, `CNY_RUB`). Если курс задан
+`FX` берётся из макро-вкладки (`USD_RUB`, `EUR_RUB`, `CNY_RUB`) — это тот же
+единый курс, который используется в FX-индексации цен. Если курс задан
 в обратном направлении, используется обратная величина. Для материалов
 в валюте проекта множитель FX = 1.
 

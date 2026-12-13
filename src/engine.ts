@@ -74,7 +74,6 @@ function buildPriceSeries(
     fxCurrency === projectCurrency
       ? new Array<number>(n).fill(1)
       : (input.macro[fxCode] ?? new Array<number>(n).fill(1));
-  const baseFxSeries = input.fx_bases?.[fxCurrency];
 
   const inflatable = (rule?.inflatable_share_pct ?? 100) / 100;
   const fxShare = (rule?.fx_share_pct ?? 0) / 100;
@@ -83,7 +82,8 @@ function buildPriceSeries(
 
   return Array.from({ length: n }, (_, i) => {
     const indexFactor = indexFactors[i] ?? 1;
-    const baseFx = rule?.base_fx_rate ?? baseFxSeries?.[i] ?? fxSeries[0] ?? 1;
+    // Единый курс: базой FX служит курс первого года, отдельной базы нет.
+    const baseFx = fxSeries[0] ?? 1;
     const fxFactor = baseFx > 0 ? (fxSeries[i] ?? baseFx) / baseFx : 1;
     const gross =
       product.base_price *

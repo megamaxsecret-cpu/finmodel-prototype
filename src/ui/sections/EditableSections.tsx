@@ -219,15 +219,9 @@ export function VolumesSection({ project, update }: SectionProps) {
 
 export function MacroSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
-  const macroCodes = [
-    'CPI',
-    'PPI',
-    'WAGE_INDEX',
-    'USD_RUB',
-    'EUR_RUB',
-    'CNY_RUB',
-    'KEY_RATE',
-  ];
+  const macroCodes = Object.keys(project.macro).filter(
+    (code) => !code.endsWith('_RUB'),
+  );
 
   const rows: GridRow[] = macroCodes
     .filter((code) => project.macro[code])
@@ -260,20 +254,34 @@ export function MacroSection({ project, update }: SectionProps) {
     });
   };
 
-  const fxCurrencies = ['USD', 'EUR', 'CNY'];
+  const preferredCurrencies = ['USD', 'EUR', 'CNY'];
+  const fxCurrencies = Array.from(
+    new Set([
+      ...preferredCurrencies,
+      ...Object.keys(project.macro)
+        .filter((code) => code.endsWith('_RUB'))
+        .map((code) => code.slice(0, -4)),
+    ]),
+  ).sort((a, b) => {
+    const ai = preferredCurrencies.indexOf(a);
+    const bi = preferredCurrencies.indexOf(b);
+    if (ai >= 0 && bi >= 0) return ai - bi;
+    if (ai >= 0) return -1;
+    if (bi >= 0) return 1;
+    return a.localeCompare(b);
+  });
+
   const fxRows: GridRow[] = fxCurrencies.map((currency) => {
-    const row: GridRow = { id: currency, currency };
+    const rate = project.macro[`${currency}_RUB`] ?? [];
+    const row: GridRow = { id: currency, label: `${currency} — курс` };
     years.forEach((year, i) => {
-      row[`fx${year}`] =
-        project.fx_bases?.[currency]?.[i] ??
-        project.macro[`${currency}_RUB`]?.[0] ??
-        0;
+      row[`fx${year}`] = rate[i] ?? 0;
     });
     return row;
   });
 
   const fxColumns: GridColumn[] = [
-    { field: 'currency', header: 'Валюта', width: 100 },
+    { field: 'label', header: 'Курс валюты', width: 190 },
     ...years.map((year) => ({
       field: `fx${year}`,
       header: String(year),
@@ -283,39 +291,39 @@ export function MacroSection({ project, update }: SectionProps) {
     })),
   ];
 
-  const onFxBaseChange = (currency: string, field: string, value: unknown) => {
+  const onFxChange = (currency: string, field: string, value: unknown) => {
     const year = Number(field.slice(2));
+
     update((p) => {
-      const existing = p.fx_bases?.[currency];
-      const current = Array.isArray(existing)
-        ? existing
-        : years.map(() => p.macro[`${currency}_RUB`]?.[0] ?? 0);
-      const next = [...current];
       const idx = year - p.project.start_year;
-      if (idx >= 0 && idx < next.length) {
-        next[idx] = Number(value);
-        p.fx_bases = { ...(p.fx_bases ?? {}), [currency]: next };
-      }
+      if (idx < 0) return;
+
+      const code = `${currency}_RUB`;
+      const current = p.macro[code] ?? years.map(() => 0);
+      const next = [...current];
+      next[idx] = Number(value);
+      p.macro[code] = next;
     });
   };
 
   return (
     <SectionShell
-      title="Макропоказатели, %"
-      hint="CPI, PPI, индексация зарплат, курсы и ключевая ставка по годам."
+      title="Макропоказатели"
+      hint="CPI, PPI, индексация зарплат и ключевая ставка по годам. Единые курсы валют — в таблице ниже."
     >
       <InputGrid rows={rows} columns={columns} onCellChange={onChange} autoHeight />
 
-      <h4 className="subhead">База FX, RUB за 1</h4>
+      <h4 className="subhead">Курсы валют, RUB за 1</h4>
       <InputGrid
         rows={fxRows}
         columns={fxColumns}
-        onCellChange={onFxBaseChange}
+        onCellChange={onFxChange}
         autoHeight
       />
       <p className="muted small">
-        База FX задаётся по годам. FX-фактор = курс года / база года. Если база
-        не задана — берётся курс первого года.
+        Единый курс используется и для пересчёта материалов и затрат в валюту
+        проекта, и для FX-индексации цен. Базой FX служит курс первого года;
+        отдельная база не задаётся.
       </p>
     </SectionShell>
   );

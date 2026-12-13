@@ -56,9 +56,8 @@ terminal value, условия грантов).
 | `materials` | id, code, name, uom, category, base_price, currency, index |
 | `cost_elements` | id, code, name, group, pl_line, cf_line, behavior (fixed/variable/semi), allocation_driver, is_capex, is_cash |
 | `cost_centers` | id, code, name, type (production/support/commercial/admin), parent_id |
-| `macro_indicators` | id, code, name, type (inflation/fx/rate/index), uom, source |
+| `macro_indicators` | id, code, name, type (inflation/fx/rate/index), uom, source; для FX — единый курс по годам |
 | `scenarios` | id, name, volume_multiplier, price_multiplier, cost_multiplier, capex_multiplier, discount_rate_delta_pct |
-| `fx_bases` | валюта → база FX по годам (RUB за 1), используется в правилах цены |
 | `currencies`, `uoms` | простые справочники |
 
 `cost_elements` — «позвоночник» модели: через него все затраты мапятся
@@ -108,8 +107,11 @@ production_line, is_new, status, notes`
 
 Правило цены — `price_rule`:
 
-`index_indicator, fx_currency, fx_indicator, base_fx_rate,
+`index_indicator, fx_currency, fx_indicator,
 inflatable_share_pct, fx_share_pct, discount_base_pct, discounts[]`
+
+FX-фактор считается от курса первого года проекта: отдельная `fx_bases`
+и `base_fx_rate` не используются.
 
 Ввод: карточка + список. Валидация: уникальный code, `launch_year ≤ end_year`.
 
