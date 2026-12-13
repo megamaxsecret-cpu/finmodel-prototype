@@ -75,10 +75,10 @@ function buildPriceSeries(
       ? new Array<number>(n).fill(1)
       : (input.macro[fxCode] ?? new Array<number>(n).fill(1));
 
-  const inflatable = (rule?.inflatable_share_pct ?? 100) / 100;
-  const fxShare = (rule?.fx_share_pct ?? 0) / 100;
-  const fixed = Math.max(0, 1 - inflatable - fxShare);
-  const discountBase = (rule?.discount_base_pct ?? 100) / 100;
+  const inflatable = rule?.inflatable_amount ?? product.base_price;
+  const fxAmount = rule?.fx_amount ?? 0;
+  const fixed = Math.max(0, product.base_price - inflatable - fxAmount);
+  const discountBase = rule?.discount_base_amount ?? product.base_price;
 
   return Array.from({ length: n }, (_, i) => {
     const indexFactor = indexFactors[i] ?? 1;
@@ -86,11 +86,11 @@ function buildPriceSeries(
     const baseFx = fxSeries[0] ?? 1;
     const fxFactor = baseFx > 0 ? (fxSeries[i] ?? baseFx) / baseFx : 1;
     const gross =
-      product.base_price *
       priceMul *
-      (inflatable * indexFactor + fxShare * fxFactor + fixed);
+      (inflatable * indexFactor + fxAmount * fxFactor + fixed);
     const discountPct = rule?.discounts?.[i] ?? 0;
-    const discountAmount = gross * discountBase * (discountPct / 100);
+    const discountAmount =
+      discountBase * priceMul * (discountPct / 100);
 
     return {
       gross,

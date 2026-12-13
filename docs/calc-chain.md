@@ -38,26 +38,29 @@ capex[y] = payments[y] * capex_multiplier
 index_factor[y] = Π (1 + index[k] / 100)
 fx_factor[y]    = fx_rate[y] / fx_rate[base]
 
-gross_price[y] = base_price
-               * (inflatable_share * index_factor[y]
-                + fx_share * fx_factor[y]
-                + fixed_share)
+fixed_amount   = max(0, base_price − inflatable_amount − fx_amount)
+gross_price[y] = price_mul * (
+                   inflatable_amount * index_factor[y]
+                 + fx_amount * fx_factor[y]
+                 + fixed_amount)
 
-discount_amount[y] = gross_price[y] * discount_base * discount_pct[y] / 100
+discount_amount[y] = price_mul * discount_base_amount * discount_pct[y] / 100
 price[y]           = gross_price[y] - discount_amount[y]
 ```
 
-- `inflatable_share` — доля базовой цены, индексируемая;
-- `fx_share` — доля, зависящая от курса;
-- `fixed_share = 1 − inflatable_share − fx_share` (не ниже 0);
-- `discount_base` — доля цены, от которой считается скидка;
+- `inflatable_amount` — абсолютная индексируемая часть цены;
+- `fx_amount` — абсолютная часть цены, зависящая от курса;
+- `fixed_amount` — остаток базовой цены: `base_price − inflatable_amount −
+  fx_amount`, не ниже 0;
+- части задаются в валюте проекта;
+- `discount_base_amount` — абсолютная база, от которой считается скидка;
 - `discount_pct[y]` — обещанная скидка по годам;
 - `fx_rate[y]` — единый курс валюты из вкладки «Макро»;
 - `base` — первый год проекта: курс этого года служит базой FX,
   отдельная база не задаётся;
 - сценарный множитель цены применяется к gross price;
-- если правило не задано: 100% инфлируемая доля, 0% FX, 0% скидка —
-  поведение совпадает с простой индексацией.
+- если правило не задано: `inflatable_amount = base_price`, `fx_amount = 0`,
+  скидка 0 — поведение совпадает с простой индексацией.
 
 ## 2. Объём
 

@@ -121,9 +121,9 @@ export function ProductsSection({ project, update }: SectionProps) {
         price_rule: {
           index_indicator: 'CPI',
           fx_currency: 'RUB',
-          inflatable_share_pct: 100,
-          fx_share_pct: 0,
-          discount_base_pct: 100,
+          inflatable_amount: 0,
+          fx_amount: 0,
+          discount_base_amount: 0,
           discounts: years.map(() => 0),
         },
         capacity: years.map(() => 0),

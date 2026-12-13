@@ -50,9 +50,9 @@
       "price_rule": {
         "index_indicator": "CPI",
         "fx_currency": "RUB",
-        "inflatable_share_pct": 100,
-        "fx_share_pct": 0,
-        "discount_base_pct": 100,
+        "inflatable_amount": 5,
+        "fx_amount": 0,
+        "discount_base_amount": 5,
         "discounts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       },
       "product_group": "Widgets",
@@ -79,9 +79,9 @@
       "price_rule": {
         "index_indicator": "CPI",
         "fx_currency": "RUB",
-        "inflatable_share_pct": 100,
-        "fx_share_pct": 0,
-        "discount_base_pct": 100,
+        "inflatable_amount": 12,
+        "fx_amount": 0,
+        "discount_base_amount": 12,
         "discounts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
       },
       "product_group": "Widgets",

@@ -13,9 +13,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
       product.price_rule = {
         index_indicator: product.price_index,
         fx_currency: 'RUB',
-        inflatable_share_pct: 100,
-        fx_share_pct: 0,
-        discount_base_pct: 100,
+        inflatable_amount: product.base_price,
+        fx_amount: 0,
+        discount_base_amount: product.base_price,
         discounts: years.map(() => 0),
       };
     }
@@ -31,8 +31,9 @@ export function PricesSection({ project, update, result }: SectionProps) {
 
   const ruleRows: GridRow[] = project.products.map((p) => {
     const rule = p.price_rule;
-    const inflatable = rule?.inflatable_share_pct ?? 100;
-    const fxShare = rule?.fx_share_pct ?? 0;
+    const inflatable = rule?.inflatable_amount ?? p.base_price;
+    const fxAmount = rule?.fx_amount ?? 0;
+    const discountBase = rule?.discount_base_amount ?? p.base_price;
     return {
       id: p.id,
       code: p.id,
@@ -40,10 +41,10 @@ export function PricesSection({ project, update, result }: SectionProps) {
       base_price: p.base_price,
       index_indicator: rule?.index_indicator ?? p.price_index,
       fx_currency: rule?.fx_currency ?? 'RUB',
-      inflatable_share_pct: inflatable,
-      fx_share_pct: fxShare,
-      fixed_share_pct: Math.max(0, 100 - inflatable - fxShare),
-      discount_base_pct: rule?.discount_base_pct ?? 100,
+      inflatable_amount: inflatable,
+      fx_amount: fxAmount,
+      fixed_amount: Math.max(0, p.base_price - inflatable - fxAmount),
+      discount_base_amount: discountBase,
     };
   });
 
@@ -72,23 +73,28 @@ export function PricesSection({ project, update, result }: SectionProps) {
       width: 80,
     },
     {
-      field: 'inflatable_share_pct',
-      header: 'Инфл. доля, %',
+      field: 'inflatable_amount',
+      header: 'Инфл. часть',
       editable: true,
       numeric: true,
-      width: 130,
+      width: 120,
     },
     {
-      field: 'fx_share_pct',
-      header: 'FX-доля, %',
+      field: 'fx_amount',
+      header: 'FX-часть',
       editable: true,
       numeric: true,
       width: 110,
     },
-    { field: 'fixed_share_pct', header: 'Фикс. доля, %', width: 120 },
     {
-      field: 'discount_base_pct',
-      header: 'База скидки, %',
+      field: 'fixed_amount',
+      header: 'Фикс. часть',
+      numeric: true,
+      width: 120,
+    },
+    {
+      field: 'discount_base_amount',
+      header: 'База скидки',
       editable: true,
       numeric: true,
       width: 130,
@@ -101,18 +107,26 @@ export function PricesSection({ project, update, result }: SectionProps) {
       if (!product) return;
       const rule = ensureRule(product);
 
-      if (field === 'base_price') product.base_price = Number(value);
-      else if (field === 'index_indicator') {
+      if (field === 'base_price') {
+        const previousBase = product.base_price;
+        product.base_price = Number(value);
+        if (rule.inflatable_amount === previousBase && rule.fx_amount === 0) {
+          rule.inflatable_amount = product.base_price;
+        }
+        if (rule.discount_base_amount === previousBase) {
+          rule.discount_base_amount = product.base_price;
+        }
+      } else if (field === 'index_indicator') {
         rule.index_indicator = String(value);
         product.price_index = String(value);
       } else if (field === 'fx_currency') {
         rule.fx_currency = String(value);
-      } else if (field === 'inflatable_share_pct') {
-        rule.inflatable_share_pct = Number(value);
-      } else if (field === 'fx_share_pct') {
-        rule.fx_share_pct = Number(value);
-      } else if (field === 'discount_base_pct') {
-        rule.discount_base_pct = Number(value);
+      } else if (field === 'inflatable_amount') {
+        rule.inflatable_amount = Number(value);
+      } else if (field === 'fx_amount') {
+        rule.fx_amount = Number(value);
+      } else if (field === 'discount_base_amount') {
+        rule.discount_base_amount = Number(value);
       }
     });
   };
@@ -172,7 +186,7 @@ export function PricesSection({ project, update, result }: SectionProps) {
   return (
     <SectionShell
       title="Цены и индексация"
-      hint="Цена = базовая × (инфлируемая доля × индекс + FX-доля × курс + фиксированная доля) − скидка. Доли и скидки задаются по годам."
+      hint="Цена = инфлируемая часть × индекс + FX-часть × курс + фиксированная часть − скидка. Части и база скидки задаются абсолютными суммами."
     >
       <h4 className="subhead">Правило пересмотра</h4>
       <InputGrid
@@ -182,9 +196,12 @@ export function PricesSection({ project, update, result }: SectionProps) {
         height={260}
       />
       <p className="muted small">
-        Фиксированная доля = 100% − инфлируемая − FX. Если сумма долей больше
-        100%, фиксированная часть = 0. Единый курс валюты задаётся по годам
-        во вкладке «Макро»; FX-фактор = курс года / курс первого года.
+        Инфлируемая и FX-части, а также база скидки задаются абсолютными
+        суммами в валюте проекта, а не процентами. Фиксированная часть =
+        базовая цена − инфлируемая часть − FX-часть. Если сумма частей больше
+        базовой цены, фиксированная часть = 0. Сумма скидки = база скидки ×
+        процент скидки. Единый курс валюты задаётся по годам во вкладке
+        «Макро»; FX-фактор = курс года / курс первого года.
       </p>
 
       <h4 className="subhead">Обещанные скидки, %</h4>

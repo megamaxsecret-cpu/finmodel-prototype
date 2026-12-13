@@ -382,12 +382,13 @@ describe('sample project', () => {
   it('applies mixed index, FX and discount price rule', () => {
     const priced = structuredClone(input);
     const p1 = priced.products.find((p) => p.id === 'P1')!;
+    p1.base_price = 10;
     p1.price_rule = {
       index_indicator: 'CPI',
       fx_currency: 'USD',
-      inflatable_share_pct: 50,
-      fx_share_pct: 50,
-      discount_base_pct: 50,
+      inflatable_amount: 4,
+      fx_amount: 2,
+      discount_base_amount: 5,
       discounts: [0, 10, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -396,11 +397,11 @@ describe('sample project', () => {
       .find((m) => m.year === 2027)!
       .products.find((p) => p.productId === 'P1')!;
 
-    const gross = 5 * (0.5 * 1.04 + 0.5 * (92 / 90));
+    const gross = 4 * 1.04 + 2 * (92 / 90) + 4;
     expect(y2027.grossPrice).toBeCloseTo(gross, 4);
     expect(y2027.discountPct).toBeCloseTo(10, 4);
-    expect(y2027.discountAmount).toBeCloseTo(gross * 0.5 * 0.1, 4);
-    expect(y2027.price).toBeCloseTo(gross * 0.95, 4);
+    expect(y2027.discountAmount).toBeCloseTo(0.5, 4);
+    expect(y2027.price).toBeCloseTo(gross - 0.5, 4);
   });
 
   it('uses the first-year exchange rate as the price FX base', () => {
@@ -412,9 +413,9 @@ describe('sample project', () => {
       ...(p1.price_rule ?? {}),
       index_indicator: 'CPI',
       fx_currency: 'USD',
-      inflatable_share_pct: 50,
-      fx_share_pct: 50,
-      discount_base_pct: 100,
+      inflatable_amount: 2.5,
+      fx_amount: 2.5,
+      discount_base_amount: 5,
       discounts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
 
@@ -424,7 +425,7 @@ describe('sample project', () => {
 
     expect(metric.fxFactor).toBeCloseTo(92 / 85, 4);
     expect(metric.grossPrice).toBeCloseTo(
-      5 * (0.5 * 1.04 + 0.5 * (92 / 85)),
+      2.5 * 1.04 + 2.5 * (92 / 85),
       4,
     );
   });

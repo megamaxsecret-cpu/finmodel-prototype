@@ -1,6 +1,12 @@
-import type { EngineResult, SampleProject } from './types';
+import type { EngineResult, PriceRule, SampleProject } from './types';
 import { inferOverheadCategory } from './overheadCategories';
 import { inferSgaCategory } from './sgaCategories';
+
+type LegacyPriceRule = PriceRule & {
+  inflatable_share_pct?: number;
+  fx_share_pct?: number;
+  discount_base_pct?: number;
+};
 
 export interface VersionMetrics {
   revenue: number;
@@ -143,6 +149,28 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 function migrateProject(project: SampleProject): void {
+  project.products.forEach((product) => {
+    const rule = product.price_rule as LegacyPriceRule | undefined;
+    if (!rule) return;
+
+    if (rule.inflatable_amount == null) {
+      rule.inflatable_amount =
+        product.base_price * ((rule.inflatable_share_pct ?? 100) / 100);
+    }
+    if (rule.fx_amount == null) {
+      rule.fx_amount =
+        product.base_price * ((rule.fx_share_pct ?? 0) / 100);
+    }
+    if (rule.discount_base_amount == null) {
+      rule.discount_base_amount =
+        product.base_price * ((rule.discount_base_pct ?? 100) / 100);
+    }
+
+    delete rule.inflatable_share_pct;
+    delete rule.fx_share_pct;
+    delete rule.discount_base_pct;
+  });
+
   const toolingFromCapex = project.capex.filter(
     (item) => item.group === 'tooling',
   );

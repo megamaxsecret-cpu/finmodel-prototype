@@ -91,9 +91,9 @@ export interface PriceRule {
   index_indicator?: string;
   fx_currency?: string;
   fx_indicator?: string;
-  inflatable_share_pct: number;
-  fx_share_pct: number;
-  discount_base_pct: number;
+  inflatable_amount: number;
+  fx_amount: number;
+  discount_base_amount: number;
   discounts: number[];
 }
 

@@ -108,8 +108,11 @@ production_line, is_new, status, notes`
 Правило цены — `price_rule`:
 
 `index_indicator, fx_currency, fx_indicator,
-inflatable_share_pct, fx_share_pct, discount_base_pct, discounts[]`
+inflatable_amount, fx_amount, discount_base_amount, discounts[]`
 
+`inflatable_amount`, `fx_amount` и `discount_base_amount` — абсолютные суммы
+в валюте проекта. Фиксированная часть =
+`base_price − inflatable_amount − fx_amount`.
 FX-фактор считается от курса первого года проекта: отдельная `fx_bases`
 и `base_fx_rate` не используются.
 
