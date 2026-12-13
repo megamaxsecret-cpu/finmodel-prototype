@@ -29,7 +29,14 @@ describe('sample project', () => {
 
   it('uses a tooling payment schedule across years', () => {
     const scheduled = structuredClone(input);
-    const tooling = scheduled.capex.find((c) => c.group === 'tooling')!;
+    expect(scheduled.capex.some((c) => c.group === 'tooling')).toBe(false);
+    expect(
+      scheduled.tooling_assets?.some((c) => c.group === 'tooling'),
+    ).toBe(true);
+
+    const tooling = scheduled.tooling_assets!.find(
+      (c) => c.group === 'tooling',
+    )!;
     tooling.payments = { '2026': 10000, '2027': 10000 };
 
     const scheduledResult = runModel(scheduled);

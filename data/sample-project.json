@@ -184,9 +184,12 @@
 
   "capex": [
     { "id": "A1", "asset": "Equipment",     "group": "equipment",   "year": 2026, "amount": 150000, "life": 10, "commissioning_year": 2026 },
-    { "id": "A2", "asset": "Tooling",       "group": "tooling",     "year": 2026, "amount": 20000,  "life": 5,  "commissioning_year": 2026 },
     { "id": "A3", "asset": "Building",      "group": "building",    "year": 2026, "amount": 50000,  "life": 20, "commissioning_year": 2026 },
     { "id": "A4", "asset": "Certification", "group": "intangibles", "year": 2027, "amount": 3000,   "life": 5,  "commissioning_year": 2027 }
+  ],
+
+  "tooling_assets": [
+    { "id": "T1", "asset": "Tooling", "group": "tooling", "year": 2026, "amount": 20000, "life": 5, "commissioning_year": 2026 }
   ],
 
   "depreciation": {

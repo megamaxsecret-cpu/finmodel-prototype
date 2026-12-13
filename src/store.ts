@@ -143,6 +143,23 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 function migrateProject(project: SampleProject): void {
+  const toolingFromCapex = project.capex.filter(
+    (item) => item.group === 'tooling',
+  );
+  if (toolingFromCapex.length > 0) {
+    project.capex = project.capex.filter(
+      (item) => item.group !== 'tooling',
+    );
+    project.tooling_assets = [
+      ...(project.tooling_assets ?? []),
+      ...toolingFromCapex,
+    ];
+  }
+  project.tooling_assets = (project.tooling_assets ?? []).map((item) => ({
+    ...item,
+    group: 'tooling',
+  }));
+
   project.personnel_overhead = {
     incentives: project.personnel_overhead?.incentives ?? 0,
     vacation: project.personnel_overhead?.vacation ?? 0,

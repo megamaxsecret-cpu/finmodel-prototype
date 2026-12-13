@@ -683,7 +683,7 @@ export function PersonnelSection({ project, update }: SectionProps) {
   );
 }
 
-const CAPEX_GROUPS = ['equipment', 'tooling', 'building', 'intangibles', 'other'];
+const CAPEX_GROUPS = ['equipment', 'building', 'intangibles', 'other'];
 
 const capexNumber = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 0,

@@ -771,8 +771,9 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
 
   // ---- capex: contingency is capitalised and depreciated ----
   const contingencyRate = input.contingency.capex_pct / 100;
+  const allCapex = [...input.capex, ...(input.tooling_assets ?? [])];
   const capex = new Array<number>(n).fill(0);
-  for (const c of input.capex) {
+  for (const c of allCapex) {
     const hasPaymentSchedule =
       c.payments != null && Object.values(c.payments).some((v) => v !== 0);
 
@@ -794,7 +795,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const sgaDepreciation = new Array<number>(n).fill(0);
   const productionGroups = new Set(['equipment', 'tooling', 'building']);
 
-  for (const c of input.capex) {
+  for (const c of allCapex) {
     const startDep = c.commissioning_year ?? c.year;
     const cost = c.amount * capexMul * (1 + contingencyRate);
     const annual = cost / c.life;
@@ -823,7 +824,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   for (let i = 0; i < n; i++) {
     terminalCumulative += terminal[i];
     let assetsNbv = 0;
-    for (const c of input.capex) {
+    for (const c of allCapex) {
       const cost = c.amount * capexMul * (1 + contingencyRate);
       const startDep = c.commissioning_year ?? c.year;
       if (years[i] < startDep) continue;
@@ -842,7 +843,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       const yearValue = years[i];
       let startNbv = 0;
       let endNbv = 0;
-      for (const c of input.capex) {
+      for (const c of allCapex) {
         if (c.group === 'intangibles') continue;
         const cost = c.amount * capexMul * (1 + contingencyRate);
         const startDep = c.commissioning_year ?? c.year;

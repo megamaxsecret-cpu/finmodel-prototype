@@ -337,6 +337,7 @@ export interface SampleProject {
   overhead: OverheadItem[];
   sga: SgaItem[];
   capex: CapexItem[];
+  tooling_assets?: CapexItem[];
   depreciation: { method: string; convention: string };
   tax: {
     profit_pct: number;

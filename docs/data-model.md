@@ -269,7 +269,7 @@ revenue, direct_cost, currency, vat_included, recognition
 | Поле | Тип | Примечание |
 |---|---|---|
 | `id` | UUID | |
-| `asset_group` | enum | buildings / equipment / tooling / intangibles / other |
+| `asset_group` | enum | buildings / equipment / intangibles / other |
 | `asset_name` | text | |
 | `year`, `month` | int | момент возникновения |
 | `amount` | numeric | |
@@ -282,13 +282,18 @@ revenue, direct_cost, currency, vat_included, recognition
 | `useful_life_years` | int | |
 | `salvage_value` | numeric | |
 | `commissioning_year` | int | начало амортизации |
-| `payments` | json | график платежей по годам (оснастка) |
+| `payments` | json | график платежей по годам |
 | `vat_recoverable` | bool | |
 | `grant_financed` | bool | |
 | `notes` | text | |
 
 Ввод: грид «активы × годы» + карточка актива.
 Валидация: `amount > 0`, `life > 0`, `commissioning_year ≥ year`.
+
+**Оснастка** вынесена в `tooling_assets`:
+`id, asset_name, year, amount, useful_life_years, commissioning_year,
+payments`. Движок обрабатывает `capex` и `tooling_assets` вместе для
+денежного потока и амортизации, но в CAPEX-вкладке оснастка не показывается.
 
 ### 18. Политика амортизации — `depreciation_policy`
 
