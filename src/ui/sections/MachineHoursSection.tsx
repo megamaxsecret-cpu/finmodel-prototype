@@ -114,11 +114,10 @@ export function MachineHoursSection({ project, update }: SectionProps) {
 
   const summaryColumns: Array<GridColumn | GridColumnGroup> = [
     { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'equipment', header: 'Оборудование', editable: true, width: 190 },
+    { field: 'equipment', header: 'Оборудование', width: 190 },
     {
       field: 'base_hours',
       header: 'Часы/год',
-      editable: true,
       numeric: true,
       width: 110,
     },
@@ -244,13 +243,6 @@ export function MachineHoursSection({ project, update }: SectionProps) {
     update((p) => {
       const item = (p.machine_hours ?? []).find((row) => row.id === id);
       if (item) mutate(item);
-    });
-  };
-
-  const onSummaryChange = (id: string, field: string, value: unknown) => {
-    onChangeItem(id, (item) => {
-      if (field === 'equipment') item.equipment = String(value);
-      else if (field === 'base_hours') item.base_hours = Number(value);
     });
   };
 
@@ -384,7 +376,7 @@ export function MachineHoursSection({ project, update }: SectionProps) {
             <InputGrid
               rows={summaryRows}
               columns={summaryColumns}
-              onCellChange={onSummaryChange}
+              onCellChange={() => {}}
               onCellClicked={onSummaryClick}
               height={320}
             />
@@ -395,9 +387,10 @@ export function MachineHoursSection({ project, update }: SectionProps) {
           )}
 
           <p className="muted small">
-            Ставки — базовый год, руб/час. Электроэнергия = мощность × тариф;
-            остальные категории = годовые затраты × 1000 / часы. Годовые
-            затраты задаются в карточке оборудования.
+            Сводная таблица только отображает расчёт: ставки — базовый год,
+            руб/час. Электроэнергия = мощность × тариф; остальные категории =
+            годовые затраты × 1000 / часы. Часы в год и остальные параметры
+            вводятся в карточке оборудования.
           </p>
         </>
       ) : activeItem ? (
@@ -415,6 +408,18 @@ export function MachineHoursSection({ project, update }: SectionProps) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="inline-field">
+              Название:
+              <input
+                type="text"
+                value={activeItem.equipment}
+                onChange={(e) =>
+                  onChangeItem(activeItem.id, (item) => {
+                    item.equipment = e.target.value;
+                  })
+                }
+              />
             </label>
             <label className="inline-field">
               Часы в год:
