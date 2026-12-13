@@ -1,0 +1,150 @@
+import type { EngineResult, SampleProject } from './types';
+
+export interface VersionMetrics {
+  revenue: number;
+  ebitda: number;
+  netProfit: number;
+  npv: number;
+  irr: number | null;
+}
+
+export interface ProjectVersion {
+  id: string;
+  label: string;
+  createdAt: string;
+  scenarioId: string;
+  data: SampleProject;
+  metrics: VersionMetrics;
+}
+
+export interface ProjectRecord {
+  id: string;
+  data: SampleProject;
+  scenarioId: string;
+  createdAt: string;
+  updatedAt: string;
+  versions: ProjectVersion[];
+}
+
+export interface ProjectStore {
+  activeId: string;
+  projects: ProjectRecord[];
+}
+
+const STORAGE_KEY = 'finmodel-store-v1';
+
+export function newId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function createProjectRecord(
+  source: SampleProject,
+  name: string,
+  scenarioId = 'base',
+): ProjectRecord {
+  const now = new Date().toISOString();
+  const data = structuredClone(source);
+  data.project.name = name;
+  return {
+    id: newId(),
+    data,
+    scenarioId,
+    createdAt: now,
+    updatedAt: now,
+    versions: [],
+  };
+}
+
+export function createInitialStore(template: SampleProject): ProjectStore {
+  const record = createProjectRecord(template, template.project.name);
+  return { activeId: record.id, projects: [record] };
+}
+
+function stripDocumentContent(data: SampleProject): SampleProject {
+  return {
+    ...data,
+    tech_process_documents: (data.tech_process_documents ?? []).map((doc) => ({
+      id: doc.id,
+      name: doc.name,
+      size: doc.size,
+      type: doc.type,
+      uploaded_at: doc.uploaded_at,
+    })),
+  };
+}
+
+export function sanitizeForStorage(store: ProjectStore): ProjectStore {
+  return {
+    ...store,
+    projects: store.projects.map((project) => ({
+      ...project,
+      data: stripDocumentContent(project.data),
+      versions: project.versions.map((version) => ({
+        ...version,
+        data: stripDocumentContent(version.data),
+      })),
+    })),
+  };
+}
+
+export function loadStore(template: SampleProject): ProjectStore {
+  if (typeof localStorage === 'undefined') return createInitialStore(template);
+
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialStore(template);
+
+    const parsed = JSON.parse(raw) as ProjectStore;
+    if (!parsed.projects?.length || !parsed.activeId) {
+      return createInitialStore(template);
+    }
+    if (!parsed.projects.some((project) => project.id === parsed.activeId)) {
+      parsed.activeId = parsed.projects[0].id;
+    }
+    return parsed;
+  } catch {
+    return createInitialStore(template);
+  }
+}
+
+export function saveStore(store: ProjectStore): { ok: boolean; error?: string } {
+  if (typeof localStorage === 'undefined') return { ok: false, error: 'localStorage недоступен' };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeForStorage(store)));
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : 'Не удалось сохранить данные в браузере',
+    };
+  }
+}
+
+export function makeVersion(
+  result: EngineResult,
+  data: SampleProject,
+  scenarioId: string,
+  label: string,
+): ProjectVersion {
+  return {
+    id: newId(),
+    label,
+    createdAt: new Date().toISOString(),
+    scenarioId,
+    data: structuredClone(data),
+    metrics: {
+      revenue: result.totals.revenue,
+      ebitda: result.totals.ebitda,
+      netProfit: result.totals.netProfit,
+      npv: result.fcff.npv,
+      irr: result.fcff.irr,
+    },
+  };
+}
