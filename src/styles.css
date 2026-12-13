@@ -1026,6 +1026,11 @@ td.neg {
   cursor: pointer;
 }
 
+.ag-theme-quartz .ag-cell.calc-cell {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
 .row-select {
   display: inline-flex;
   align-items: center;

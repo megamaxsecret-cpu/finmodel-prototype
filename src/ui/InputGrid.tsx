@@ -228,47 +228,54 @@ export function InputGrid({
   };
 
   const columnDefs = useMemo<Array<ColDef | ColGroupDef>>(() => {
-    const toColDef = (c: GridColumn): ColDef => ({
-      field: c.field,
-      headerName: c.header,
-      editable: c.editable ?? false,
-      type: c.numeric ? 'numericColumn' : undefined,
-      width: c.width,
-      minWidth: c.minWidth ?? 40,
-      flex: c.width === undefined ? 1 : undefined,
-      valueFormatter:
-        c.numeric && c.groupDigits !== false
-          ? (params) => formatGridNumber(params.value)
-          : undefined,
-      cellEditor: c.options ? 'agSelectCellEditor' : undefined,
-      cellEditorParams: c.options ? { values: c.options } : undefined,
-      cellClass:
-        c.field === '__select'
-          ? 'select-cell'
-          : c.field === '__delete'
-            ? 'action-cell'
-            : c.field === '__duplicate'
-              ? 'duplicate-cell'
-              : undefined,
-      cellRenderer:
-        c.field === '__select'
-          ? SelectionCellRenderer
-          : c.field === '__duplicate'
-            ? DuplicateCellRenderer
-            : c.field === '__delete'
-              ? DeleteCellRenderer
-              : undefined,
-    });
+    const toColDef = (c: GridColumn, isFirst: boolean): ColDef => {
+      const isSpecial =
+        c.field === '__select' ||
+        c.field === '__duplicate' ||
+        c.field === '__delete';
+      const isCalculated = !c.editable && !isSpecial && !isFirst;
+      const cellClasses = [
+        c.field === '__select' ? 'select-cell' : '',
+        c.field === '__delete' ? 'action-cell' : '',
+        c.field === '__duplicate' ? 'duplicate-cell' : '',
+        isCalculated ? 'calc-cell' : '',
+      ].filter(Boolean);
 
-    return columns.map((c) => {
+      return {
+        field: c.field,
+        headerName: c.header,
+        editable: c.editable ?? false,
+        type: c.numeric ? 'numericColumn' : undefined,
+        width: c.width,
+        minWidth: c.minWidth ?? 40,
+        flex: c.width === undefined ? 1 : undefined,
+        valueFormatter:
+          c.numeric && c.groupDigits !== false
+            ? (params) => formatGridNumber(params.value)
+            : undefined,
+        cellEditor: c.options ? 'agSelectCellEditor' : undefined,
+        cellEditorParams: c.options ? { values: c.options } : undefined,
+        cellClass: cellClasses.length ? cellClasses.join(' ') : undefined,
+        cellRenderer:
+          c.field === '__select'
+            ? SelectionCellRenderer
+            : c.field === '__duplicate'
+              ? DuplicateCellRenderer
+              : c.field === '__delete'
+                ? DeleteCellRenderer
+                : undefined,
+      };
+    };
+
+    return columns.map((c, index) => {
       if ('children' in c) {
         return {
           headerName: c.header,
           headerClass: 'column-group-header',
-          children: c.children.map(toColDef),
+          children: c.children.map((child) => toColDef(child, false)),
         };
       }
-      return toColDef(c);
+      return toColDef(c, index === 0);
     });
   }, [columns]);
 
