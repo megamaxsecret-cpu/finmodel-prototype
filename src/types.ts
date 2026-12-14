@@ -337,6 +337,12 @@ export interface PortfolioRisk {
   mitigation: string;
 }
 
+export interface PortfolioImage {
+  id: string;
+  image: string;
+  caption: string;
+}
+
 export interface PortfolioData {
   externalId?: string;
   code: string;
@@ -364,6 +370,8 @@ export interface PortfolioData {
   milestones: PortfolioMilestone[];
   risks: PortfolioRisk[];
   criteria: Record<string, boolean>;
+  productImages: PortfolioImage[];
+  programImages: PortfolioImage[];
   updatedAt: string;
 }
 

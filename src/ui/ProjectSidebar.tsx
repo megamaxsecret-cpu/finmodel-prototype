@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ProjectRecord, ProjectStore } from '../store';
 
 interface Props {
@@ -34,6 +34,25 @@ export function ProjectSidebar({
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set([activeProject.id]),
   );
+  const asideRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const element = asideRef.current;
+    if (!element) return;
+
+    const updateOffset = () => {
+      const top = Math.max(0, element.getBoundingClientRect().top);
+      element.style.setProperty('--sidebar-top-offset', `${top}px`);
+    };
+
+    updateOffset();
+    window.addEventListener('scroll', updateOffset, { passive: true });
+    window.addEventListener('resize', updateOffset);
+    return () => {
+      window.removeEventListener('scroll', updateOffset);
+      window.removeEventListener('resize', updateOffset);
+    };
+  }, [collapsed]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const projects = [...store.projects]
@@ -64,7 +83,7 @@ export function ProjectSidebar({
 
   if (collapsed) {
     return (
-      <aside className="project-sidebar collapsed">
+      <aside ref={asideRef} className="project-sidebar collapsed">
         <button
           type="button"
           className="sidebar-expand"
@@ -73,9 +92,10 @@ export function ProjectSidebar({
           aria-label="Развернуть панель проектов"
           aria-expanded={false}
         >
-          ›
+          <span className="sidebar-spine-handle" aria-hidden="true">
+            ›
+          </span>
         </button>
-        <div className="sidebar-rail-label">Проекты</div>
       </aside>
     );
   }
@@ -90,7 +110,7 @@ export function ProjectSidebar({
   };
 
   return (
-    <aside className="project-sidebar">
+    <aside ref={asideRef} className="project-sidebar">
       <div className="sidebar-head">
         <div>
           <div className="sidebar-title">Проекты</div>
@@ -201,20 +221,22 @@ export function ProjectSidebar({
         })}
       </div>
 
-      <button
-        type="button"
-        className="sidebar-save-version"
-        onClick={() => onOpenManager('versions')}
-      >
-        ＋ Версия текущего проекта
-      </button>
-      <button
-        type="button"
-        className="sidebar-manage"
-        onClick={() => onOpenManager('projects')}
-      >
-        Управление проектами
-      </button>
+      <div className="sidebar-footer">
+        <button
+          type="button"
+          className="sidebar-save-version"
+          onClick={() => onOpenManager('versions')}
+        >
+          ＋ Версия текущего проекта
+        </button>
+        <button
+          type="button"
+          className="sidebar-manage"
+          onClick={() => onOpenManager('projects')}
+        >
+          Управление проектами
+        </button>
+      </div>
     </aside>
   );
 }

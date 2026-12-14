@@ -15,6 +15,7 @@ import {
   SGA_TOP_CATEGORIES,
 } from '../sgaCategories';
 import { fmt } from './utils';
+import { ReportKpiSummary } from './ReportKpiSummary';
 
 interface Props {
   result: EngineResult;
@@ -388,23 +389,7 @@ export function ReportsPanel({ result }: Props) {
 
   return (
     <div className="reports">
-      <div className="kpi-grid">
-        <Kpi label="Сценарий" value={result.scenarioName} />
-        <Kpi
-          label="WACC (для FCFF)"
-          value={result.waccPct === null ? '—' : `${result.waccPct.toFixed(1)}%`}
-        />
-        <Kpi
-          label="Cost of equity (для FCFE)"
-          value={
-            result.costOfEquityPct === null
-              ? '—'
-              : `${result.costOfEquityPct.toFixed(1)}%`
-          }
-        />
-        <Kpi label="Выручка за горизонт" value={fmt(result.totals.revenue)} />
-        <Kpi label="EBITDA за горизонт" value={fmt(result.totals.ebitda)} />
-      </div>
+      <ReportKpiSummary result={result} />
 
       <section className="report">
         <h3>P&L</h3>

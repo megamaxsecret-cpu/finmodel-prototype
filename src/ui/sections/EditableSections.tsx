@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PersonnelOverheadConfig } from '../../types';
+import type { PersonnelOverheadConfig, WaccConfig } from '../../types';
 import {
   InputGrid,
   type CellPaste,
@@ -8,56 +8,278 @@ import {
 } from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
 import { CapexPaymentsGrid } from './CapexPaymentsGrid';
-import { FieldList, ReadOnlyTable, SectionShell, type SectionProps } from './common';
+import { FieldList, SectionShell, type SectionProps } from './common';
 
-export function ProjectSection({ project }: SectionProps) {
+export function ProjectSection({ project, update }: SectionProps) {
   const p = project.project;
+  const years = yearsOf(project);
   const scenarios = project.scenarios ?? [];
+
+  const updateProject = (
+    field:
+      | 'name'
+      | 'currency'
+      | 'unit'
+      | 'discount_rate_pct'
+      | 'use_wacc'
+      | 'labor_method'
+      | 'hourly_rate',
+    value: string | number | boolean,
+  ) => {
+    update((prev) => {
+      if (field === 'name') prev.project.name = String(value);
+      else if (field === 'currency') prev.project.currency = String(value);
+      else if (field === 'unit') prev.project.unit = String(value);
+      else if (field === 'discount_rate_pct') {
+        prev.project.discount_rate_pct = Number(value);
+      } else if (field === 'use_wacc') {
+        prev.project.use_wacc = Boolean(value);
+      } else if (field === 'labor_method') {
+        prev.project.labor_method = String(value) as
+          | 'headcount'
+          | 'routing';
+      } else if (field === 'hourly_rate') {
+        prev.project.hourly_rate = Number(value);
+      }
+    });
+  };
+
+  const onScenarioChange = (id: string, field: string, value: unknown) => {
+    update((prev) => {
+      const scenario = (prev.scenarios ?? []).find((item) => item.id === id);
+      if (!scenario) return;
+      if (field === 'name') scenario.name = String(value);
+      else if (field === 'volume_multiplier') {
+        scenario.volume_multiplier = Number(value);
+      } else if (field === 'price_multiplier') {
+        scenario.price_multiplier = Number(value);
+      } else if (field === 'cost_multiplier') {
+        scenario.cost_multiplier = Number(value);
+      } else if (field === 'capex_multiplier') {
+        scenario.capex_multiplier = Number(value);
+      } else if (field === 'discount_rate_delta_pct') {
+        scenario.discount_rate_delta_pct = Number(value);
+      }
+    });
+  };
+
+  const scenarioRows: GridRow[] = scenarios.map((scenario) => ({
+    id: scenario.id,
+    code: scenario.id,
+    name: scenario.name,
+    volume_multiplier: scenario.volume_multiplier,
+    price_multiplier: scenario.price_multiplier,
+    cost_multiplier: scenario.cost_multiplier,
+    capex_multiplier: scenario.capex_multiplier,
+    discount_rate_delta_pct: scenario.discount_rate_delta_pct ?? 0,
+  }));
+
+  const scenarioColumns: GridColumn[] = [
+    { field: 'code', header: 'ID', width: 80 },
+    { field: 'name', header: 'Название', editable: true, width: 150 },
+    {
+      field: 'volume_multiplier',
+      header: 'Объём',
+      editable: true,
+      numeric: true,
+      width: 100,
+    },
+    {
+      field: 'price_multiplier',
+      header: 'Цена',
+      editable: true,
+      numeric: true,
+      width: 100,
+    },
+    {
+      field: 'cost_multiplier',
+      header: 'Затраты',
+      editable: true,
+      numeric: true,
+      width: 100,
+    },
+    {
+      field: 'capex_multiplier',
+      header: 'CAPEX',
+      editable: true,
+      numeric: true,
+      width: 100,
+    },
+    {
+      field: 'discount_rate_delta_pct',
+      header: 'Δ ставки, п.п.',
+      editable: true,
+      numeric: true,
+      width: 120,
+    },
+  ];
 
   return (
     <SectionShell
       title="Проект и сценарии"
-      hint="Базовые параметры проекта и множители сценариев. Редактирование — в следующих итерациях."
+      hint="Базовые параметры проекта и множители сценариев. Значения можно редактировать."
     >
-      <FieldList
-        items={[
-          { label: 'Название', value: p.name },
-          { label: 'Валюта', value: p.currency },
-          { label: 'Единица', value: p.unit },
-          { label: 'Горизонт', value: `${p.start_year}–${p.end_year}` },
-          { label: 'Ставка дисконтирования', value: `${fmt(p.discount_rate_pct)}%` },
-          { label: 'Использовать WACC', value: p.use_wacc ? 'Да' : 'Нет' },
-          { label: 'Метод труда', value: p.labor_method ?? 'headcount' },
-          { label: 'Ставка часа', value: p.hourly_rate ?? '—' },
-        ]}
-      />
+      <div className="edit-form-grid">
+        <label className="edit-field">
+          <span>Название проекта</span>
+          <input
+            value={p.name}
+            onChange={(event) => updateProject('name', event.target.value)}
+          />
+        </label>
+        <label className="edit-field">
+          <span>Валюта проекта</span>
+          <select
+            value={p.currency}
+            onChange={(event) => updateProject('currency', event.target.value)}
+          >
+            {Array.from(new Set([p.currency, 'RUB', 'USD', 'EUR', 'CNY'])).map(
+              (currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <label className="edit-field">
+          <span>Единица отчётности</span>
+          <select
+            value={p.unit}
+            onChange={(event) => updateProject('unit', event.target.value)}
+          >
+            <option value="thousand">тыс. (thousand)</option>
+            <option value="million">млн (million)</option>
+            <option value="unit">единицы (unit)</option>
+          </select>
+        </label>
+        <div className="edit-field edit-field-readonly">
+          <span>Горизонт</span>
+          <div>
+            {p.start_year}–{p.end_year} · {years.length} лет
+          </div>
+        </div>
+        <label className="edit-field">
+          <span>Ставка дисконтирования, %</span>
+          <input
+            type="number"
+            step="0.1"
+            value={p.discount_rate_pct}
+            onChange={(event) =>
+              updateProject('discount_rate_pct', event.target.value)
+            }
+          />
+        </label>
+        <label className="edit-field">
+          <span>Использовать WACC</span>
+          <select
+            value={p.use_wacc ? 'yes' : 'no'}
+            onChange={(event) =>
+              updateProject('use_wacc', event.target.value === 'yes')
+            }
+          >
+            <option value="yes">Да</option>
+            <option value="no">Нет</option>
+          </select>
+        </label>
+        <label className="edit-field">
+          <span>Метод труда</span>
+          <select
+            value={p.labor_method ?? 'headcount'}
+            onChange={(event) =>
+              updateProject('labor_method', event.target.value)
+            }
+          >
+            <option value="headcount">headcount — по численности</option>
+            <option value="routing">routing — по техпроцессу</option>
+          </select>
+        </label>
+        <label className="edit-field">
+          <span>Ставка часа</span>
+          <input
+            type="number"
+            step="0.01"
+            value={p.hourly_rate ?? 0}
+            onChange={(event) =>
+              updateProject('hourly_rate', event.target.value)
+            }
+          />
+        </label>
+      </div>
+      <p className="muted small">
+        Горизонт проекта задаётся при создании. Для его изменения потребуется
+        перестроить годовые ряды данных.
+      </p>
 
       <h4 className="subhead">Сценарии</h4>
-      <ReadOnlyTable
-        headers={['ID', 'Название', 'Объём', 'Цена', 'Затраты', 'CAPEX', 'Δ ставки']}
-        rows={scenarios.map((s) => [
-          s.id,
-          s.name,
-          s.volume_multiplier,
-          s.price_multiplier,
-          s.cost_multiplier,
-          s.capex_multiplier,
-          s.discount_rate_delta_pct ?? 0,
-        ])}
+      <InputGrid
+        rows={scenarioRows}
+        columns={scenarioColumns}
+        onCellChange={onScenarioChange}
+        height={200}
       />
+      <p className="muted small">
+        Множители применяются к базовым объёмам, ценам, затратам и CAPEX.
+        Δ ставки — изменение ставки дисконтирования в процентных пунктах.
+      </p>
     </SectionShell>
   );
 }
 
-export function WaccSection({ project }: SectionProps) {
+const DEFAULT_WACC: WaccConfig = {
+  risk_free_pct: 9.5,
+  equity_premium_pct: 5,
+  beta: 1.2,
+  country_risk_pct: 2.5,
+  cost_of_debt_pct: 12,
+  debt_share_pct: 40,
+  tax_rate_pct: 20,
+};
+
+export function WaccSection({ project, update }: SectionProps) {
   const w = project.wacc;
   if (!w) {
     return (
       <SectionShell title="WACC" hint="Сборка ставки дисконтирования.">
-        <p className="muted">WACC не задан — используется ручная ставка проекта.</p>
+        <p className="muted">
+          WACC не задан — используется ручная ставка проекта.
+        </p>
+        <div className="toolbar">
+          <button
+            type="button"
+            onClick={() =>
+              update((prev) => {
+                prev.wacc = { ...DEFAULT_WACC };
+              })
+            }
+          >
+            Задать WACC
+          </button>
+        </div>
       </SectionShell>
     );
   }
+
+  const updateWacc = (field: keyof WaccConfig, value: number) => {
+    update((prev) => {
+      if (!prev.wacc) return;
+      prev.wacc[field] = value;
+    });
+  };
+
+  const fields: Array<{
+    key: keyof WaccConfig;
+    label: string;
+    step: string;
+  }> = [
+    { key: 'risk_free_pct', label: 'Безрисковая ставка, %', step: '0.1' },
+    { key: 'equity_premium_pct', label: 'Премия за риск, %', step: '0.1' },
+    { key: 'beta', label: 'Бета', step: '0.01' },
+    { key: 'country_risk_pct', label: 'Страновой риск, %', step: '0.1' },
+    { key: 'cost_of_debt_pct', label: 'Стоимость долга, %', step: '0.1' },
+    { key: 'debt_share_pct', label: 'Доля долга, %', step: '0.1' },
+    { key: 'tax_rate_pct', label: 'Ставка налога, %', step: '0.1' },
+  ];
 
   const costOfEquity = w.risk_free_pct + w.beta * w.equity_premium_pct + w.country_risk_pct;
   const afterTaxDebt = w.cost_of_debt_pct * (1 - w.tax_rate_pct / 100);
@@ -66,15 +288,25 @@ export function WaccSection({ project }: SectionProps) {
 
   return (
     <SectionShell title="WACC" hint="CAPM для equity и стоимость долга после налогового щита.">
+      <div className="edit-form-grid">
+        {fields.map((field) => (
+          <label key={field.key} className="edit-field">
+            <span>{field.label}</span>
+            <input
+              type="number"
+              step={field.step}
+              value={w[field.key]}
+              onChange={(event) =>
+                updateWacc(field.key, Number(event.target.value))
+              }
+            />
+          </label>
+        ))}
+      </div>
+
+      <h4 className="subhead">Расчёт</h4>
       <FieldList
         items={[
-          { label: 'Безрисковая ставка', value: `${fmt(w.risk_free_pct)}%` },
-          { label: 'Премия за риск', value: `${fmt(w.equity_premium_pct)}%` },
-          { label: 'Бета', value: w.beta },
-          { label: 'Страновой риск', value: `${fmt(w.country_risk_pct)}%` },
-          { label: 'Стоимость долга', value: `${fmt(w.cost_of_debt_pct)}%` },
-          { label: 'Доля долга', value: `${fmt(w.debt_share_pct)}%` },
-          { label: 'Ставка налога', value: `${fmt(w.tax_rate_pct)}%` },
           { label: 'Cost of equity', value: `${fmt(costOfEquity)}%` },
           { label: 'Долг после налога', value: `${fmt(afterTaxDebt)}%` },
           { label: 'WACC', value: `${fmt(wacc)}%` },

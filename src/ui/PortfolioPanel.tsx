@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import { runModel } from '../engine';
+import { ReportKpiSummary } from './ReportKpiSummary';
 import type {
   EngineResult,
   PortfolioData,
+  PortfolioImage,
   PortfolioMilestone,
   PortfolioRisk,
 } from '../types';
@@ -14,7 +16,6 @@ import {
   PORTFOLIO_DIRECTIONS,
   PORTFOLIO_ENTERPRISES,
   PORTFOLIO_FUNDING,
-  PORTFOLIO_PRIORITIES,
   PORTFOLIO_RISK_LEVELS,
   PORTFOLIO_STAGES,
   PORTFOLIO_STATUSES,
@@ -42,7 +43,7 @@ interface PortfolioMetrics {
   npv: number;
   irr: number;
   payback: number;
-  effect: number;
+  avgRevenue: number;
   source: 'model' | 'passport';
 }
 
@@ -58,8 +59,22 @@ function fmtPct(value: number): string {
   return `${numberFmt.format(Number.isFinite(value) ? value : 0)}%`;
 }
 
-function fmtMonths(value: number): string {
-  return value > 0 ? `${Math.round(value)} мес.` : '—';
+function yearsWord(years: number): string {
+  const rounded = Math.round(Math.abs(years));
+  const last2 = rounded % 100;
+  const last = rounded % 10;
+  if (last2 >= 11 && last2 <= 14) return 'лет';
+  if (last === 1) return 'год';
+  if (last >= 2 && last <= 4) return 'года';
+  return 'лет';
+}
+
+function fmtPayback(months: number): string {
+  if (!Number.isFinite(months) || months <= 0) return '—';
+  const years = months / 12;
+  const hasFraction = Math.abs(years - Math.round(years)) > 0.05;
+  const word = hasFraction ? 'года' : yearsWord(years);
+  return `${numberFmt.format(years)} ${word}`;
 }
 
 function fmtDate(value: string): string {
@@ -74,12 +89,8 @@ function fmtDate(value: string): string {
 }
 
 function statusClass(status: string): string {
-  if (status === 'В работе') return 'active';
-  if (status === 'Утверждён') return 'approved';
-  if (status === 'Завершён') return 'done';
-  if (status === 'Отклонён') return 'rejected';
-  if (status === 'Приостановлен') return 'paused';
-  if (status === 'На рассмотрении') return 'review';
+  if (status === 'Утверждено в ПАК') return 'done';
+  if (status === 'Утверждено в БЦ') return 'approved';
   return 'draft';
 }
 
@@ -110,7 +121,7 @@ function metricsFor(
       npv: result.fcff.npv / 1000,
       irr: result.fcff.irr != null ? result.fcff.irr * 100 : 0,
       payback: result.fcff.pbp != null ? result.fcff.pbp * 12 : 0,
-      effect: result.totals.ebitda / years / 1000,
+      avgRevenue: result.totals.revenue / years / 1000,
       source: 'model',
     };
   }
@@ -119,7 +130,7 @@ function metricsFor(
     npv: record.portfolio.npv,
     irr: record.portfolio.irr,
     payback: record.portfolio.payback,
-    effect: record.portfolio.effect,
+    avgRevenue: record.portfolio.effect,
     source: 'passport',
   };
 }
@@ -139,6 +150,7 @@ export function PortfolioPanel({
   const [statusFilter, setStatusFilter] = useState('all');
   const [directionFilter, setDirectionFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [criteriaVisible, setCriteriaVisible] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [passportDraft, setPassportDraft] = useState<PortfolioData | null>(null);
@@ -173,7 +185,7 @@ export function PortfolioPanel({
       const m = metricsFor(record, results.get(record.id));
       acc.capex += m.budget;
       acc.npv += m.npv;
-      if (record.portfolio.status === 'В работе' || record.portfolio.status === 'Утверждён') {
+      if (record.portfolio.status !== 'Черновик') {
         acc.active += 1;
       }
       return acc;
@@ -236,6 +248,7 @@ export function PortfolioPanel({
         <ProjectCard
           record={selected}
           metrics={metricsFor(selected, results.get(selected.id))}
+          result={results.get(selected.id)!}
           tab={cardTab}
           onTab={setCardTab}
           onBack={() => setView('registry')}
@@ -280,9 +293,9 @@ export function PortfolioPanel({
             <div className="portfolio-kpi-hint">реестр и карточки</div>
           </div>
           <div className="portfolio-kpi">
-            <div className="portfolio-kpi-label">Активных / утверждённых</div>
+            <div className="portfolio-kpi-label">Утверждено расчётов</div>
             <div className="portfolio-kpi-value">{stats.active}</div>
-            <div className="portfolio-kpi-hint">в работе или утверждены</div>
+            <div className="portfolio-kpi-hint">в ПАК или БЦ</div>
           </div>
           <div className="portfolio-kpi">
             <div className="portfolio-kpi-label">CAPEX портфеля</div>
@@ -341,6 +354,15 @@ export function PortfolioPanel({
           </select>
           <button
             type="button"
+            className={`portfolio-criteria-toggle ${criteriaVisible ? 'active' : ''}`}
+            onClick={() => setCriteriaVisible((prev) => !prev)}
+            aria-pressed={criteriaVisible}
+          >
+            <span aria-hidden="true">◉</span>
+            {criteriaVisible ? 'Скрыть критерии' : 'Показать критерии'}
+          </button>
+          <button
+            type="button"
             className="portfolio-link-btn"
             onClick={() => {
               setQuery('');
@@ -362,16 +384,24 @@ export function PortfolioPanel({
               <tr>
                 <th>Код</th>
                 <th>Проект</th>
-                <th>Направление</th>
+                <th>Предприятие ПАК</th>
                 <th>Этап</th>
                 <th>Статус</th>
-                <th>Приоритет</th>
                 <th>Куратор</th>
                 <th>CAPEX</th>
                 <th>NPV</th>
                 <th>IRR</th>
-                <th>Окупаемость</th>
+                <th>Окупаемость, лет</th>
+                <th>Баллы ПП 719</th>
                 <th>Риск</th>
+                {criteriaVisible &&
+                  PRIORITY_CRITERIA.map((criterion) => (
+                    <th key={criterion.id} className="portfolio-criteria-th">
+                      <span>{criterion.label}</span>
+                      <small>{criterion.weight}%</small>
+                    </th>
+                  ))}
+                <th className="portfolio-priority-th">Итоговый приоритет</th>
                 <th aria-label="Действия" />
               </tr>
             </thead>
@@ -390,24 +420,39 @@ export function PortfolioPanel({
                         {p.customers.join(', ') || 'Заказчики не указаны'}
                       </div>
                     </td>
-                    <td>{p.direction}</td>
+                    <td>{p.enterprise || '—'}</td>
                     <td>{p.stage}</td>
                     <td>
                       <span className={`portfolio-pill ${statusClass(p.status)}`}>
                         {p.status}
                       </span>
                     </td>
-                    <td>{p.priority}</td>
                     <td>{p.owner || '—'}</td>
                     <td className="num">{numberFmt.format(m.budget)}</td>
                     <td className={`num ${m.npv < 0 ? 'neg' : ''}`}>
                       {numberFmt.format(m.npv)}
                     </td>
                     <td className="num">{fmtPct(m.irr)}</td>
-                    <td className="num">{fmtMonths(m.payback)}</td>
+                    <td className="num">{fmtPayback(m.payback)}</td>
+                    <td className="num">{p.pp719Score}</td>
                     <td>
                       <span className={`portfolio-risk-dot ${p.riskLevel}`} />
                       {riskLabel(p.riskLevel)}
+                    </td>
+                    {criteriaVisible &&
+                      PRIORITY_CRITERIA.map((criterion) => {
+                        const on = Boolean(p.criteria?.[criterion.id]);
+                        return (
+                          <td
+                            key={criterion.id}
+                            className={`num portfolio-criterion-cell ${on ? 'on' : ''}`}
+                          >
+                            {on ? `✓ ${criterion.weight}%` : ''}
+                          </td>
+                        );
+                      })}
+                    <td className="num portfolio-priority-cell">
+                      {priorityScore(p)}%
                     </td>
                     <td className="portfolio-row-actions">
                       <button
@@ -428,7 +473,12 @@ export function PortfolioPanel({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={13} className="portfolio-empty">
+                  <td
+                    colSpan={
+                      14 + (criteriaVisible ? PRIORITY_CRITERIA.length : 0)
+                    }
+                    className="portfolio-empty"
+                  >
                     Проекты не найдены. Измените фильтры или создайте новый проект.
                   </td>
                 </tr>
@@ -454,6 +504,7 @@ export function PortfolioPanel({
 function ProjectCard({
   record,
   metrics,
+  result,
   tab,
   onTab,
   onBack,
@@ -463,6 +514,7 @@ function ProjectCard({
 }: {
   record: ProjectRecord;
   metrics: PortfolioMetrics;
+  result: EngineResult;
   tab: CardTab;
   onTab: (tab: CardTab) => void;
   onBack: () => void;
@@ -477,7 +529,7 @@ function ProjectCard({
   const milestoneCount = p.milestones.length;
 
   const tabs: Array<{ id: CardTab; label: string; count?: number }> = [
-    { id: 'overview', label: 'Обзор' },
+    { id: 'overview', label: 'Общая информация' },
     { id: 'economics', label: 'Экономика' },
     { id: 'schedule', label: 'План-график', count: milestoneCount },
     { id: 'risks', label: 'Риски', count: riskCount },
@@ -488,116 +540,6 @@ function ProjectCard({
       <button type="button" className="portfolio-back" onClick={onBack}>
         ← Реестр инвестиционных проектов
       </button>
-
-      <section className="portfolio-hero">
-        <div className="portfolio-hero-top">
-          <div>
-            <div className="eyebrow">
-              {p.code}
-              {p.enterprise ? ` · ${p.enterprise}` : ''}
-            </div>
-            <h2>{record.data.project.name}</h2>
-            <p className="portfolio-hero-goal">
-              {p.goal || 'Цель проекта пока не описана.'}
-            </p>
-            <div className="portfolio-badges">
-              <span className={`portfolio-pill ${statusClass(p.status)}`}>
-                {p.status}
-              </span>
-              <span className="portfolio-pill neutral">{p.priority} приоритет</span>
-              <span className={`portfolio-pill risk-${p.riskLevel}`}>
-                Риск: {riskLabel(p.riskLevel).toLowerCase()}
-              </span>
-            </div>
-          </div>
-          <div className="portfolio-hero-actions">
-            <button type="button" className="portfolio-secondary" onClick={onEdit}>
-              Редактировать паспорт
-            </button>
-            <button type="button" className="portfolio-primary" onClick={onOpenModel}>
-              Открыть финмодель →
-            </button>
-          </div>
-        </div>
-
-        <div className="portfolio-meta-grid">
-          <Meta label="Этап инвестпроекта" value={p.stage} />
-          <Meta label="Куратор" value={p.owner || '—'} />
-          <Meta label="Заказчики" value={p.customers.join(', ') || '—'} />
-          <Meta label="Предприятие ПАК" value={p.enterprise || '—'} />
-          <Meta label="Финансирование" value={p.funding || '—'} />
-          <Meta label="Обновлён" value={fmtDate(p.updatedAt)} />
-        </div>
-      </section>
-
-      <section className="portfolio-metrics-grid">
-        <Metric
-          label="CAPEX"
-          value={fmtMln(metrics.budget)}
-          hint={
-            metrics.source === 'model'
-              ? 'из финансовой модели'
-              : 'из паспорта проекта'
-          }
-        />
-        <Metric
-          label="Освоено"
-          value={`${numberFmt.format(spentPct)}%`}
-          hint={fmtMln(p.spent)}
-        />
-        <Metric
-          label="NPV"
-          value={fmtMln(metrics.npv)}
-          hint="чистая приведённая стоимость"
-          negative={metrics.npv < 0}
-        />
-        <Metric label="IRR" value={fmtPct(metrics.irr)} hint="внутренняя норма доходности" />
-        <Metric
-          label="Окупаемость"
-          value={fmtMonths(metrics.payback)}
-          hint="простой срок"
-        />
-        <Metric
-          label="Годовой эффект"
-          value={fmtMln(metrics.effect)}
-          hint="после выхода на мощность"
-        />
-      </section>
-
-      <section className="portfolio-priority">
-        <div className="portfolio-priority-head">
-          <div>
-            <div className="eyebrow">Приоритезация</div>
-            <h3>Критерии приоритезации</h3>
-            <p className="muted small">
-              Сумма весов критериев, отмеченных «Да».
-            </p>
-          </div>
-          <div className="portfolio-priority-score">
-            <strong>{score}%</strong>
-            <span>из 100%</span>
-          </div>
-        </div>
-        <div className="portfolio-progress">
-          <span style={{ width: `${score}%` }} />
-        </div>
-        <div className="portfolio-criteria">
-          {PRIORITY_CRITERIA.map((criterion) => {
-            const yes = Boolean(p.criteria?.[criterion.id]);
-            return (
-              <span
-                key={criterion.id}
-                className={`portfolio-criterion ${yes ? 'on' : ''}`}
-                title={criterion.description}
-              >
-                <b>{yes ? '✓' : '·'}</b>
-                {criterion.label}
-                {yes && <em>+{criterion.weight}%</em>}
-              </span>
-            );
-          })}
-        </div>
-      </section>
 
       <div className="portfolio-tabs">
         {tabs.map((item) => (
@@ -617,10 +559,175 @@ function ProjectCard({
 
       <div className="portfolio-tab-panel">
         {tab === 'overview' && (
-          <OverviewTab record={record} onUpdate={onUpdate} />
+          <div className="portfolio-general">
+            {/* General information keeps the hero, metrics and priority blocks */}
+        <section className="portfolio-hero">
+          <div className="portfolio-hero-top">
+            <div>
+              <div className="eyebrow">
+                {p.code}
+                {p.enterprise ? ` · ${p.enterprise}` : ''}
+              </div>
+              <h2>{record.data.project.name}</h2>
+              <p className="portfolio-hero-goal">
+                {p.goal || 'Цель проекта пока не описана.'}
+              </p>
+              <div className="portfolio-badges">
+                <span className={`portfolio-pill ${statusClass(p.status)}`}>
+                  {p.status}
+                </span>
+                <span className={`portfolio-pill risk-${p.riskLevel}`}>
+                  Риск: {riskLabel(p.riskLevel).toLowerCase()}
+                </span>
+              </div>
+            </div>
+            <div className="portfolio-hero-actions">
+              <button type="button" className="portfolio-secondary" onClick={onEdit}>
+                Редактировать паспорт
+              </button>
+            </div>
+          </div>
+
+          <div className="portfolio-meta-grid portfolio-meta-grid-focus">
+            <div>
+              <div className="portfolio-meta-label">
+                <MetaIcon kind="product" />
+                Продукт
+              </div>
+              {record.data.products.length > 0 ? (
+                <div className="portfolio-product-chips">
+                  {record.data.products.map((product) => (
+                    <span key={product.id} className="portfolio-product-chip">
+                      {product.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="portfolio-meta-value muted">—</div>
+              )}
+            </div>
+
+            <div>
+              <div className="portfolio-meta-label">
+                <MetaIcon kind="customers" />
+                Заказчики
+              </div>
+              {p.customers.length > 0 ? (
+                <div className="portfolio-customer-icons">
+                  {p.customers.map((customer) => (
+                    <span
+                      key={customer}
+                      className="portfolio-customer-icon"
+                      title={customer}
+                      aria-label={customer}
+                    >
+                      {CUSTOMER_LOGOS[customer] ? (
+                        <img src={CUSTOMER_LOGOS[customer]} alt={customer} />
+                      ) : (
+                        <span className="portfolio-customer-fallback">
+                          {customer.slice(0, 1)}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="portfolio-meta-value muted">—</div>
+              )}
+            </div>
+
+            <div>
+              <div className="portfolio-meta-label">
+                <MetaIcon kind="pp719" />
+                Баллы по ПП 719
+              </div>
+              <div className="portfolio-meta-value portfolio-pp719">
+                {p.pp719Score}
+              </div>
+            </div>
+
+            <div>
+              <div className="portfolio-meta-label">
+                <MetaIcon kind="enterprise" />
+                Предприятие ПАК
+              </div>
+              <div className="portfolio-meta-value">{p.enterprise || '—'}</div>
+            </div>
+          </div>
+        </section>
+
+        <section className="portfolio-metrics-grid">
+          <Metric
+            label="CAPEX"
+            value={fmtMln(metrics.budget)}
+            hint={
+              metrics.source === 'model'
+                ? 'из финансовой модели'
+                : 'из паспорта проекта'
+            }
+          />
+          <Metric
+            label="Освоено"
+            value={`${numberFmt.format(spentPct)}%`}
+            hint={fmtMln(p.spent)}
+          />
+          <Metric
+            label="NPV"
+            value={fmtMln(metrics.npv)}
+            hint="чистая приведённая стоимость"
+            negative={metrics.npv < 0}
+          />
+          <Metric label="IRR" value={fmtPct(metrics.irr)} hint="внутренняя норма доходности" />
+          <Metric
+            label="Окупаемость"
+            value={fmtPayback(metrics.payback)}
+            hint="простой срок в годах"
+          />
+          <Metric
+            label="Среднегодовая выручка"
+            value={fmtMln(metrics.avgRevenue)}
+            hint="в среднем за год горизонта"
+          />
+        </section>
+
+        <section className="portfolio-priority">
+          <div className="portfolio-priority-head">
+            <div>
+              <h3>Критерии приоритезации</h3>
+              <p className="muted small">
+                Сумма весов критериев, отмеченных «Да».
+              </p>
+            </div>
+            <div className="portfolio-priority-score">
+              <strong>{score}%</strong>
+              <span>из 100%</span>
+            </div>
+          </div>
+          <div className="portfolio-progress">
+            <span style={{ width: `${score}%` }} />
+          </div>
+          <div className="portfolio-criteria">
+            {PRIORITY_CRITERIA.map((criterion) => {
+              const yes = Boolean(p.criteria?.[criterion.id]);
+              return (
+                <span
+                  key={criterion.id}
+                  className={`portfolio-criterion ${yes ? 'on' : ''}`}
+                  title={criterion.description}
+                >
+                  <b>{yes ? '✓' : '·'}</b>
+                  {criterion.label}
+                  {yes && <em>+{criterion.weight}%</em>}
+                </span>
+              );
+            })}
+          </div>
+        </section>
+            <OverviewTab record={record} onUpdate={onUpdate} />
+          </div>
         )}
         {tab === 'economics' && (
-          <EconomicsTab record={record} metrics={metrics} />
+          <EconomicsTab result={result} onOpenModel={onOpenModel} />
         )}
         {tab === 'schedule' && (
           <ScheduleTab record={record} onUpdate={onUpdate} />
@@ -628,6 +735,53 @@ function ProjectCard({
         {tab === 'risks' && <RisksTab record={record} onUpdate={onUpdate} />}
       </div>
     </div>
+  );
+}
+
+function MetaIcon({
+  kind,
+}: {
+  kind: 'product' | 'customers' | 'pp719' | 'enterprise';
+}) {
+  if (kind === 'product') {
+    return (
+      <span className="portfolio-meta-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" />
+          <path d="M3 7.5 12 12l9-4.5M12 12v9" />
+        </svg>
+      </span>
+    );
+  }
+  if (kind === 'customers') {
+    return (
+      <span className="portfolio-meta-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20c0-3 2.5-5 6-5s6 2 6 5" />
+          <path d="M16 5.5a3 3 0 0 1 0 5.8M17 15c2.5.4 4 2.2 4 5" />
+        </svg>
+      </span>
+    );
+  }
+  if (kind === 'pp719') {
+    return (
+      <span className="portfolio-meta-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="9" r="5" />
+          <path d="m9 13-1 7 4-2 4 2-1-7" />
+          <path d="m10.5 9 1 1 2-2" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="portfolio-meta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M3 21V10l6 3V9l6 4V6l6 3v12H3Z" />
+        <path d="M7 17h2M12 17h2M17 17h1" />
+      </svg>
+    </span>
   );
 }
 
@@ -662,6 +816,97 @@ function Metric({
   );
 }
 
+type GalleryField = 'productImages' | 'programImages';
+
+function newImageId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `img-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function imageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const source = typeof reader.result === 'string' ? reader.result : '';
+      if (!source) {
+        resolve('');
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1000;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(source);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = () => resolve(source);
+      img.src = source;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
+function GalleryBlock({
+  title,
+  images,
+  onEdit,
+}: {
+  title: string;
+  images?: PortfolioImage[];
+  onEdit: () => void;
+}) {
+  const list = images ?? [];
+  return (
+    <section className="portfolio-panel portfolio-gallery-panel">
+      <div className="portfolio-panel-head">
+        <div>
+          <h3>{title}</h3>
+          <p className="muted small">До 5 изображений с подписями</p>
+        </div>
+        <button
+          type="button"
+          className="portfolio-gallery-edit"
+          onClick={onEdit}
+          title={`Редактировать блок «${title}»`}
+          aria-label={`Редактировать блок «${title}»`}
+        >
+          ✎
+        </button>
+      </div>
+      {list.length > 0 ? (
+        <div className="portfolio-gallery">
+          {list.map((item) => (
+            <figure key={item.id} className="portfolio-gallery-item">
+              <img src={item.image} alt={item.caption || title} />
+              <figcaption className="portfolio-gallery-caption">
+                {item.caption || '—'}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div className="portfolio-gallery-empty">
+          Изображения не добавлены. Нажмите карандаш, чтобы добавить до 5
+          изображений с подписями.
+        </div>
+      )}
+    </section>
+  );
+}
+
 function OverviewTab({
   record,
   onUpdate,
@@ -670,122 +915,394 @@ function OverviewTab({
   onUpdate: (updater: (portfolio: PortfolioData) => void) => void;
 }) {
   const p = record.portfolio;
+  const [editingField, setEditingField] = useState<GalleryField | null>(null);
+
   return (
-    <div className="portfolio-overview">
-      <section className="portfolio-panel">
-        <h3>О проекте</h3>
-        <div className="portfolio-field-label">Цель проекта</div>
-        <p>{p.goal || 'Цель проекта пока не описана.'}</p>
-        <div className="portfolio-field-label">Описание</div>
-        <p>{p.description || 'Описание проекта пока не заполнено.'}</p>
-      </section>
+    <>
+      <div className="portfolio-overview">
+        <GalleryBlock
+          title="Продукт"
+          images={p.productImages}
+          onEdit={() => setEditingField('productImages')}
+        />
+        <GalleryBlock
+          title="Программа"
+          images={p.programImages}
+          onEdit={() => setEditingField('programImages')}
+        />
+      </div>
 
-      <section className="portfolio-panel">
-        <h3>Заказчики</h3>
-        <div className="portfolio-customer-logos">
-          {p.customers.length === 0 && (
-            <span className="muted">Заказчики не выбраны.</span>
-          )}
-          {p.customers.map((customer) => (
-            <div key={customer} className="portfolio-customer">
-              {CUSTOMER_LOGOS[customer] ? (
-                <img src={CUSTOMER_LOGOS[customer]} alt={customer} />
-              ) : (
-                <span className="portfolio-customer-fallback">
-                  {customer.slice(0, 1)}
-                </span>
-              )}
-              <span>{customer}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      {editingField && (
+        <GalleryEditorModal
+          key={editingField}
+          title={
+            editingField === 'productImages'
+              ? 'Редактирование блока «Продукт»'
+              : 'Редактирование блока «Программа»'
+          }
+          images={p[editingField] ?? []}
+          onSave={(images) => {
+            onUpdate((portfolio) => {
+              portfolio[editingField] = images;
+            });
+            setEditingField(null);
+          }}
+          onClose={() => setEditingField(null)}
+        />
+      )}
+    </>
+  );
+}
 
-      <section className="portfolio-panel">
-        <h3>Ключевые параметры</h3>
-        <div className="portfolio-detail-grid">
-          <Meta label="Направление" value={p.direction} />
-          <Meta label="Этап" value={p.stage} />
-          <Meta label="Предприятие" value={p.enterprise || '—'} />
-          <Meta label="Источник финансирования" value={p.funding || '—'} />
-          <Meta label="Старт" value={fmtDate(p.startDate)} />
-          <Meta label="Завершение" value={fmtDate(p.endDate)} />
-          <Meta label="Баллы по ПП 719" value={String(p.pp719Score)} />
-          <Meta label="Куратор" value={p.owner || '—'} />
-        </div>
-        <div className="toolbar">
+function GalleryEditorModal({
+  title,
+  images,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  images: PortfolioImage[];
+  onSave: (images: PortfolioImage[]) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<PortfolioImage[]>(() =>
+    structuredClone(images),
+  );
+  const [busy, setBusy] = useState(false);
+
+  const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []).slice(0, 5 - draft.length);
+    if (files.length === 0) {
+      event.target.value = '';
+      return;
+    }
+    setBusy(true);
+    const uploaded = await Promise.all(
+      files.map(async (file) => ({
+        id: newImageId(),
+        image: await imageFileToDataUrl(file),
+        caption: '',
+      })),
+    );
+    setDraft((prev) =>
+      [...prev, ...uploaded.filter((item) => item.image)].slice(0, 5),
+    );
+    setBusy(false);
+    event.target.value = '';
+  };
+
+  const updateCaption = (id: string, caption: string) => {
+    setDraft((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, caption } : item)),
+    );
+  };
+
+  const removeImage = (id: string) => {
+    setDraft((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  return (
+    <div className="portfolio-modal-backdrop" role="presentation">
+      <div
+        className="portfolio-modal portfolio-gallery-modal"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="portfolio-modal-head">
+          <div>
+            <div className="eyebrow">Изображения</div>
+            <h2>{title}</h2>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              onUpdate((portfolio) => {
-                portfolio.goal = window.prompt(
-                  'Цель проекта',
-                  portfolio.goal,
-                ) ?? portfolio.goal;
-              });
-            }}
+            className="portfolio-modal-close"
+            onClick={onClose}
           >
-            Изменить цель
+            ×
+          </button>
+        </div>
+        <div className="portfolio-modal-body">
+          <div className="portfolio-gallery-editor">
+            {draft.map((item) => (
+              <div key={item.id} className="portfolio-gallery-editor-item">
+                <img src={item.image} alt="" />
+                <label>
+                  Подпись
+                  <input
+                    value={item.caption}
+                    onChange={(event) =>
+                      updateCaption(item.id, event.target.value)
+                    }
+                    placeholder="Название изображения"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="portfolio-danger-link"
+                  onClick={() => removeImage(item.id)}
+                >
+                  Удалить
+                </button>
+              </div>
+            ))}
+            {draft.length < 5 && (
+              <label className="portfolio-gallery-add">
+                <span aria-hidden="true">＋</span>
+                <strong>Добавить изображения</strong>
+                <small>
+                  До {5 - draft.length} шт. · JPG, PNG, WebP
+                </small>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={addFiles}
+                  disabled={busy}
+                />
+              </label>
+            )}
+          </div>
+          <p className="muted small">
+            Можно добавить до 5 изображений. Подпись отображается под
+            изображением. Изображения сохраняются в проекте.
+          </p>
+        </div>
+        <div className="portfolio-modal-foot">
+          <button type="button" className="portfolio-secondary" onClick={onClose}>
+            Отмена
           </button>
           <button
             type="button"
-            onClick={() => {
-              onUpdate((portfolio) => {
-                portfolio.description = window.prompt(
-                  'Описание проекта',
-                  portfolio.description,
-                ) ?? portfolio.description;
-              });
-            }}
+            className="portfolio-primary"
+            onClick={() => onSave(draft)}
+            disabled={busy}
           >
-            Изменить описание
+            {busy ? 'Обработка…' : 'Сохранить'}
           </button>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
 
 function EconomicsTab({
-  record,
-  metrics,
+  result,
+  onOpenModel,
 }: {
-  record: ProjectRecord;
-  metrics: PortfolioMetrics;
+  result: EngineResult;
+  onOpenModel: () => void;
 }) {
-  const p = record.portfolio;
-  const sourceText =
-    metrics.source === 'model'
-      ? 'CAPEX, NPV, IRR, окупаемость и эффект рассчитаны финансовой моделью.'
-      : 'Финансовая модель проекта ещё не заполнена. Показатели обновятся автоматически после её расчёта.';
   return (
-    <div className="portfolio-overview">
-      <section className="portfolio-panel">
-        <h3>Экономика проекта</h3>
-        <p className="muted small">{sourceText}</p>
-        <div className="portfolio-economics-grid">
-          <Meta label="CAPEX" value={fmtMln(metrics.budget)} />
-          <Meta label="Освоено" value={fmtMln(p.spent)} />
-          <Meta label="Годовой эффект" value={fmtMln(metrics.effect)} />
-          <Meta label="NPV" value={fmtMln(metrics.npv)} />
-          <Meta label="IRR" value={fmtPct(metrics.irr)} />
-          <Meta label="Окупаемость" value={fmtMonths(metrics.payback)} />
-          <Meta label="Баллы по ПП 719" value={String(p.pp719Score)} />
-        </div>
-      </section>
-      <section className="portfolio-panel">
-        <h3>Связь с финансовой моделью</h3>
-        <p>
-          Проект использует финансовую модель из раздела «Отчёты» и «Ввод
-          данных». Изменения в модели автоматически обновляют CAPEX, NPV, IRR,
-          окупаемость и годовой эффект в портфеле.
-        </p>
-        <p className="muted small">
-          В финансовой модели ведётся детальный расчёт P&L, Cash Flow, FCFF/FCFE,
-          баланса и версий расчёта.
-        </p>
-      </section>
+    <div className="portfolio-economics">
+      <div className="portfolio-economics-actions">
+        <button type="button" className="portfolio-primary" onClick={onOpenModel}>
+          Открыть финмодель →
+        </button>
+      </div>
+      <ReportKpiSummary result={result} />
+      <div className="portfolio-charts">
+        <RevenueEbitdaChart result={result} />
+        <ProductRevenueDonut result={result} />
+      </div>
     </div>
+  );
+}
+
+function RevenueEbitdaChart({ result }: { result: EngineResult }) {
+  const years = result.years;
+  const revenue = result.rows.map((row) => row.revenue / 1000);
+  const ebitda = result.rows.map((row) => row.ebitda / 1000);
+  const values = [...revenue, ...ebitda];
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const span = max - min || 1;
+  const w = 640;
+  const h = 250;
+  const pad = { l: 54, r: 18, t: 18, b: 30 };
+  const innerW = w - pad.l - pad.r;
+  const innerH = h - pad.t - pad.b;
+  const x = (index: number) =>
+    pad.l + (years.length > 1 ? (index / (years.length - 1)) * innerW : innerW / 2);
+  const y = (value: number) => pad.t + innerH - ((value - min) / span) * innerH;
+  const points = (series: number[]) =>
+    series.map((value, index) => `${x(index)},${y(value)}`).join(' ');
+  const grid = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <section className="portfolio-chart-card">
+      <div className="portfolio-chart-head">
+        <div>
+          <h3>Динамика выручки и EBITDA</h3>
+          <p className="muted small">млн ₽ по годам</p>
+        </div>
+        <div className="portfolio-chart-legend">
+          <span className="legend-revenue">Выручка</span>
+          <span className="legend-ebitda">EBITDA</span>
+        </div>
+      </div>
+      <svg
+        className="portfolio-chart-svg"
+        viewBox={`0 0 ${w} ${h}`}
+        role="img"
+        aria-label="Динамика выручки и EBITDA по годам"
+      >
+        {grid.map((t) => {
+          const value = min + span * t;
+          return (
+            <g key={t}>
+              <line
+                x1={pad.l}
+                x2={w - pad.r}
+                y1={y(value)}
+                y2={y(value)}
+                className="chart-grid"
+              />
+              <text
+                x={pad.l - 8}
+                y={y(value) + 3}
+                textAnchor="end"
+                className="chart-axis-label"
+              >
+                {numberFmt.format(value)}
+              </text>
+            </g>
+          );
+        })}
+        {years.map((year, index) => (
+          <text
+            key={year}
+            x={x(index)}
+            y={h - 8}
+            textAnchor="middle"
+            className="chart-axis-label"
+          >
+            {year}
+          </text>
+        ))}
+        <polyline
+          points={points(revenue)}
+          className="chart-line chart-line-revenue"
+        />
+        <polyline
+          points={points(ebitda)}
+          className="chart-line chart-line-ebitda"
+        />
+        {revenue.map((value, index) => (
+          <circle
+            key={`r-${index}`}
+            cx={x(index)}
+            cy={y(value)}
+            r="2.6"
+            className="chart-dot chart-dot-revenue"
+          />
+        ))}
+        {ebitda.map((value, index) => (
+          <circle
+            key={`e-${index}`}
+            cx={x(index)}
+            cy={y(value)}
+            r="2.6"
+            className="chart-dot chart-dot-ebitda"
+          />
+        ))}
+      </svg>
+      <div className="portfolio-chart-insight">
+        Выручка за горизонт: {fmtMln(result.totals.revenue / 1000)} · EBITDA:{' '}
+        {fmtMln(result.totals.ebitda / 1000)}
+      </div>
+    </section>
+  );
+}
+
+const DONUT_COLORS = ['#d92332', '#1b1d22', '#9aa0a8', '#6b7079', '#f0a3aa'];
+
+function ProductRevenueDonut({ result }: { result: EngineResult }) {
+  const yearData = result.productMetrics[result.productMetrics.length - 1];
+  const products = (yearData?.products ?? []).filter((item) => item.revenue > 0);
+  const total = products.reduce((sum, item) => sum + item.revenue, 0);
+  const radius = 48;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  const segments = products.map((item, index) => {
+    const share = total > 0 ? item.revenue / total : 0;
+    const dash = share * circumference;
+    const segment = {
+      id: item.productId,
+      color: DONUT_COLORS[index % DONUT_COLORS.length],
+      dash,
+      offset,
+    };
+    offset += dash;
+    return segment;
+  });
+
+  return (
+    <section className="portfolio-chart-card">
+      <div className="portfolio-chart-head">
+        <div>
+          <h3>Структура выручки по продуктам</h3>
+          <p className="muted small">
+            {yearData ? `${yearData.year} год · доля в выручке` : 'нет данных'}
+          </p>
+        </div>
+      </div>
+      {total > 0 ? (
+        <div className="portfolio-donut-wrap">
+          <svg
+            className="portfolio-donut"
+            viewBox="0 0 120 120"
+            role="img"
+            aria-label="Структура выручки по продуктам"
+          >
+            <circle
+              cx="60"
+              cy="60"
+              r={radius}
+              fill="none"
+              stroke="#eef0f3"
+              strokeWidth="16"
+            />
+            {segments.map((segment) => (
+              <circle
+                key={segment.id}
+                cx="60"
+                cy="60"
+                r={radius}
+                fill="none"
+                stroke={segment.color}
+                strokeWidth="16"
+                strokeDasharray={`${segment.dash} ${circumference - segment.dash}`}
+                strokeDashoffset={-segment.offset}
+                transform="rotate(-90 60 60)"
+              />
+            ))}
+          </svg>
+          <ul className="portfolio-donut-legend">
+            {products.map((item, index) => (
+              <li key={item.productId}>
+                <span
+                  className="portfolio-donut-dot"
+                  style={{
+                    background: DONUT_COLORS[index % DONUT_COLORS.length],
+                  }}
+                />
+                <span className="portfolio-donut-name">{item.productName}</span>
+                <b>{numberFmt.format(item.revenueSharePct)}%</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="portfolio-donut-empty">
+          Нет данных о выручке за последний год.
+        </div>
+      )}
+      {total > 0 && (
+        <div className="portfolio-chart-insight">
+          Выручка за {yearData?.year}: {fmtMln(total / 1000)}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1037,6 +1554,11 @@ function PassportModal({
 }) {
   const [draft, setDraft] = useState<PortfolioData>(() => structuredClone(initial));
   const [error, setError] = useState('');
+  const priorityTotal = PRIORITY_CRITERIA.reduce(
+    (sum, criterion) =>
+      sum + (draft.criteria?.[criterion.id] ? criterion.weight : 0),
+    0,
+  );
 
   const set = <K extends keyof PortfolioData>(
     field: K,
@@ -1066,8 +1588,10 @@ function PassportModal({
       <div className="portfolio-modal" role="dialog" aria-modal="true">
         <div className="portfolio-modal-head">
           <div>
-            <div className="eyebrow">Паспорт проекта</div>
-            <h2>{isNew ? 'Новый проект' : 'Редактирование паспорта'}</h2>
+            <div className="eyebrow">
+              {isNew ? 'Создание' : 'Редактирование'}
+            </div>
+            <h2>Паспорт инвестиционного проекта</h2>
           </div>
           <button type="button" className="portfolio-modal-close" onClick={onClose}>
             ×
@@ -1120,25 +1644,12 @@ function PassportModal({
                 </select>
               </label>
               <label>
-                Статус проекта
+                Статус расчета
                 <select
                   value={draft.status}
                   onChange={(event) => set('status', event.target.value)}
                 >
                   {PORTFOLIO_STATUSES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Уровень приоритета
-                <select
-                  value={draft.priority}
-                  onChange={(event) => set('priority', event.target.value)}
-                >
-                  {PORTFOLIO_PRIORITIES.map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>
@@ -1212,9 +1723,9 @@ function PassportModal({
           </fieldset>
 
           <p className="portfolio-form-note">
-            Финансовые показатели — CAPEX, NPV, IRR, окупаемость и годовой
-            эффект — рассчитываются в финансовом модуле и подтягиваются в
-            карточку проекта автоматически.
+            Финансовые показатели — CAPEX, NPV, IRR, окупаемость и
+            среднегодовая выручка — рассчитываются в финансовом модуле и
+            подтягиваются в карточку проекта автоматически.
           </p>
 
           <fieldset>
@@ -1265,27 +1776,47 @@ function PassportModal({
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="portfolio-criteria-fieldset">
             <legend>Критерии приоритезации</legend>
-            <div className="portfolio-criteria-edit">
-              {PRIORITY_CRITERIA.map((criterion) => (
-                <label key={criterion.id} title={criterion.description}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draft.criteria?.[criterion.id])}
-                    onChange={(event) =>
-                      set('criteria', {
-                        ...draft.criteria,
-                        [criterion.id]: event.target.checked,
-                      })
-                    }
-                  />
-                  <span>
-                    {criterion.label}
-                    <small>+{criterion.weight}%</small>
-                  </span>
-                </label>
-              ))}
+            <div className="portfolio-criteria-editor">
+              <div className="portfolio-criteria-list-edit">
+                {PRIORITY_CRITERIA.map((criterion) => {
+                  const checked = Boolean(draft.criteria?.[criterion.id]);
+                  return (
+                    <label
+                      key={criterion.id}
+                      className={`portfolio-criteria-row ${checked ? 'checked' : ''}`}
+                      title={criterion.description}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(event) =>
+                          set('criteria', {
+                            ...draft.criteria,
+                            [criterion.id]: event.target.checked,
+                          })
+                        }
+                      />
+                      <span className="portfolio-criteria-row-label">
+                        {criterion.label}
+                      </span>
+                      <span className="portfolio-criteria-row-weight">
+                        {criterion.weight}%
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="portfolio-priority-summary">
+                <div className="portfolio-priority-summary-label">
+                  Итоговый приоритет
+                </div>
+                <div className="portfolio-priority-summary-value">
+                  {priorityTotal}%
+                </div>
+                <div className="portfolio-priority-summary-sub">из 100%</div>
+              </div>
             </div>
           </fieldset>
 

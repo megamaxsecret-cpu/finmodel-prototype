@@ -1,21 +1,21 @@
 export function StartPage({
   onOpen,
 }: {
-  onOpen: (tool: 'portfolio' | 'finance') => void;
+  onOpen: (tool: 'portfolio' | 'finance' | 'crm' | 'operations') => void;
 }) {
   return (
     <main className="start-page">
       <div className="start-page-head">
         <div className="eyebrow">Инвестиционный офис</div>
-        <h1>Выберите инструмент</h1>
+        <h1>Экосистема Точные Компоненты</h1>
         <p className="muted">
-          Два связанных модуля: управление портфелем проектов и финансовая
-          модель. Данные из финансового модуля автоматически попадают в
-          карточки проектов.
+          Объединяем инвестиции, финансы и операционную деятельность в единую
+          цифровую среду, которая превращает стратегические решения в
+          измеримый результат и формирует технологический суверенитет отрасли.
         </p>
       </div>
 
-      <div className="start-modules">
+      <div className="start-modules start-modules-four">
         <button
           type="button"
           className="start-module"
@@ -23,11 +23,13 @@ export function StartPage({
         >
           <span className="start-icon" aria-hidden="true">
             <svg viewBox="0 0 64 64" fill="none">
-              <rect x="8" y="13" width="30" height="22" rx="4" />
-              <rect x="18" y="23" width="34" height="23" rx="4" />
-              <path d="M24 31h22M24 37h14" />
-              <path d="M38 8l7 7-7 7" />
-              <path d="M31 15h14" />
+              <rect x="12" y="12" width="40" height="44" rx="6" />
+              <path d="M24 9h16a3 3 0 0 1 3 3v5H21v-5a3 3 0 0 1 3-3Z" />
+              <path d="M22 28l3 3 6-6" />
+              <path d="M36 28h10" />
+              <path d="M22 40l3 3 6-6" />
+              <path d="M36 40h10" />
+              <path d="M22 50h24" />
             </svg>
           </span>
           <span className="start-module-title">
@@ -59,6 +61,66 @@ export function StartPage({
           </span>
           <span className="start-module-arrow">Открыть →</span>
         </button>
+
+        <button
+          type="button"
+          className="start-module start-module-placeholder"
+          onClick={() => onOpen('crm')}
+        >
+          <span className="start-module-badge">Скоро</span>
+          <span className="start-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M10 14h44v26H31L20 49V40H10V14Z" />
+              <circle cx="23" cy="25" r="4" />
+              <circle cx="41" cy="25" r="4" />
+              <path d="M16 35c2-3 4.5-5 7-5s5 2 7 5M34 35c2-3 4.5-5 7-5s5 2 7 5" />
+            </svg>
+          </span>
+          <span className="start-module-title">CRM</span>
+          <span className="start-module-desc">
+            Взаимодействие с заказчиками, запросы и история коммуникаций
+          </span>
+          <span className="start-module-arrow">Раздел в разработке</span>
+        </button>
+
+        <button
+          type="button"
+          className="start-module start-module-placeholder"
+          onClick={() => onOpen('operations')}
+        >
+          <span className="start-module-badge">Скоро</span>
+          <span className="start-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <g transform="translate(8 8) scale(2)" strokeWidth={1.2}>
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+              </g>
+            </svg>
+          </span>
+          <span className="start-module-title">Оперативное управление</span>
+          <span className="start-module-desc">
+            Производственные и операционные контуры в едином ритме
+          </span>
+          <span className="start-module-arrow">Раздел в разработке</span>
+        </button>
+      </div>
+    </main>
+  );
+}
+
+export function ModulePlaceholder({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <main className="start-page module-placeholder-page">
+      <div className="module-placeholder-card">
+        <div className="eyebrow">Раздел в разработке</div>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
     </main>
   );

@@ -16,7 +16,7 @@ import { PortfolioPanel } from './ui/PortfolioPanel';
 import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
 import { ReportsPanel } from './ui/ReportsPanel';
-import { StartPage } from './ui/StartPage';
+import { ModulePlaceholder, StartPage } from './ui/StartPage';
 import { TechnicalPanel } from './ui/TechnicalPanel';
 import { yearsOf } from './ui/utils';
 
@@ -75,7 +75,9 @@ function Workspace({
     store.projects[0]!;
   const project = activeProject.data;
 
-  const [tool, setTool] = useState<'home' | 'portfolio' | 'finance'>('home');
+  const [tool, setTool] = useState<
+    'home' | 'portfolio' | 'finance' | 'crm' | 'operations'
+  >('home');
   const [financeTab, setFinanceTab] = useState<
     'reports' | 'inputs' | 'master' | 'technical'
   >('reports');
@@ -120,11 +122,21 @@ function Workspace({
 
       const data = structuredClone(active.data);
       fn(data);
+      const now = new Date().toISOString();
+      const portfolio =
+        data.project.name !== active.portfolio.name
+          ? { ...active.portfolio, name: data.project.name, updatedAt: now }
+          : active.portfolio;
       return {
         ...prev,
         projects: prev.projects.map((record) =>
           record.id === active.id
-            ? { ...record, data, updatedAt: new Date().toISOString() }
+            ? {
+                ...record,
+                data,
+                portfolio,
+                updatedAt: now,
+              }
             : record,
         ),
       };
@@ -407,6 +419,18 @@ function Workspace({
           >
             Финансовый модуль
           </button>
+          <button
+            className={tool === 'crm' ? 'active' : ''}
+            onClick={() => setTool('crm')}
+          >
+            CRM
+          </button>
+          <button
+            className={tool === 'operations' ? 'active' : ''}
+            onClick={() => setTool('operations')}
+          >
+            Оперативное управление
+          </button>
         </nav>
 
         <div className="user-chip">
@@ -485,6 +509,20 @@ function Workspace({
             setTool(nextTool);
             if (nextTool === 'finance') setFinanceTab('reports');
           }}
+        />
+      )}
+
+      {tool === 'crm' && (
+        <ModulePlaceholder
+          title="CRM"
+          description="Раздел пока пуст. Здесь появится работа с заказчиками, запросами, коммуникациями и историей взаимодействия по проектам."
+        />
+      )}
+
+      {tool === 'operations' && (
+        <ModulePlaceholder
+          title="Оперативное управление"
+          description="Раздел пока пуст. Здесь будут собраны производственные и операционные контуры: план-факт, загрузка, исполнение и отклонения."
         />
       )}
 

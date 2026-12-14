@@ -1,5 +1,10 @@
 import portfolioSeed from '../data/portfolio-seed.json';
-import type { PortfolioData, PortfolioMilestone, PortfolioRisk } from './types';
+import type {
+  PortfolioData,
+  PortfolioImage,
+  PortfolioMilestone,
+  PortfolioRisk,
+} from './types';
 
 export const PORTFOLIO_DIRECTIONS = [
   'Новая продукция',
@@ -27,13 +32,19 @@ const LEGACY_STAGES: Record<string, string> = {
 
 export const PORTFOLIO_STATUSES = [
   'Черновик',
-  'На рассмотрении',
-  'Утверждён',
-  'В работе',
-  'Приостановлен',
-  'Завершён',
-  'Отклонён',
+  'Утверждено в ПАК',
+  'Утверждено в БЦ',
 ];
+
+const LEGACY_STATUSES: Record<string, string> = {
+  Черновик: 'Черновик',
+  'На рассмотрении': 'Черновик',
+  Приостановлен: 'Черновик',
+  Отклонён: 'Черновик',
+  Утверждён: 'Утверждено в ПАК',
+  'В работе': 'Утверждено в ПАК',
+  Завершён: 'Утверждено в БЦ',
+};
 
 export const PORTFOLIO_PRIORITIES = ['Высокий', 'Средний', 'Низкий'];
 
@@ -172,6 +183,32 @@ function normalizeEnterprise(project: Record<string, unknown>): string {
   return '';
 }
 
+function normalizeImages(raw: unknown): PortfolioImage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, index) => {
+      if (typeof item === 'string') {
+        return {
+          id: `img-${index + 1}-${Date.now()}`,
+          image: item.startsWith('data:image/') ? item : '',
+          caption: '',
+        };
+      }
+      const source = (item ?? {}) as Record<string, unknown>;
+      const image =
+        typeof source.image === 'string' && source.image.startsWith('data:image/')
+          ? source.image
+          : '';
+      return {
+        id: String(source.id || `img-${index + 1}-${Date.now()}`),
+        image,
+        caption: String(source.caption || ''),
+      };
+    })
+    .filter((item) => item.image)
+    .slice(0, 5);
+}
+
 export function createDefaultPortfolio(
   name: string,
   code = 'FM-NEW',
@@ -207,6 +244,8 @@ export function createDefaultPortfolio(
     criteria: Object.fromEntries(
       PRIORITY_CRITERIA.map((criterion) => [criterion.id, false]),
     ),
+    productImages: [],
+    programImages: [],
     updatedAt: now.toISOString(),
   };
 }
@@ -254,7 +293,10 @@ export function normalizePortfolio(
     name: String(raw.name || fallbackName),
     direction: String(raw.direction || PORTFOLIO_DIRECTIONS[0]),
     stage,
-    status: String(raw.status || 'Черновик'),
+    status:
+      PORTFOLIO_STATUSES.includes(String(raw.status))
+        ? String(raw.status)
+        : LEGACY_STATUSES[String(raw.status)] || 'Черновик',
     priority: String(raw.priority || 'Средний'),
     riskLevel,
     owner: String(raw.owner || ''),
@@ -275,6 +317,8 @@ export function normalizePortfolio(
     milestones,
     risks,
     criteria,
+    productImages: normalizeImages(raw.productImages ?? raw.productItems),
+    programImages: normalizeImages(raw.programImages),
     updatedAt: String(raw.updatedAt || now),
   };
 }
