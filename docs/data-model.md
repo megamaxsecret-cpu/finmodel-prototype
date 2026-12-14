@@ -105,6 +105,11 @@ terminal value, условия грантов).
 price_index, price_rule, launch_year, end_year, lifecycle_stage,
 production_line, is_new, status, notes`
 
+В объединённом инструменте проект хранится как `ProjectRecord`:
+`data` (финансовая модель) + `portfolio` (паспорт, обзор, экономика,
+план-график, риски, критерии приоритезации). Метрики CAPEX, NPV, IRR,
+окупаемость и годовой эффект в портфеле синхронизируются из `EngineResult`.
+
 Правило цены — `price_rule`:
 
 `index_indicator, price_currency, fx_currency, fx_indicator,

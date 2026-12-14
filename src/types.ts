@@ -324,6 +324,49 @@ export interface ToolingRd {
   cost: number;
 }
 
+export interface PortfolioMilestone {
+  title: string;
+  date: string;
+  status: string;
+}
+
+export interface PortfolioRisk {
+  title: string;
+  probability: string;
+  impact: string;
+  mitigation: string;
+}
+
+export interface PortfolioData {
+  externalId?: string;
+  code: string;
+  name: string;
+  direction: string;
+  stage: string;
+  status: string;
+  priority: string;
+  riskLevel: 'high' | 'medium' | 'low';
+  owner: string;
+  customers: string[];
+  enterprise: string;
+  funding: string;
+  budget: number;
+  spent: number;
+  effect: number;
+  npv: number;
+  irr: number;
+  payback: number;
+  pp719Score: number;
+  startDate: string;
+  endDate: string;
+  goal: string;
+  description: string;
+  milestones: PortfolioMilestone[];
+  risks: PortfolioRisk[];
+  criteria: Record<string, boolean>;
+  updatedAt: string;
+}
+
 export interface SampleProject {
   project: ProjectConfig;
   scenarios?: Scenario[];

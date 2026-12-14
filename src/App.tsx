@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import sampleData from '../data/sample-project.json';
 import { runModel } from './engine';
-import type { SampleProject } from './types';
+import type { PortfolioData, SampleProject } from './types';
 import {
+  createBlankProjectRecord,
   createInitialStore,
   createProjectRecord,
   makeVersion,
@@ -11,6 +12,7 @@ import {
 import { projectStorage } from './storage';
 import { InputsPanel } from './ui/InputsPanel';
 import { MasterDataPanel } from './ui/MasterDataPanel';
+import { PortfolioPanel } from './ui/PortfolioPanel';
 import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
 import { ReportsPanel } from './ui/ReportsPanel';
@@ -73,8 +75,8 @@ function Workspace({
   const project = activeProject.data;
 
   const [tab, setTab] = useState<
-    'reports' | 'inputs' | 'master' | 'technical'
-  >('reports');
+    'portfolio' | 'reports' | 'inputs' | 'master' | 'technical'
+  >('portfolio');
   const [scenarioId, setScenarioId] = useState(
     activeProject.scenarioId ?? 'base',
   );
@@ -155,11 +157,56 @@ function Workspace({
     setManager(null);
   };
 
+  const createPortfolioProject = (portfolio: PortfolioData) => {
+    const record = createBlankProjectRecord(initial, portfolio.name);
+    record.portfolio = structuredClone(portfolio);
+    record.data.project.name = portfolio.name;
+    setStore((prev) => ({
+      ...prev,
+      projects: [...prev.projects, record],
+      activeId: record.id,
+    }));
+    setScenarioId(record.scenarioId);
+    setManager(null);
+    setTab('portfolio');
+    return record.id;
+  };
+
+  const updatePortfolio = (
+    projectId: string,
+    updater: (portfolio: PortfolioData) => void,
+  ) => {
+    setStore((prev) => ({
+      ...prev,
+      projects: prev.projects.map((record) => {
+        if (record.id !== projectId) return record;
+        const data = structuredClone(record.data);
+        const portfolio = structuredClone(record.portfolio);
+        updater(portfolio);
+        if (portfolio.name && portfolio.name !== data.project.name) {
+          data.project.name = portfolio.name;
+        }
+        return {
+          ...record,
+          data,
+          portfolio,
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    }));
+  };
+
   const duplicateProject = (id: string, name: string) => {
     const source = store.projects.find((record) => record.id === id);
     if (!source) return;
 
     const record = createProjectRecord(source.data, name, source.scenarioId);
+    record.portfolio = {
+      ...structuredClone(source.portfolio),
+      name,
+      code: `${source.portfolio.code}-COPY`,
+      updatedAt: new Date().toISOString(),
+    };
     setStore((prev) => ({
       ...prev,
       projects: [...prev.projects, record],
@@ -179,6 +226,11 @@ function Workspace({
               data: {
                 ...record.data,
                 project: { ...record.data.project, name },
+              },
+              portfolio: {
+                ...record.portfolio,
+                name,
+                updatedAt: new Date().toISOString(),
               },
               updatedAt: new Date().toISOString(),
             }
@@ -336,6 +388,12 @@ function Workspace({
             ))}
           </select>
           <button
+            className={tab === 'portfolio' ? 'active' : ''}
+            onClick={() => setTab('portfolio')}
+          >
+            Портфель
+          </button>
+          <button
             className={tab === 'reports' ? 'active' : ''}
             onClick={() => setTab('reports')}
           >
@@ -380,7 +438,19 @@ function Workspace({
           onOpenManager={(managerTab) => setManager(managerTab)}
         />
         <main className="workspace-main">
-          {tab === 'reports' ? (
+          {tab === 'portfolio' ? (
+            <PortfolioPanel
+              store={store}
+              activeProject={activeProject}
+              onSwitch={switchProject}
+              onCreate={createPortfolioProject}
+              onUpdatePortfolio={updatePortfolio}
+              onOpenModel={(projectId) => {
+                switchProject(projectId);
+                setTab('reports');
+              }}
+            />
+          ) : tab === 'reports' ? (
             <ReportsPanel result={result} />
           ) : tab === 'inputs' ? (
             <InputsPanel

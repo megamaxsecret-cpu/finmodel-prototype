@@ -1,6 +1,16 @@
-import type { EngineResult, PriceRule, SampleProject } from './types';
+import type {
+  EngineResult,
+  PortfolioData,
+  PriceRule,
+  SampleProject,
+} from './types';
 import { inferOverheadCategory } from './overheadCategories';
 import { inferSgaCategory } from './sgaCategories';
+import {
+  SEED_PORTFOLIO_PROJECTS,
+  createDefaultPortfolio,
+  normalizePortfolio,
+} from './portfolioData';
 
 type LegacyPriceRule = PriceRule & {
   inflatable_share_pct?: number;
@@ -28,6 +38,7 @@ export interface ProjectVersion {
 export interface ProjectRecord {
   id: string;
   data: SampleProject;
+  portfolio: PortfolioData;
   scenarioId: string;
   createdAt: string;
   updatedAt: string;
@@ -38,6 +49,7 @@ export interface ProjectStore {
   activeId: string;
   projects: ProjectRecord[];
   stubsSeeded?: boolean;
+  portfolioSeeded?: boolean;
 }
 
 const STORAGE_KEY = 'finmodel-store-v1';
@@ -55,11 +67,16 @@ export function createProjectRecord(
   scenarioId = 'base',
 ): ProjectRecord {
   const now = new Date().toISOString();
+  const id = newId();
   const data = structuredClone(source);
   data.project.name = name;
   return {
-    id: newId(),
+    id,
     data,
+    portfolio: createDefaultPortfolio(
+      name,
+      `FM-${id.slice(0, 4).toUpperCase()}`,
+    ),
     scenarioId,
     createdAt: now,
     updatedAt: now,
@@ -93,6 +110,64 @@ function withStubProjects(
   };
 }
 
+function loadLegacyPortfolio(): PortfolioData[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem('autocomp_invest_projects_v1');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return [];
+    return parsed.map((item) =>
+      normalizePortfolio(item as Record<string, unknown>),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function withPortfolioSeed(
+  store: ProjectStore,
+  template: SampleProject,
+): ProjectStore {
+  if (store.portfolioSeeded) return store;
+
+  const legacy = loadLegacyPortfolio();
+  const source = legacy.length > 0 ? legacy : SEED_PORTFOLIO_PROJECTS;
+  const existingCodes = new Set(store.projects.map((p) => p.portfolio.code));
+  const imported = source
+    .filter((portfolio) => !existingCodes.has(portfolio.code))
+    .map((portfolio) => {
+      const record = createBlankProjectRecord(template, portfolio.name);
+      record.portfolio = structuredClone(portfolio);
+      record.data.project.name = portfolio.name;
+      return record;
+    });
+
+  return {
+    ...store,
+    portfolioSeeded: true,
+    projects: [...store.projects, ...imported],
+  };
+}
+
+function migrateRecord(record: ProjectRecord): void {
+  migrateProject(record.data);
+  record.versions.forEach((version) => migrateProject(version.data));
+
+  const fallback = createDefaultPortfolio(
+    record.data.project.name,
+    `FM-${record.id.slice(0, 4).toUpperCase()}`,
+  );
+  const portfolio = record.portfolio
+    ? normalizePortfolio(
+        record.portfolio as unknown as Record<string, unknown>,
+        record.data.project.name,
+      )
+    : fallback;
+  portfolio.name = record.data.project.name;
+  record.portfolio = portfolio;
+}
+
 export function createBlankProjectRecord(
   template: SampleProject,
   name: string,
@@ -110,6 +185,7 @@ export function createBlankProjectRecord(
   data.overhead = [];
   data.sga = [];
   data.capex = [];
+  data.tooling_assets = [];
   data.funding = { equity: [], debt: [], grants: [] };
   data.other_income = [];
   data.other_expense = [];
@@ -255,31 +331,39 @@ function migrateProject(project: SampleProject): void {
 
 export function loadStore(template: SampleProject): ProjectStore {
   if (typeof localStorage === 'undefined') {
-    return withStubProjects(createInitialStore(template), template);
+    return withPortfolioSeed(
+      withStubProjects(createInitialStore(template), template),
+      template,
+    );
   }
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return withStubProjects(createInitialStore(template), template);
+      return withPortfolioSeed(
+        withStubProjects(createInitialStore(template), template),
+        template,
+      );
     }
 
     const parsed = JSON.parse(raw) as ProjectStore;
     if (!parsed.projects?.length || !parsed.activeId) {
-      return withStubProjects(createInitialStore(template), template);
+      return withPortfolioSeed(
+        withStubProjects(createInitialStore(template), template),
+        template,
+      );
     }
     if (!parsed.projects.some((project) => project.id === parsed.activeId)) {
       parsed.activeId = parsed.projects[0].id;
     }
 
-    parsed.projects.forEach((project) => {
-      migrateProject(project.data);
-      project.versions.forEach((version) => migrateProject(version.data));
-    });
-
-    return withStubProjects(parsed, template);
+    parsed.projects.forEach(migrateRecord);
+    return withPortfolioSeed(withStubProjects(parsed, template), template);
   } catch {
-    return withStubProjects(createInitialStore(template), template);
+    return withPortfolioSeed(
+      withStubProjects(createInitialStore(template), template),
+      template,
+    );
   }
 }
 

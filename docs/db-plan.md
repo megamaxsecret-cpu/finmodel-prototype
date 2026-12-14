@@ -35,10 +35,11 @@ ApiProjectStorage  →  REST API  →  PostgreSQL
 
 ### `projects`
 
-`id, owner_id, name, scenario_id, data jsonb, is_favorite, created_at,
-updated_at, archived_at, lock_version`
+`id, owner_id, name, scenario_id, data jsonb, portfolio jsonb, is_favorite,
+created_at, updated_at, archived_at, lock_version`
 
 - `data` — текущее состояние входных данных проекта (JSON);
+- `portfolio` — паспорт, обзор, экономика, риски и план-график проекта;
 - `scenario_id` — выбранный сценарий;
 - `is_favorite` — закрепление в панели;
 - `archived_at` — архив вместо безвозвратного удаления;
