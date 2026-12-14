@@ -16,6 +16,7 @@ import { PortfolioPanel } from './ui/PortfolioPanel';
 import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
 import { ReportsPanel } from './ui/ReportsPanel';
+import { StartPage } from './ui/StartPage';
 import { TechnicalPanel } from './ui/TechnicalPanel';
 import { yearsOf } from './ui/utils';
 
@@ -74,7 +75,7 @@ function Workspace({
     store.projects[0]!;
   const project = activeProject.data;
 
-  const [tool, setTool] = useState<'portfolio' | 'finance'>('portfolio');
+  const [tool, setTool] = useState<'home' | 'portfolio' | 'finance'>('home');
   const [financeTab, setFinanceTab] = useState<
     'reports' | 'inputs' | 'master' | 'technical'
   >('reports');
@@ -368,15 +369,91 @@ function Workspace({
   return (
     <div className="app">
       <header className="topbar">
-        <div>
-          <h1>{project.project.name}</h1>
-          <div className="muted">
-            {years[0]}–{years[years.length - 1]} · {project.project.currency} ·{' '}
-            {project.project.unit}
-          </div>
+        <button
+          type="button"
+          className="brand"
+          onClick={() => setTool('home')}
+          title="На главную"
+        >
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M7 23V12l5-4 5 4v11" />
+              <path d="M17 16h8v7h-8" />
+              <path d="M10 17h4M10 21h4" />
+            </svg>
+          </span>
+          <span className="brand-text">
+            <strong>ТОЧНЫЕ АВТОКОМПОНЕНТЫ</strong>
+            <small>Инвестиционный офис</small>
+          </span>
+        </button>
+
+        <nav className="topnav" aria-label="Инструменты">
+          <button
+            className={tool === 'home' ? 'active' : ''}
+            onClick={() => setTool('home')}
+          >
+            Главная
+          </button>
+          <button
+            className={tool === 'portfolio' ? 'active' : ''}
+            onClick={() => setTool('portfolio')}
+          >
+            Управление инвестпроектами
+          </button>
+          <button
+            className={tool === 'finance' ? 'active' : ''}
+            onClick={() => setTool('finance')}
+          >
+            Финансовый модуль
+          </button>
+        </nav>
+
+        <div className="user-chip">
+          <span className="user-avatar">АС</span>
+          <span className="user-text">
+            <strong>Алексей Смирнов</strong>
+            <small>Директор по развитию</small>
+          </span>
         </div>
-        <nav className="tabs top-tools">
-          {tool === 'finance' && (
+      </header>
+
+      {tool === 'finance' && (
+        <nav className="finance-subnav" aria-label="Разделы финансового модуля">
+          <div className="finance-subnav-tabs">
+            <button
+              className={financeTab === 'reports' ? 'active' : ''}
+              onClick={() => setFinanceTab('reports')}
+            >
+              Отчёты
+            </button>
+            <button
+              className={financeTab === 'inputs' ? 'active' : ''}
+              onClick={() => setFinanceTab('inputs')}
+            >
+              Ввод данных
+            </button>
+            <button
+              className={financeTab === 'master' ? 'active' : ''}
+              onClick={() => setFinanceTab('master')}
+            >
+              Мастер-данные
+            </button>
+            <button
+              className={financeTab === 'technical' ? 'active' : ''}
+              onClick={() => setFinanceTab('technical')}
+            >
+              Техническая
+            </button>
+          </div>
+          <div className="finance-subnav-actions">
+            <span className="finance-project-name">
+              {project.project.name}
+              <small>
+                {years[0]}–{years[years.length - 1]} · {project.project.currency} ·{' '}
+                {project.project.unit}
+              </small>
+            </span>
             <select
               className="scenario"
               value={scenarioId}
@@ -389,53 +466,10 @@ function Workspace({
                 </option>
               ))}
             </select>
-          )}
-          <button
-            className={`tool-switch ${tool === 'portfolio' ? 'active' : ''}`}
-            onClick={() => setTool('portfolio')}
-          >
-            Управление инвестпроектами
-          </button>
-          <button
-            className={`tool-switch ${tool === 'finance' ? 'active' : ''}`}
-            onClick={() => setTool('finance')}
-          >
-            Финансовый модуль
-          </button>
-          {tool === 'finance' && (
             <button className="ghost" onClick={resetProject}>
               Сбросить проект
             </button>
-          )}
-        </nav>
-      </header>
-
-      {tool === 'finance' && (
-        <nav className="finance-subnav" aria-label="Разделы финансового модуля">
-          <button
-            className={financeTab === 'reports' ? 'active' : ''}
-            onClick={() => setFinanceTab('reports')}
-          >
-            Отчёты
-          </button>
-          <button
-            className={financeTab === 'inputs' ? 'active' : ''}
-            onClick={() => setFinanceTab('inputs')}
-          >
-            Ввод данных
-          </button>
-          <button
-            className={financeTab === 'master' ? 'active' : ''}
-            onClick={() => setFinanceTab('master')}
-          >
-            Мастер-данные
-          </button>
-          <button
-            className={financeTab === 'technical' ? 'active' : ''}
-            onClick={() => setFinanceTab('technical')}
-          >
-            Техническая
-          </button>
+          </div>
         </nav>
       )}
 
@@ -443,6 +477,15 @@ function Workspace({
         <div className="save-error">
           Не удалось сохранить данные: {saveError}
         </div>
+      )}
+
+      {tool === 'home' && (
+        <StartPage
+          onOpen={(nextTool) => {
+            setTool(nextTool);
+            if (nextTool === 'finance') setFinanceTab('reports');
+          }}
+        />
       )}
 
       {tool === 'portfolio' && (
