@@ -757,7 +757,7 @@ function EconomicsTab({
   const sourceText =
     metrics.source === 'model'
       ? 'CAPEX, NPV, IRR, окупаемость и эффект рассчитаны финансовой моделью.'
-      : 'Показатели взяты из паспорта проекта. После заполнения финансовой модели они обновятся автоматически.';
+      : 'Финансовая модель проекта ещё не заполнена. Показатели обновятся автоматически после её расчёта.';
   return (
     <div className="portfolio-overview">
       <section className="portfolio-panel">
@@ -770,7 +770,6 @@ function EconomicsTab({
           <Meta label="NPV" value={fmtMln(metrics.npv)} />
           <Meta label="IRR" value={fmtPct(metrics.irr)} />
           <Meta label="Окупаемость" value={fmtMonths(metrics.payback)} />
-          <Meta label="Бюджет по паспорту" value={fmtMln(p.budget)} />
           <Meta label="Баллы по ПП 719" value={String(p.pp719Score)} />
         </div>
       </section>
@@ -1212,67 +1211,11 @@ function PassportModal({
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend>Экономика</legend>
-            <div className="portfolio-form-grid three">
-              <label>
-                CAPEX, млн ₽
-                <input
-                  type="number"
-                  step="0.1"
-                  value={draft.budget}
-                  onChange={(event) => set('budget', Number(event.target.value))}
-                />
-              </label>
-              <label>
-                Освоено, млн ₽
-                <input
-                  type="number"
-                  step="0.1"
-                  value={draft.spent}
-                  onChange={(event) => set('spent', Number(event.target.value))}
-                />
-              </label>
-              <label>
-                Годовой эффект, млн ₽
-                <input
-                  type="number"
-                  step="0.1"
-                  value={draft.effect}
-                  onChange={(event) => set('effect', Number(event.target.value))}
-                />
-              </label>
-              <label>
-                NPV, млн ₽
-                <input
-                  type="number"
-                  step="0.1"
-                  value={draft.npv}
-                  onChange={(event) => set('npv', Number(event.target.value))}
-                />
-              </label>
-              <label>
-                IRR, %
-                <input
-                  type="number"
-                  step="0.1"
-                  value={draft.irr}
-                  onChange={(event) => set('irr', Number(event.target.value))}
-                />
-              </label>
-              <label>
-                Окупаемость, мес.
-                <input
-                  type="number"
-                  step="1"
-                  value={draft.payback}
-                  onChange={(event) =>
-                    set('payback', Number(event.target.value))
-                  }
-                />
-              </label>
-            </div>
-          </fieldset>
+          <p className="portfolio-form-note">
+            Финансовые показатели — CAPEX, NPV, IRR, окупаемость и годовой
+            эффект — рассчитываются в финансовом модуле и подтягиваются в
+            карточку проекта автоматически.
+          </p>
 
           <fieldset>
             <legend>Сроки</legend>
