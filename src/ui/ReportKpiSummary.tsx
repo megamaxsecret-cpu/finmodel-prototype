@@ -24,6 +24,14 @@ export function ReportKpiSummary({ result }: { result: EngineResult }) {
     result.totals.revenue !== 0
       ? (totalEbit / result.totals.revenue) * 100
       : 0;
+  const totalMarginalProfit = rows.reduce(
+    (sum, row) => sum + row.marginalProfit,
+    0,
+  );
+  const marginalMarginPct =
+    result.totals.revenue !== 0
+      ? (totalMarginalProfit / result.totals.revenue) * 100
+      : 0;
   const paybackText = (value: number | null) =>
     value === null ? '—' : `${value.toFixed(2)} лет`;
 
@@ -77,6 +85,10 @@ export function ReportKpiSummary({ result }: { result: EngineResult }) {
         <Kpi
           label="Рентабельность по EBIT"
           value={`${fmt(ebitMarginPct)}%`}
+        />
+        <Kpi
+          label="Рентабельность по маржинальной прибыли"
+          value={`${fmt(marginalMarginPct)}%`}
         />
       </div>
     </>

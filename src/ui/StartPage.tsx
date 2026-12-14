@@ -1,3 +1,5 @@
+import logoRa from '../assets/logo-ra.png';
+
 export function StartPage({
   onOpen,
 }: {
@@ -6,12 +8,20 @@ export function StartPage({
   return (
     <main className="start-page">
       <div className="start-page-head">
-        <div className="eyebrow">Инвестиционный офис</div>
-        <h1>Экосистема Точные Компоненты</h1>
+        <img
+          className="start-page-logo"
+          src={logoRa}
+          alt="Точные автокомпоненты"
+        />
+        <h1 className="start-page-title">
+          <span className="start-page-title-gray">Экосистема</span>{' '}
+          <span className="start-page-title-dark">Точные</span>{' '}
+          <span className="start-page-title-red">Автокомпоненты</span>
+        </h1>
         <p className="muted">
           Объединяем инвестиции, финансы и операционную деятельность в единую
           цифровую среду, которая превращает стратегические решения в
-          измеримый результат и формирует технологический суверенитет отрасли.
+          измеримый результат.
         </p>
       </div>
 

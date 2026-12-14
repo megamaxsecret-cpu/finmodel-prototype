@@ -206,7 +206,7 @@ function normalizeImages(raw: unknown): PortfolioImage[] {
       };
     })
     .filter((item) => item.image)
-    .slice(0, 5);
+    .slice(0, 3);
 }
 
 export function createDefaultPortfolio(
@@ -219,6 +219,7 @@ export function createDefaultPortfolio(
   return {
     code,
     name,
+    product: '',
     direction: PORTFOLIO_DIRECTIONS[0],
     stage: PORTFOLIO_STAGES[0],
     status: 'Черновик',
@@ -291,6 +292,7 @@ export function normalizePortfolio(
     externalId: raw.externalId ? String(raw.externalId) : raw.id ? String(raw.id) : undefined,
     code: String(raw.code || 'FM-NEW'),
     name: String(raw.name || fallbackName),
+    product: String(raw.product || ''),
     direction: String(raw.direction || PORTFOLIO_DIRECTIONS[0]),
     stage,
     status:

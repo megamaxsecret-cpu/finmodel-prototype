@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import sampleData from '../data/sample-project.json';
+import logoRa from './assets/logo-ra.png';
 import { runModel } from './engine';
 import type { PortfolioData, SampleProject } from './types';
 import {
@@ -387,16 +388,13 @@ function Workspace({
           onClick={() => setTool('home')}
           title="На главную"
         >
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path d="M7 23V12l5-4 5 4v11" />
-              <path d="M17 16h8v7h-8" />
-              <path d="M10 17h4M10 21h4" />
-            </svg>
-          </span>
+          <img className="brand-logo" src={logoRa} alt="" aria-hidden="true" />
           <span className="brand-text">
-            <strong>ТОЧНЫЕ АВТОКОМПОНЕНТЫ</strong>
-            <small>Инвестиционный офис</small>
+            <strong className="brand-title">
+              <span className="brand-title-gray">ТОЧНЫЕ</span>{' '}
+              <span className="brand-title-red">АВТОКОМПОНЕНТЫ</span>
+            </strong>
+            <small>Экосистема</small>
           </span>
         </button>
 

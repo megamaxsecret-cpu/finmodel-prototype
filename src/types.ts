@@ -347,6 +347,7 @@ export interface PortfolioData {
   externalId?: string;
   code: string;
   name: string;
+  product: string;
   direction: string;
   stage: string;
   status: string;
