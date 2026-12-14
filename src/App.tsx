@@ -74,9 +74,10 @@ function Workspace({
     store.projects[0]!;
   const project = activeProject.data;
 
-  const [tab, setTab] = useState<
-    'portfolio' | 'reports' | 'inputs' | 'master' | 'technical'
-  >('portfolio');
+  const [tool, setTool] = useState<'portfolio' | 'finance'>('portfolio');
+  const [financeTab, setFinanceTab] = useState<
+    'reports' | 'inputs' | 'master' | 'technical'
+  >('reports');
   const [scenarioId, setScenarioId] = useState(
     activeProject.scenarioId ?? 'base',
   );
@@ -168,7 +169,7 @@ function Workspace({
     }));
     setScenarioId(record.scenarioId);
     setManager(null);
-    setTab('portfolio');
+    setTool('portfolio');
     return record.id;
   };
 
@@ -374,54 +375,69 @@ function Workspace({
             {project.project.unit}
           </div>
         </div>
-        <nav className="tabs">
-          <select
-            className="scenario"
-            value={scenarioId}
-            onChange={(event) => changeScenario(event.target.value)}
-            title="Сценарий"
-          >
-            {(project.scenarios ?? []).map((scenario) => (
-              <option key={scenario.id} value={scenario.id}>
-                {scenario.name}
-              </option>
-            ))}
-          </select>
+        <nav className="tabs top-tools">
+          {tool === 'finance' && (
+            <select
+              className="scenario"
+              value={scenarioId}
+              onChange={(event) => changeScenario(event.target.value)}
+              title="Сценарий"
+            >
+              {(project.scenarios ?? []).map((scenario) => (
+                <option key={scenario.id} value={scenario.id}>
+                  {scenario.name}
+                </option>
+              ))}
+            </select>
+          )}
           <button
-            className={tab === 'portfolio' ? 'active' : ''}
-            onClick={() => setTab('portfolio')}
+            className={`tool-switch ${tool === 'portfolio' ? 'active' : ''}`}
+            onClick={() => setTool('portfolio')}
           >
-            Портфель
+            Управление инвестпроектами
           </button>
           <button
-            className={tab === 'reports' ? 'active' : ''}
-            onClick={() => setTab('reports')}
+            className={`tool-switch ${tool === 'finance' ? 'active' : ''}`}
+            onClick={() => setTool('finance')}
+          >
+            Финансовый модуль
+          </button>
+          {tool === 'finance' && (
+            <button className="ghost" onClick={resetProject}>
+              Сбросить проект
+            </button>
+          )}
+        </nav>
+      </header>
+
+      {tool === 'finance' && (
+        <nav className="finance-subnav" aria-label="Разделы финансового модуля">
+          <button
+            className={financeTab === 'reports' ? 'active' : ''}
+            onClick={() => setFinanceTab('reports')}
           >
             Отчёты
           </button>
           <button
-            className={tab === 'inputs' ? 'active' : ''}
-            onClick={() => setTab('inputs')}
+            className={financeTab === 'inputs' ? 'active' : ''}
+            onClick={() => setFinanceTab('inputs')}
           >
             Ввод данных
           </button>
           <button
-            className={tab === 'master' ? 'active' : ''}
-            onClick={() => setTab('master')}
+            className={financeTab === 'master' ? 'active' : ''}
+            onClick={() => setFinanceTab('master')}
           >
             Мастер-данные
           </button>
           <button
-            className={tab === 'technical' ? 'active' : ''}
-            onClick={() => setTab('technical')}
+            className={financeTab === 'technical' ? 'active' : ''}
+            onClick={() => setFinanceTab('technical')}
           >
             Техническая
           </button>
-          <button className="ghost" onClick={resetProject}>
-            Сбросить проект
-          </button>
         </nav>
-      </header>
+      )}
 
       {saveError && (
         <div className="save-error">
@@ -429,47 +445,54 @@ function Workspace({
         </div>
       )}
 
-      <div className="workspace">
-        <ProjectSidebar
-          store={store}
-          activeProject={activeProject}
-          onSwitch={switchProject}
-          onRestoreVersion={restoreVersion}
-          onOpenManager={(managerTab) => setManager(managerTab)}
-        />
-        <main className="workspace-main">
-          {tab === 'portfolio' ? (
-            <PortfolioPanel
-              store={store}
-              activeProject={activeProject}
-              onSwitch={switchProject}
-              onCreate={createPortfolioProject}
-              onUpdatePortfolio={updatePortfolio}
-              onOpenModel={(projectId) => {
-                switchProject(projectId);
-                setTab('reports');
-              }}
-            />
-          ) : tab === 'reports' ? (
-            <ReportsPanel result={result} />
-          ) : tab === 'inputs' ? (
-            <InputsPanel
-              key={activeProject.id}
-              project={project}
-              update={update}
-              result={result}
-            />
-          ) : tab === 'master' ? (
-            <MasterDataPanel
-              project={project}
-              update={update}
-              result={result}
-            />
-          ) : (
-            <TechnicalPanel />
-          )}
+      {tool === 'portfolio' && (
+        <main className="workspace-main portfolio-tool">
+          <PortfolioPanel
+            store={store}
+            activeProject={activeProject}
+            onSwitch={switchProject}
+            onCreate={createPortfolioProject}
+            onUpdatePortfolio={updatePortfolio}
+            onOpenModel={(projectId) => {
+              switchProject(projectId);
+              setTool('finance');
+              setFinanceTab('reports');
+            }}
+          />
         </main>
-      </div>
+      )}
+
+      {tool === 'finance' && (
+        <div className="workspace">
+          <ProjectSidebar
+            store={store}
+            activeProject={activeProject}
+            onSwitch={switchProject}
+            onRestoreVersion={restoreVersion}
+            onOpenManager={(managerTab) => setManager(managerTab)}
+          />
+          <main className="workspace-main">
+            {financeTab === 'reports' ? (
+              <ReportsPanel result={result} />
+            ) : financeTab === 'inputs' ? (
+              <InputsPanel
+                key={activeProject.id}
+                project={project}
+                update={update}
+                result={result}
+              />
+            ) : financeTab === 'master' ? (
+              <MasterDataPanel
+                project={project}
+                update={update}
+                result={result}
+              />
+            ) : (
+              <TechnicalPanel />
+            )}
+          </main>
+        </div>
+      )}
 
       {manager && (
         <ProjectManager
