@@ -372,6 +372,7 @@ export function PortfolioPanel({
                 <th>IRR</th>
                 <th>Окупаемость</th>
                 <th>Риск</th>
+                <th aria-label="Действия" />
               </tr>
             </thead>
             <tbody>
@@ -408,12 +409,26 @@ export function PortfolioPanel({
                       <span className={`portfolio-risk-dot ${p.riskLevel}`} />
                       {riskLabel(p.riskLevel)}
                     </td>
+                    <td className="portfolio-row-actions">
+                      <button
+                        type="button"
+                        className="portfolio-edit-btn"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEdit(record);
+                        }}
+                        title="Редактировать проект"
+                        aria-label="Редактировать проект"
+                      >
+                        <span aria-hidden="true">✎</span>
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={12} className="portfolio-empty">
+                  <td colSpan={13} className="portfolio-empty">
                     Проекты не найдены. Измените фильтры или создайте новый проект.
                   </td>
                 </tr>

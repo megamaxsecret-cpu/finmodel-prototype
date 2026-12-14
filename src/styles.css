@@ -2417,3 +2417,34 @@ body {
     overflow-x: auto;
   }
 }
+
+.portfolio-row-actions {
+  white-space: nowrap;
+}
+
+.portfolio-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #4b5563;
+  border-radius: 8px;
+  padding: 0;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.portfolio-edit-btn:hover {
+  border-color: #d92332;
+  background: #fdecee;
+  color: #d92332;
+}
+
+.portfolio-edit-btn span {
+  font-size: 13px;
+  line-height: 1;
+}
