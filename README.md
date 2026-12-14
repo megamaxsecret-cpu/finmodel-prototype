@@ -87,17 +87,18 @@ npm.cmd run dev       # UI: http://127.0.0.1:5173
 В проекте уже есть workflow `.github/workflows/deploy-pages.yml`.
 Он собирает приложение и публикует папку `dist` при каждом push.
 
-1. Добавить remote:
+1. В GitHub открыть **Settings → Pages**.
+2. В разделе **Build and deployment** выбрать источник **GitHub Actions**.
+3. Добавить remote:
    ```powershell
    git remote add origin https://github.com/<user>/<repo>.git
    ```
-2. Отправить ветку:
+4. Отправить ветку:
    ```powershell
    git push -u origin master
    ```
-3. В GitHub открыть **Settings → Pages**.
-4. В разделе **Build and deployment** выбрать источник **GitHub Actions**.
-5. После выполнения workflow сайт будет доступен по адресу:
+5. Если workflow уже запускался до включения Pages, открыть **Actions** и нажать **Re-run all jobs**.
+6. После выполнения workflow сайт будет доступен по адресу:
    ```text
    https://<user>.github.io/<repo>/
    ```
