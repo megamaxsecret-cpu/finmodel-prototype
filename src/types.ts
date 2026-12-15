@@ -277,6 +277,8 @@ export interface SgaItem {
   category?: string;
 }
 
+export type CapexPaymentMode = 'percent' | 'amount';
+
 export interface CapexItem {
   id: string;
   asset: string;
@@ -286,6 +288,8 @@ export interface CapexItem {
   life: number;
   commissioning_year: number;
   payments?: Record<string, number>;
+  payment_mode?: CapexPaymentMode;
+  payment_percents?: Record<string, number>;
 }
 
 export interface DebtTranche {
@@ -297,12 +301,47 @@ export interface DebtTranche {
   repayment: string;
   drawdown: Record<string, number>;
   repayment_schedule?: Record<string, number>;
+  manual_principal?: Record<string, number>;
+  manual_interest?: Record<string, number>;
+  principal_start?: string;
+  principal_term_years?: number;
+  interest_start?: string;
+  interest_term_years?: number;
+  interest_start_year?: number;
+  interest_years?: number;
+}
+
+export type FundingSourceId =
+  | 'bank_credit'
+  | 'intragroup_loan'
+  | 'equity'
+  | 'frp_loan'
+  | 'grant';
+
+export interface FundingRow {
+  id: string;
+  source: FundingSourceId;
+  rate_pct: number;
+  amounts: Record<string, number>;
+  description?: string;
+  repayable?: boolean;
+  tenor?: number;
+  grace?: number;
+  repayment_schedule?: Record<string, number>;
+  manual_principal?: Record<string, number>;
+  manual_interest?: Record<string, number>;
+  principal_start?: string;
+  principal_term_years?: number;
+  interest_start?: string;
+  interest_term_years?: number;
 }
 
 export interface Funding {
   equity: { year: number; amount: number }[];
   debt: DebtTranche[];
   grants: { year: number; amount: number; repayable: boolean }[];
+  rows?: FundingRow[];
+  source_rates?: Partial<Record<FundingSourceId, number>>;
 }
 
 export interface OtherIncome {
@@ -328,6 +367,40 @@ export interface PortfolioMilestone {
   title: string;
   date: string;
   status: string;
+}
+
+export type GanttTaskType = 'task' | 'project' | 'milestone';
+export type GanttMilestoneKind = 'important' | 'ordinary';
+export type GanttReportLevel = 1 | 2 | 3;
+export type GanttMeetingStatus = 'on_track' | 'at_risk' | 'blocked' | 'done';
+
+export interface GanttTask {
+  id: string | number;
+  text: string;
+  start_date: string;
+  duration: number;
+  progress?: number;
+  parent?: string | number;
+  type?: GanttTaskType;
+  milestone_kind?: GanttMilestoneKind;
+  owner?: string;
+  open?: boolean;
+  report_level?: GanttReportLevel;
+  meeting_status?: GanttMeetingStatus;
+  status_note?: string;
+}
+
+export interface GanttLink {
+  id: string | number;
+  source: string | number;
+  target: string | number;
+  type: string;
+  lag?: number;
+}
+
+export interface GanttData {
+  tasks: GanttTask[];
+  links: GanttLink[];
 }
 
 export interface PortfolioRisk {
@@ -373,6 +446,8 @@ export interface PortfolioData {
   criteria: Record<string, boolean>;
   productImages: PortfolioImage[];
   programImages: PortfolioImage[];
+  gantt?: GanttData;
+  ganttDemoVersion?: number;
   updatedAt: string;
 }
 

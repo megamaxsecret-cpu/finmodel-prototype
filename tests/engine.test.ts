@@ -2,7 +2,18 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { computeWacc, excelRound, irr, runModel, xirr } from '../src/engine';
-import type { SampleProject } from '../src/types';
+import {
+  computeFundingRowPayments,
+  ensureDebtRowTerms,
+  normalizeFundingData,
+} from '../src/fundingSources';
+import {
+  changeCapexAmount,
+  changeCapexPaymentMode,
+  changeCapexYearValue,
+  getCapexRowState,
+} from '../src/capexDistribution';
+import type { CapexItem, FundingRow, SampleProject } from '../src/types';
 
 const input = JSON.parse(
   fs.readFileSync(path.resolve('data/sample-project.json'), 'utf8'),
@@ -508,5 +519,354 @@ describe('sample project', () => {
     // CNY is supported: 1 CNY * 12.5 RUB/CNY = 12.5 RUB
     expect(cny.rows[0].materialCost).toBeGreaterThan(result.rows[0].materialCost);
     expect(cny.rows[0].materialCost).toBeLessThan(usd.rows[0].materialCost);
+  });
+
+  it('applies separate interest start and term to a debt tranche', () => {
+    const custom = structuredClone(input);
+    const debt = custom.funding.debt[0];
+    debt.interest_start_year = 2028;
+    debt.interest_years = 1;
+    const customResult = runModel(custom);
+    expect(byYear(2026).interest).toBeCloseTo(14400, 1);
+    expect(byYear(2027).interest).toBeCloseTo(14400, 1);
+    // 2028 opening balance 80000 * 12% = 9600, 2029+ no interest
+    expect(byYear(2028).interest).toBeCloseTo(9600, 1);
+    expect(
+      customResult.rows.find((r) => r.year === 2029)!.interest,
+    ).toBeCloseTo(0, 6);
+  });
+
+  it('builds principal schedule from start date and term years', () => {
+    const years = [2026, 2027, 2028, 2029, 2030, 2031];
+    const row: FundingRow = {
+      id: 'loan',
+      source: 'bank_credit',
+      rate_pct: 10,
+      amounts: { '2026': 1200 },
+      principal_start: '2028-01-01',
+      principal_term_years: 2,
+      interest_start: '2027-01-01',
+      interest_term_years: 1,
+    };
+
+    ensureDebtRowTerms(row, years);
+    expect(row.repayment_schedule).toEqual({ '2028': 600, '2029': 600 });
+
+    const payments = computeFundingRowPayments(row, years);
+    expect(payments.principal).toEqual([0, 0, 600, 600, 0, 0]);
+    // Interest only in 2027: 1200 * 10% = 120
+    const expectedInterest = [0, 120, 0, 0, 0, 0];
+    payments.interest.forEach((value, index) => {
+      expect(value).toBeCloseTo(expectedInterest[index], 6);
+    });
+  });
+
+  it('prorates interest by exact start and end dates', () => {
+    const years = [2026, 2027, 2028];
+    const row: FundingRow = {
+      id: 'loan-exact-interest',
+      source: 'bank_credit',
+      rate_pct: 12,
+      amounts: { '2026': 120000 },
+      principal_start: '2030-01-01',
+      principal_term_years: 1,
+      interest_start: '2026-07-01',
+      interest_term_years: 1,
+    };
+    const payments = computeFundingRowPayments(row, years);
+    expect(payments.principal).toEqual([0, 0, 0]);
+    // 01.07.2026–31.12.2026: 184 days; 01.01.2027–30.06.2027: 181 days.
+    expect(payments.interest[0]).toBeCloseTo(
+      120000 * 0.12 * (184 / 365),
+      6,
+    );
+    expect(payments.interest[1]).toBeCloseTo(
+      120000 * 0.12 * (181 / 365),
+      6,
+    );
+    expect(payments.interest[2]).toBeCloseTo(0, 8);
+    expect(payments.interest[0] + payments.interest[1]).toBeCloseTo(
+      14400,
+      6,
+    );
+  });
+
+  it('accounts for exact principal payment dates in interest', () => {
+    const years = [2026, 2027, 2028, 2029, 2030];
+    const row: FundingRow = {
+      id: 'loan-exact-principal',
+      source: 'bank_credit',
+      rate_pct: 12,
+      amounts: { '2026': 120000 },
+      principal_start: '2027-07-01',
+      principal_term_years: 2,
+      interest_start: '2026-01-01',
+      interest_term_years: 10,
+    };
+    ensureDebtRowTerms(row, years);
+    expect(row.repayment_schedule).toEqual({ '2028': 60000, '2029': 60000 });
+
+    const payments = computeFundingRowPayments(row, years);
+    // Payments are made on 30.06.2028 and 30.06.2029.
+    expect(payments.principal).toEqual([0, 0, 60000, 60000, 0]);
+    expect(payments.interest[0]).toBeCloseTo(14400, 6);
+    expect(payments.interest[1]).toBeCloseTo(14400, 6);
+    // 2028 is a leap year: 182 days before 01.07 at 120000, 184 days at 60000.
+    expect(payments.interest[2]).toBeCloseTo(
+      120000 * 0.12 * (182 / 366) + 60000 * 0.12 * (184 / 366),
+      6,
+    );
+    // 2029: 181 days before 01.07 at 60000, then the loan is repaid.
+    expect(payments.interest[3]).toBeCloseTo(
+      60000 * 0.12 * (181 / 365),
+      6,
+    );
+    expect(payments.interest[4]).toBeCloseTo(0, 8);
+  });
+
+  it('uses exact dates for debt interest in the engine', () => {
+    const custom = structuredClone(input);
+    const debt = custom.funding.debt[0];
+    debt.amount = 120000;
+    debt.drawdown = { '2026': 120000 };
+    debt.principal_start = '2030-01-01';
+    debt.principal_term_years = 1;
+    debt.interest_start = '2026-07-01';
+    debt.interest_term_years = 1;
+    const customResult = runModel(custom);
+    const interestOf = (year: number) =>
+      customResult.rows.find((r) => r.year === year)!.interest;
+    expect(interestOf(2026)).toBeCloseTo(120000 * 0.12 * (184 / 365), 6);
+    expect(interestOf(2027)).toBeCloseTo(120000 * 0.12 * (181 / 365), 6);
+    expect(interestOf(2026) + interestOf(2027)).toBeCloseTo(14400, 6);
+    expect(interestOf(2028)).toBeCloseTo(0, 8);
+  });
+
+  it('uses manual principal and interest schedules in engine', () => {
+    const custom = structuredClone(input);
+    const debt = custom.funding.debt[0];
+    debt.repayment_schedule = {
+      '2026': 0,
+      '2027': 60000,
+      '2028': 60000,
+      '2029': 0,
+    };
+    debt.manual_interest = {
+      '2026': 5000,
+      '2027': 0,
+      '2028': 0,
+      '2029': 0,
+    };
+    const customResult = runModel(custom);
+    const customByYear = (year: number) =>
+      customResult.rows.find((r) => r.year === year)!;
+    expect(customByYear(2026).interest).toBeCloseTo(5000, 6);
+    expect(customByYear(2027).interest).toBeCloseTo(0, 6);
+    expect(customByYear(2027).principal).toBeCloseTo(60000, 6);
+    expect(customByYear(2028).principal).toBeCloseTo(60000, 6);
+    expect(customByYear(2029).principal).toBeCloseTo(0, 6);
+  });
+
+  it('uses manual schedules for funding row payments', () => {
+    const years = [2026, 2027, 2028];
+    const row: FundingRow = {
+      id: 'loan-manual',
+      source: 'bank_credit',
+      rate_pct: 10,
+      amounts: { '2026': 1200 },
+      principal_start: '2027-01-01',
+      principal_term_years: 2,
+      interest_start: '2026-01-01',
+      interest_term_years: 3,
+      manual_principal: { '2026': 0, '2027': 500, '2028': 700 },
+      manual_interest: { '2026': 100, '2027': 0, '2028': 0 },
+    };
+    const payments = computeFundingRowPayments(row, years);
+    expect(payments.principal).toEqual([0, 500, 700]);
+    expect(payments.interest).toEqual([100, 0, 0]);
+  });
+
+  it('preserves manual schedules after funding normalization', () => {
+    const years = [2026, 2027];
+    const normalized = normalizeFundingData(
+      {
+        equity: [],
+        debt: [],
+        grants: [],
+        rows: [
+          {
+            id: 'loan',
+            source: 'bank_credit',
+            rate_pct: 10,
+            amounts: { '2026': 1000 },
+            description: 'Тестовый кредит',
+            principal_start: '2026-01-01',
+            principal_term_years: 2,
+            interest_start: '2026-01-01',
+            interest_term_years: 2,
+            manual_principal: { '2026': 300, '2027': 700 },
+            manual_interest: { '2026': 50, '2027': 0 },
+          },
+        ],
+      },
+      years,
+    );
+    expect(normalized.rows?.[0].description).toBe('Тестовый кредит');
+    expect(normalized.rows?.[0].manual_principal).toEqual({
+      '2026': 300,
+      '2027': 700,
+    });
+    expect(normalized.rows?.[0].manual_interest).toEqual({
+      '2026': 50,
+      '2027': 0,
+    });
+    expect(normalized.debt[0].repayment_schedule).toEqual({
+      '2026': 300,
+      '2027': 700,
+    });
+    expect(normalized.debt[0].manual_interest).toEqual({
+      '2026': 50,
+      '2027': 0,
+    });
+  });
+
+  it('distributes CAPEX by percent with consistency validation', () => {
+    const years = [2026, 2027, 2028];
+    const item: CapexItem = {
+      id: 'A1',
+      asset: 'Line',
+      group: 'equipment',
+      year: 2026,
+      amount: 100000,
+      life: 10,
+      commissioning_year: 2026,
+    };
+    let state = getCapexRowState(item, years);
+    expect(state.mode).toBe('percent');
+    expect(state.explicit).toBe(false);
+    expect(state.values['2026']).toBe(100);
+    expect(state.totalDistributed).toBeCloseTo(100000, 6);
+    expect(state.status).toBe('valid');
+
+    // Shifting 30% to 2027 automatically leaves 70% in the asset year.
+    const moved = changeCapexYearValue(item, years, 2027, 30);
+    state = getCapexRowState(moved, years);
+    expect(state.explicit).toBe(true);
+    expect(state.values['2026']).toBeCloseTo(70, 6);
+    expect(state.values['2027']).toBeCloseTo(30, 6);
+    expect(state.payments['2026']).toBeCloseTo(70000, 6);
+    expect(state.payments['2027']).toBeCloseTo(30000, 6);
+    expect(state.status).toBe('valid');
+
+    // Reducing 2026 to 40% leaves 30% unallocated.
+    const reduced = changeCapexYearValue(moved, years, 2026, 40);
+    const reducedState = getCapexRowState(reduced, years);
+    expect(reducedState.status).toBe('incomplete');
+    expect(reducedState.remainingPercent).toBeCloseTo(30, 6);
+
+    // Trying to enter 90% into 2028 clamps it to the remaining 30%.
+    const filled = changeCapexYearValue(reduced, years, 2028, 90);
+    const filledState = getCapexRowState(filled, years);
+    expect(filledState.values['2028']).toBeCloseTo(30, 6);
+    expect(filledState.status).toBe('valid');
+  });
+
+  it('supports absolute CAPEX amounts and rescales on amount change', () => {
+    const years = [2026, 2027, 2028];
+    const item: CapexItem = {
+      id: 'A1',
+      asset: 'Line',
+      group: 'equipment',
+      year: 2026,
+      amount: 100000,
+      life: 10,
+      commissioning_year: 2026,
+    };
+    const amountMode = changeCapexPaymentMode(item, years, 'amount');
+    let state = getCapexRowState(amountMode, years);
+    expect(state.mode).toBe('amount');
+    expect(state.explicit).toBe(false);
+    expect(state.values['2026']).toBe(100000);
+
+    const moved = changeCapexYearValue(amountMode, years, 2027, 40000);
+    state = getCapexRowState(moved, years);
+    expect(state.values['2026']).toBeCloseTo(60000, 6);
+    expect(state.values['2027']).toBeCloseTo(40000, 6);
+    expect(state.status).toBe('valid');
+
+    // A value above the remaining amount is clamped.
+    const clamped = changeCapexYearValue(moved, years, 2028, 90000);
+    const clampedState = getCapexRowState(clamped, years);
+    expect(clampedState.values['2028']).toBeCloseTo(0, 6);
+    expect(clampedState.status).toBe('valid');
+
+    const rescaled = changeCapexAmount(moved, years, 200000);
+    const rescaledState = getCapexRowState(rescaled, years);
+    expect(rescaledState.payments['2026']).toBeCloseTo(120000, 6);
+    expect(rescaledState.payments['2027']).toBeCloseTo(80000, 6);
+    expect(rescaledState.totalDistributed).toBeCloseTo(200000, 6);
+    expect(rescaledState.status).toBe('valid');
+  });
+
+  it('recalculates percent-based CAPEX payments when amount changes', () => {
+    const years = [2026, 2027];
+    const item: CapexItem = {
+      id: 'A1',
+      asset: 'Line',
+      group: 'equipment',
+      year: 2026,
+      amount: 100000,
+      life: 10,
+      commissioning_year: 2026,
+      payment_mode: 'percent',
+      payment_percents: { '2026': 60, '2027': 40 },
+      payments: { '2026': 60000, '2027': 40000 },
+    };
+    const changed = changeCapexAmount(item, years, 150000);
+    const state = getCapexRowState(changed, years);
+    expect(state.percents['2026']).toBeCloseTo(60, 6);
+    expect(state.percents['2027']).toBeCloseTo(40, 6);
+    expect(state.payments['2026']).toBeCloseTo(90000, 6);
+    expect(state.payments['2027']).toBeCloseTo(60000, 6);
+    expect(state.status).toBe('valid');
+  });
+
+  it('converts explicit CAPEX schedule between amount and percent modes', () => {
+    const years = [2026, 2027];
+    const item: CapexItem = {
+      id: 'A1',
+      asset: 'Line',
+      group: 'equipment',
+      year: 2026,
+      amount: 100000,
+      life: 10,
+      commissioning_year: 2026,
+      payment_mode: 'amount',
+      payments: { '2026': 60000, '2027': 40000 },
+    };
+    const percent = changeCapexPaymentMode(item, years, 'percent');
+    const state = getCapexRowState(percent, years);
+    expect(state.mode).toBe('percent');
+    expect(state.percents['2026']).toBeCloseTo(60, 6);
+    expect(state.percents['2027']).toBeCloseTo(40, 6);
+    expect(state.payments['2026']).toBeCloseTo(60000, 6);
+    expect(state.payments['2027']).toBeCloseTo(40000, 6);
+    expect(state.status).toBe('valid');
+  });
+
+  it('treats empty payments as no CAPEX schedule and honors explicit zeros', () => {
+    const custom = structuredClone(input);
+    const equipment = custom.capex.find((c) => c.id === 'A1')!;
+    equipment.payments = {};
+    const fallback = runModel(custom);
+    expect(
+      fallback.rows.find((r) => r.year === 2026)!.capex,
+    ).toBeCloseTo(byYear(2026).capex, 6);
+
+    equipment.payments = { '2026': 0 };
+    const zeroSchedule = runModel(custom);
+    expect(
+      zeroSchedule.rows.find((r) => r.year === 2026)!.capex,
+    ).toBeCloseTo(byYear(2026).capex - equipment.amount, 6);
   });
 });

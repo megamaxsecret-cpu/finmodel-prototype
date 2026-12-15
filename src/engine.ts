@@ -13,23 +13,13 @@ import type {
 } from './types';
 import { overheadCategoryKey } from './overheadCategories';
 import { sgaCategoryKey } from './sgaCategories';
+import { computeDebtSchedule } from './debtMath';
+import { projectUnitScale } from './units';
 
 function yearsOf(start: number, end: number): number[] {
   const out: number[] = [];
   for (let y = start; y <= end; y++) out.push(y);
   return out;
-}
-
-/** Сколько фактических денежных единиц содержит одна единица проекта. */
-function projectUnitScale(unit: string | undefined): number {
-  const value = (unit ?? '').trim().toLowerCase();
-  if (value === 'thousand' || value === 'тыс' || value === 'тыс.') {
-    return 1000;
-  }
-  if (value === 'million' || value === 'млн' || value === 'млн.') {
-    return 1_000_000;
-  }
-  return 1;
 }
 
 /** Cumulative index factor. Year 0 is the base (factor = 1). */
@@ -830,7 +820,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const capex = new Array<number>(n).fill(0);
   for (const c of allCapex) {
     const hasPaymentSchedule =
-      c.payments != null && Object.values(c.payments).some((v) => v !== 0);
+      c.payments != null && Object.keys(c.payments).length > 0;
 
     if (hasPaymentSchedule) {
       for (let i = 0; i < n; i++) {
@@ -944,29 +934,28 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const debtClosing = new Array<number>(n).fill(0);
 
   for (const t of input.funding.debt) {
-    let balance = 0;
-    const repayYears = Math.max(1, t.tenor - t.grace);
-    const equalPrincipal = t.amount / repayYears;
-    let repayStartYear: number | null = null;
-
-    for (let i = 0; i < n; i++) {
-      const year = years[i];
-      const drawdown = t.drawdown[String(year)] ?? 0;
-      if (drawdown > 0 && repayStartYear === null) repayStartYear = year + t.grace;
-
-      const opening = balance;
-      const yearInterest = (opening + drawdown) * (t.rate_pct / 100);
-
-      let yearPrincipal = t.repayment_schedule?.[String(year)] ?? 0;
-      if (!t.repayment_schedule && repayStartYear !== null && year >= repayStartYear) {
-        yearPrincipal = Math.min(equalPrincipal, opening + drawdown);
-      }
-
-      balance = opening + drawdown - yearPrincipal;
-      debtDrawdown[i] += drawdown;
-      principal[i] += yearPrincipal;
-      interest[i] += yearInterest;
-      debtClosing[i] += balance;
+    const schedule = computeDebtSchedule({
+      years,
+      ratePct: Number(t.rate_pct) || 0,
+      drawdown: t.drawdown,
+      amount: Number(t.amount) || 0,
+      tenor: t.tenor,
+      grace: t.grace,
+      repaymentSchedule: t.repayment_schedule,
+      manualPrincipal: t.manual_principal,
+      manualInterest: t.manual_interest,
+      principalStart: t.principal_start,
+      principalTermYears: t.principal_term_years,
+      interestStart: t.interest_start,
+      interestTermYears: t.interest_term_years,
+      interestStartYear: t.interest_start_year,
+      interestYears: t.interest_years,
+    });
+    for (let i = 0; i < n; i += 1) {
+      debtDrawdown[i] += schedule.drawdown[i];
+      principal[i] += schedule.principal[i];
+      interest[i] += schedule.interest[i];
+      debtClosing[i] += schedule.closingBalance[i];
     }
   }
 

@@ -10,7 +10,6 @@ import {
   WaccSection,
 } from './sections/EditableSections';
 import {
-  FundingSection,
   GrantsSection,
   LaunchSection,
   OtherSection,
@@ -19,6 +18,7 @@ import {
   ToolingSection,
   WorkingCapitalSection,
 } from './sections/ReadOnlySections';
+import { FundingSection } from './sections/FundingSection';
 import { OverheadSection } from './sections/OverheadSection';
 import { SgaSection } from './sections/SgaSection';
 import { MaterialsSection } from './sections/MaterialsSection';

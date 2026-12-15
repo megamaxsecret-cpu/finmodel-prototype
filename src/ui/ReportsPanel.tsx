@@ -27,6 +27,8 @@ interface Line {
   bold?: boolean;
   memo?: boolean;
   indent?: boolean;
+  noValues?: boolean;
+  accent?: 'blue';
   format?: 'number' | 'percent';
 }
 
@@ -39,6 +41,27 @@ interface PlNode {
   highlight?: boolean;
   format?: 'percent';
   children?: PlNode[];
+}
+
+const PL_SHORT_LABELS: Record<string, string> = {
+  'Ремонт и обслуживание зданий, оборудования':
+    'Ремонт зданий и оборуд.',
+  'Гарантийный ремонт, рекламации': 'Гарант. ремонт и рекламации',
+  'Поддержка ИТ-инфраструктуры, лицензии ПО':
+    'ИТ-поддержка и лицензии',
+  'Налоги и отчисления в бюджет': 'Налоги и отчисления',
+  'Расходы на аренду активов': 'Аренда активов',
+  'Юридические, консультационные и информационные услуги':
+    'Юрид. и консульт. услуги',
+  'Услуги столовой и кейтеринг': 'Столовая и кейтеринг',
+  'Компенсация за использование авто': 'Компенсация за авто',
+  'Прочие управленческие расходы': 'Прочие управл. расходы',
+  'Дизайн и производство коммуникационных материалов, видео, сувениров, веб-ресурсы':
+    'Дизайн, видео, сувениры',
+};
+
+function plShortLabel(label: string): string {
+  return PL_SHORT_LABELS[label] ?? label;
 }
 
 export function ReportsPanel({ result }: Props) {
@@ -67,7 +90,7 @@ export function ReportsPanel({ result }: Props) {
 
   const overheadDetail: PlNode[] = OVERHEAD_CATEGORIES.map((category) => ({
     id: `oh-cat-${category.key}`,
-    label: category.label,
+    label: plShortLabel(category.label),
     values: (overheadCategoryValues.get(category.key) ?? []).map(
       (value) => -value,
     ),
@@ -107,7 +130,7 @@ export function ReportsPanel({ result }: Props) {
         values: marketingValues.map((value) => -value),
         children: SGA_MARKETING_CHILDREN.map((child) => ({
           id: `sga-cat-${child.key}`,
-          label: child.label,
+          label: plShortLabel(child.label),
           values: (sgaCategoryValues.get(child.key) ?? []).map(
             (value) => -value,
           ),
@@ -116,7 +139,7 @@ export function ReportsPanel({ result }: Props) {
     }
     return {
       id: `sga-cat-${category.key}`,
-      label: category.label,
+      label: plShortLabel(category.label),
       values: (sgaCategoryValues.get(category.key) ?? []).map(
         (value) => -value,
       ),
@@ -131,7 +154,7 @@ export function ReportsPanel({ result }: Props) {
       children: [
         {
           id: 'sga-worked',
-          label: 'Оплата за отработанное время',
+          label: 'Оплата за отработ. время',
           values: r.map((x) => -x.sgaPayrollBase),
         },
         {
@@ -151,7 +174,7 @@ export function ReportsPanel({ result }: Props) {
         },
         {
           id: 'sga-nonworked',
-          label: 'Оплата за неотработанное время (кроме отпусков)',
+          label: 'Оплата за неотраб. время',
           values: r.map((x) => -x.sgaNonWorked),
         },
         {
@@ -163,7 +186,7 @@ export function ReportsPanel({ result }: Props) {
     },
     {
       id: 'sga-bonus-reserve',
-      label: 'Резерв на премию по итогам года с ЕСН',
+      label: 'Резерв на премию (ЕСН)',
       values: r.map((x) => -x.sgaBonusReserve),
     },
     {
@@ -212,13 +235,13 @@ export function ReportsPanel({ result }: Props) {
     },
     {
       id: 'gross-margin',
-      label: 'Рентабельность по валовой прибыли',
+      label: 'Рент. по валовой прибыли',
       values: r.map((x) => x.grossMarginPct),
       format: 'percent',
     },
     {
       id: 'production-overhead',
-      label: 'Производственные накладные расходы',
+      label: 'Произв. накладные расходы',
       values: r.map((x) => -x.productionOverhead),
       bold: true,
       children: [
@@ -250,13 +273,13 @@ export function ReportsPanel({ result }: Props) {
     },
     {
       id: 'contribution-margin',
-      label: 'Рентабельность по маржинальной прибыли',
+      label: 'Рент. по марж. прибыли',
       values: r.map((x) => x.contributionMarginPct),
       format: 'percent',
     },
     {
       id: 'sga',
-      label: 'Коммерческие и административные расходы',
+      label: 'КиАР',
       values: r.map((x) => -x.sga),
       bold: true,
       children: [
@@ -268,7 +291,7 @@ export function ReportsPanel({ result }: Props) {
         },
         {
           id: 'sga-depreciation',
-          label: 'Амортизация (SGA, справочно)',
+          label: 'Амортизация (SGA)',
           values: r.map((x) => x.sgaDepreciation),
           memo: true,
         },
@@ -324,13 +347,72 @@ export function ReportsPanel({ result }: Props) {
     },
   ];
 
+  const cfoBeforeInterest = r.map(
+    (x) =>
+      x.ebit +
+      x.depreciation -
+      (x.tax + x.propertyTax) -
+      x.deltaWc,
+  );
+  const fcfBeforeFinancing = r.map(
+    (x, i) => cfoBeforeInterest[i] + x.cfi,
+  );
   const cf: Line[] = [
-    { label: 'CFO', values: r.map((x) => x.cfo) },
-    { label: 'НДС к уплате (memo)', values: r.map((x) => x.vatNet) },
-    { label: 'CFI', values: r.map((x) => x.cfi) },
-    { label: 'CFF', values: r.map((x) => x.cff) },
-    { label: 'FCF (после процентов)', values: r.map((x) => x.fcf), bold: true },
-    { label: 'Net CF', values: r.map((x) => x.netCf) },
+    { label: 'EBIT', values: r.map((x) => x.ebit) },
+    { label: 'Амортизация', values: r.map((x) => x.depreciation) },
+    {
+      label: 'Налог на прибыль',
+      values: r.map((x) => -(x.tax + x.propertyTax)),
+    },
+    {
+      label: 'Изменения в оборотном капитале',
+      values: r.map((x) => -x.deltaWc),
+    },
+    { label: 'CFO', values: cfoBeforeInterest, bold: true },
+    { label: 'НДС CAPEX', values: r.map((x) => x.vatNet) },
+    {
+      label: 'CAPEX',
+      values: r.map((x) => -(x.capex + x.contingency)),
+    },
+    { label: 'CFI', values: r.map((x) => x.cfi), bold: true },
+    {
+      label: 'Займы',
+      values: r.map(() => 0),
+      bold: true,
+      noValues: true,
+    },
+    {
+      label: 'Займы выданные',
+      values: r.map((x) => x.debtDrawdown),
+      indent: true,
+    },
+    {
+      label: 'Выплата тела',
+      values: r.map((x) => -x.principal),
+      indent: true,
+    },
+    {
+      label: 'Выплата процентов',
+      values: r.map((x) => -x.interest),
+      indent: true,
+    },
+    { label: 'FCF', values: fcfBeforeFinancing, bold: true },
+    { label: 'Чистый денежный поток', values: r.map((x) => x.netCf), bold: true },
+    {
+      label: 'Остатки на начало периода',
+      values: result.balance.map((_, i) =>
+        i === 0 ? 0 : result.balance[i - 1].cash,
+      ),
+    },
+    {
+      label: 'Остатки на конец периода',
+      values: result.balance.map((b) => b.cash),
+      accent: 'blue',
+    },
+    {
+      label: 'Прибыль доступная к распределению',
+      values: r.map((x) => x.netProfit),
+    },
   ];
 
   const funding: Line[] = [
@@ -391,17 +473,23 @@ export function ReportsPanel({ result }: Props) {
     <div className="reports">
       <ReportKpiSummary result={result} />
 
-      <section className="report">
-        <h3>P&L</h3>
+      <ReportSection title="P&L">
         <PnlTable years={years} nodes={plTree} />
-      </section>
-      <p className="muted small">
-        Амортизация в разбивке производственных и коммерческих расходов
-        показана справочно («в т.ч.») и вычитается один раз в строке
-        «Амортизация» после EBITDA. Детализация ФОТ и накладные расходы на
-        персонал вводятся в разделе «Персонал» на одного сотрудника. Группы
-        строк можно сворачивать кнопками «+» / «−».
-      </p>
+        <p className="muted small report-table-note">
+          Амортизация в разбивке производственных и коммерческих расходов
+          показана справочно («в т.ч.») и вычитается один раз в строке
+          «Амортизация» после EBITDA. Детализация ФОТ и накладные расходы на
+          персонал вводятся в разделе «Персонал» на одного сотрудника. Группы
+          строк можно сворачивать кнопками «+» / «−».
+        </p>
+      </ReportSection>
+
+      <ReportTable
+        title="Cash Flow"
+        years={years}
+        lines={cf}
+        note="Каждый заём / кредит разбивается на строки «Займы выданные», «Выплата тела» и «Выплата процентов»."
+      />
 
       <CashFlowBlock
         title="FCFF — свободный денежный поток фирмы"
@@ -416,7 +504,6 @@ export function ReportsPanel({ result }: Props) {
         years={years}
       />
 
-      <ReportTable title="Cash Flow" years={years} lines={cf} />
       <ReportTable title="Источники и использование" years={years} lines={funding} />
       <ReportTable title="Баланс" years={years} lines={balance} />
       <Product360Report result={result} />
@@ -441,12 +528,11 @@ function Product360Report({ result }: { result: EngineResult }) {
   const rows = products.map((metric) => metricRows(metric));
 
   return (
-    <section className="report product-360">
-      <h3>Product 360</h3>
-      <p className="muted small">
-        Метрики по выбранному продукту и году. Сценарий: {result.scenarioName}.
-      </p>
-
+    <ReportSection
+      title="Product 360"
+      subtitle={`Метрики по выбранному продукту и году. Сценарий: ${result.scenarioName}.`}
+      className="product-360"
+    >
       <div className="toolbar">
         <label className="inline-field">
           Год:
@@ -533,7 +619,7 @@ function Product360Report({ result }: { result: EngineResult }) {
       ) : (
         <p className="muted">Нет данных за выбранный год.</p>
       )}
-    </section>
+    </ReportSection>
   );
 }
 
@@ -576,17 +662,16 @@ function CashFlowBlock({
   ];
 
   return (
-    <section className="report cf-block">
-      <div className="block-head">
-        <div>
-          <h3>{title}</h3>
-          <p className="muted small">{subtitle}</p>
-        </div>
-        <span className="muted small">
+    <ReportSection
+      title={title}
+      subtitle={subtitle}
+      className="cf-block"
+      meta={
+        <span>
           Ставка дисконтирования: {metrics.discountRate.toFixed(1)}%
         </span>
-      </div>
-
+      }
+    >
       <div className="kpi-grid compact">
         <Kpi label="NPV" value={fmt(metrics.npv)} />
         <Kpi label="IRR" value={pct(metrics.irr)} />
@@ -601,7 +686,7 @@ function CashFlowBlock({
       </div>
 
       <DataTable years={years} lines={lines} />
-    </section>
+    </ReportSection>
   );
 }
 
@@ -684,7 +769,8 @@ function PnlTable({
 
   return (
     <div className="table-scroll">
-      <table>
+      <table className="report-table">
+        <ReportColGroup years={years} />
         <thead>
           <tr>
             <th>Показатель</th>
@@ -699,10 +785,22 @@ function PnlTable({
   );
 }
 
+function ReportColGroup({ years }: { years: number[] }) {
+  return (
+    <colgroup>
+      <col className="report-col-label" />
+      {years.map((year) => (
+        <col key={year} className="report-col-year" />
+      ))}
+    </colgroup>
+  );
+}
+
 function DataTable({ years, lines }: { years: number[]; lines: Line[] }) {
   return (
     <div className="table-scroll">
-      <table>
+      <table className="report-table">
+        <ReportColGroup years={years} />
         <thead>
           <tr>
             <th>Показатель</th>
@@ -715,16 +813,22 @@ function DataTable({ years, lines }: { years: number[]; lines: Line[] }) {
           {lines.map((line, index) => (
             <tr
               key={`${line.label}-${index}`}
-              className={[line.bold ? 'bold' : '', line.memo ? 'memo' : '']
+              className={[
+                line.bold ? 'bold' : '',
+                line.memo ? 'memo' : '',
+                line.accent === 'blue' ? 'cash-closing' : '',
+              ]
                 .filter(Boolean)
                 .join(' ')}
             >
               <td className={line.indent ? 'indent' : ''}>{line.label}</td>
               {line.values.map((v, i) => (
                 <td key={i} className={v < 0 ? 'neg' : ''}>
-                  {line.format === 'percent'
-                    ? `${v.toFixed(1).replace('.', ',')}%`
-                    : fmt(v)}
+                  {line.noValues
+                    ? ''
+                    : line.format === 'percent'
+                      ? `${v.toFixed(1).replace('.', ',')}%`
+                      : fmt(v)}
                 </td>
               ))}
             </tr>
@@ -735,19 +839,76 @@ function DataTable({ years, lines }: { years: number[]; lines: Line[] }) {
   );
 }
 
+function ReportSection({
+  title,
+  subtitle,
+  meta,
+  className,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  meta?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section
+      className={`report report-accordion${
+        open ? '' : ' is-collapsed'
+      }${className ? ` ${className}` : ''}`}
+    >
+      <div className="report-accordion-head">
+        <button
+          type="button"
+          className="report-accordion-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <svg
+            className="report-accordion-chevron"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+          <span className="report-accordion-heading">
+            <span className="report-accordion-title">{title}</span>
+            {subtitle && (
+              <span className="report-accordion-subtitle">{subtitle}</span>
+            )}
+          </span>
+        </button>
+        {meta && <div className="report-accordion-meta">{meta}</div>}
+      </div>
+      {open && <div className="report-accordion-body">{children}</div>}
+    </section>
+  );
+}
+
 function ReportTable({
   title,
   years,
   lines,
+  note,
 }: {
   title: string;
   years: number[];
   lines: Line[];
+  note?: string;
 }) {
   return (
-    <section className="report">
-      <h3>{title}</h3>
+    <ReportSection title={title}>
       <DataTable years={years} lines={lines} />
-    </section>
+      {note && <p className="muted small report-table-note">{note}</p>}
+    </ReportSection>
   );
 }

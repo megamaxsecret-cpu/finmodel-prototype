@@ -15,6 +15,8 @@ export interface GridColumn {
   minWidth?: number;
   options?: string[];
   groupDigits?: boolean;
+  cellClass?: string | ((value: unknown, data: GridRow) => string);
+  pinned?: 'left' | 'right';
 }
 
 export interface GridColumnGroup {
@@ -240,12 +242,14 @@ export function InputGrid({
         c.field === '__duplicate' ? 'duplicate-cell' : '',
         isCalculated ? 'calc-cell' : '',
       ].filter(Boolean);
+      const customCellClass = c.cellClass;
 
       return {
         field: c.field,
         headerName: c.header,
         editable: c.editable ?? false,
         type: c.numeric ? 'numericColumn' : undefined,
+        pinned: c.pinned,
         width: c.width,
         minWidth: c.minWidth ?? 40,
         flex: c.width === undefined ? 1 : undefined,
@@ -255,7 +259,19 @@ export function InputGrid({
             : undefined,
         cellEditor: c.options ? 'agSelectCellEditor' : undefined,
         cellEditorParams: c.options ? { values: c.options } : undefined,
-        cellClass: cellClasses.length ? cellClasses.join(' ') : undefined,
+        cellClass: customCellClass
+          ? (params) => {
+              const classes = [...cellClasses];
+              const extra =
+                typeof customCellClass === 'function'
+                  ? customCellClass(params.value, params.data as GridRow)
+                  : customCellClass;
+              if (extra) classes.push(extra);
+              return classes.join(' ');
+            }
+          : cellClasses.length
+            ? cellClasses.join(' ')
+            : undefined,
         cellRenderer:
           c.field === '__select'
             ? SelectionCellRenderer

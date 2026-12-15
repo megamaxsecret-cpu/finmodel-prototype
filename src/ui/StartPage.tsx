@@ -121,14 +121,29 @@ export function StartPage({
 export function ModulePlaceholder({
   title,
   description,
+  onBack,
+  backLabel = '← Назад',
+  eyebrow = 'Раздел в разработке',
 }: {
   title: string;
   description: string;
+  onBack?: () => void;
+  backLabel?: string;
+  eyebrow?: string;
 }) {
   return (
     <main className="start-page module-placeholder-page">
       <div className="module-placeholder-card">
-        <div className="eyebrow">Раздел в разработке</div>
+        {onBack && (
+          <button
+            type="button"
+            className="module-placeholder-back"
+            onClick={onBack}
+          >
+            {backLabel}
+          </button>
+        )}
+        <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>

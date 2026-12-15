@@ -7,7 +7,12 @@ import {
   type GridRow,
 } from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
-import { CapexPaymentsGrid } from './CapexPaymentsGrid';
+import {
+  changeCapexAmount,
+  changeCapexPaymentMode,
+  changeCapexYearValue,
+  getCapexRowState,
+} from '../../capexDistribution';
 import { FieldList, SectionShell, type SectionProps } from './common';
 
 export function ProjectSection({ project, update }: SectionProps) {
@@ -929,7 +934,16 @@ const capexNumber = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 0,
 });
 
+const capexPercentNumber = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 1,
+});
+
+function formatCapexPercent(value: number): string {
+  return `${capexPercentNumber.format(Number.isFinite(value) ? value : 0)}%`;
+}
+
 export function CapexSection({ project, update }: SectionProps) {
+  const years = yearsOf(project);
   const [selectedId, setSelectedId] = useState(project.capex[0]?.id ?? '');
   const selectedItem = project.capex.find((c) => c.id === selectedId);
 
@@ -937,28 +951,64 @@ export function CapexSection({ project, update }: SectionProps) {
   const annualDepreciation = (amount: number, life: number) =>
     life > 0 ? (amount * (1 + contingencyRate)) / life : 0;
 
-  const rows: GridRow[] = project.capex.map((c) => ({
-    id: c.id,
-    __selected: c.id === selectedId ? 1 : 0,
-    asset: c.asset,
-    group: c.group,
-    year: c.year,
-    commissioning_year: c.commissioning_year ?? c.year,
-    amount: c.amount,
-    life: c.life,
-    depreciation_year: annualDepreciation(c.amount, c.life),
-    __duplicate: '',
-    __delete: '',
+  const rowStates = project.capex.map((item) => ({
+    item,
+    state: getCapexRowState(item, years),
   }));
 
+  const rows: GridRow[] = rowStates.map(({ item, state }) => {
+    const row: GridRow = {
+      id: item.id,
+      __selected: item.id === selectedId ? 1 : 0,
+      asset: item.asset,
+      group: item.group,
+      year: item.year,
+      commissioning_year: item.commissioning_year ?? item.year,
+      amount: item.amount,
+      life: item.life,
+      depreciation_year: annualDepreciation(item.amount, item.life),
+      payment_mode: state.mode === 'percent' ? 'Проценты' : 'Сумма',
+      distributed: state.totalDistributed,
+      status_kind: state.status,
+      status:
+        state.status === 'valid'
+          ? '✓ Распределено'
+          : state.status === 'incomplete'
+            ? state.mode === 'percent'
+              ? `Осталось ${formatCapexPercent(state.remainingPercent)}`
+              : `Осталось ${fmt(state.remainingAmount)}`
+            : state.mode === 'percent'
+              ? `Превышение ${formatCapexPercent(Math.abs(state.remainingPercent))}`
+              : `Превышение ${fmt(Math.abs(state.remainingAmount))}`,
+      __duplicate: '',
+      __delete: '',
+    };
+    for (const year of years) {
+      row[`p${year}`] = state.values[String(year)] ?? 0;
+    }
+    return row;
+  });
+
   const columns: GridColumn[] = [
-    { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'asset', header: 'Актив', editable: true, width: 190 },
+    {
+      field: '__select',
+      header: '',
+      width: 48,
+      minWidth: 40,
+      pinned: 'left',
+    },
+    {
+      field: 'asset',
+      header: 'Актив',
+      editable: true,
+      width: 170,
+      pinned: 'left',
+    },
     {
       field: 'group',
       header: 'Группа',
       editable: true,
-      width: 130,
+      width: 115,
       options: CAPEX_GROUPS,
     },
     {
@@ -966,7 +1016,7 @@ export function CapexSection({ project, update }: SectionProps) {
       header: 'Год',
       editable: true,
       numeric: true,
-      width: 90,
+      width: 75,
       groupDigits: false,
     },
     {
@@ -974,40 +1024,88 @@ export function CapexSection({ project, update }: SectionProps) {
       header: 'Ввод в экспл.',
       editable: true,
       numeric: true,
-      width: 120,
+      width: 100,
       groupDigits: false,
     },
-    { field: 'amount', header: 'Сумма', editable: true, numeric: true, width: 130 },
+    { field: 'amount', header: 'Сумма', editable: true, numeric: true, width: 120 },
     {
       field: 'life',
       header: 'Срок, лет',
       editable: true,
       numeric: true,
-      width: 100,
+      width: 80,
       groupDigits: false,
     },
     {
       field: 'depreciation_year',
       header: 'Амортизация/год',
       numeric: true,
-      width: 150,
+      width: 130,
     },
-    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
-    { field: '__delete', header: '', width: 60, minWidth: 40 },
+    {
+      field: 'payment_mode',
+      header: 'Ввод по годам',
+      editable: true,
+      options: ['Проценты', 'Сумма'],
+      width: 130,
+    },
+    ...years.map((year) => ({
+      field: `p${year}`,
+      header: String(year),
+      editable: true,
+      numeric: true,
+      width: 95,
+    })),
+    {
+      field: 'distributed',
+      header: 'Распределено',
+      numeric: true,
+      width: 130,
+    },
+    {
+      field: 'status',
+      header: 'Проверка',
+      width: 170,
+      cellClass: (_value, data) => {
+        const kind = data?.status_kind;
+        if (kind === 'valid') return 'capex-status-ok';
+        if (kind === 'exceeded') return 'capex-status-error';
+        return 'capex-status-warn';
+      },
+    },
+    { field: '__duplicate', header: '', width: 55, minWidth: 40 },
+    { field: '__delete', header: '', width: 55, minWidth: 40 },
   ];
 
   const onChange = (id: string, field: string, value: unknown) => {
     update((p) => {
-      const item = p.capex.find((c) => c.id === id);
-      if (!item) return;
+      const index = p.capex.findIndex((c) => c.id === id);
+      if (index < 0) return;
+      const item = p.capex[index];
+      const projectYears = yearsOf(p);
       if (field === 'asset') item.asset = String(value);
-      else if (field === 'group') {
-        item.group = String(value);
-        if (item.group !== 'tooling') delete item.payments;
-      } else if (field === 'year') item.year = Number(value);
-      else if (field === 'commissioning_year') item.commissioning_year = Number(value);
-      else if (field === 'amount') item.amount = Number(value);
-      else if (field === 'life') item.life = Number(value);
+      else if (field === 'group') item.group = String(value);
+      else if (field === 'year') item.year = Number(value);
+      else if (field === 'commissioning_year') {
+        item.commissioning_year = Number(value);
+      } else if (field === 'amount') {
+        p.capex[index] = changeCapexAmount(item, projectYears, Number(value));
+      } else if (field === 'life') item.life = Number(value);
+      else if (field === 'payment_mode') {
+        p.capex[index] = changeCapexPaymentMode(
+          item,
+          projectYears,
+          value === 'Сумма' ? 'amount' : 'percent',
+        );
+      } else if (/^p\d+$/.test(field)) {
+        const year = Number(field.slice(1));
+        p.capex[index] = changeCapexYearValue(
+          item,
+          projectYears,
+          year,
+          Number(value),
+        );
+      }
     });
   };
 
@@ -1032,6 +1130,7 @@ export function CapexSection({ project, update }: SectionProps) {
         amount: 0,
         life: 10,
         commissioning_year: year,
+        payment_mode: 'percent',
       });
     });
     setSelectedId(id);
@@ -1072,11 +1171,17 @@ export function CapexSection({ project, update }: SectionProps) {
     (sum, c) => sum + annualDepreciation(c.amount, c.life),
     0,
   );
+  const totalDistributed = rowStates.reduce(
+    (sum, { state }) => sum + state.totalDistributed,
+    0,
+  );
+  const invalidRows = rowStates.filter(({ state }) => state.status !== 'valid');
+  const hasExceeded = rowStates.some(({ state }) => state.status === 'exceeded');
 
   return (
     <SectionShell
       title="CAPEX и амортизация"
-      hint="Сумма, срок службы и ввод в эксплуатацию. Contingency капитализируется; амортизация считается автоматически."
+      hint="Сумма, срок службы, ввод в эксплуатацию и распределение платежей по годам. Contingency капитализируется; амортизация считается автоматически."
     >
       <div className="toolbar">
         <button onClick={addItem}>Добавить актив</button>
@@ -1096,22 +1201,53 @@ export function CapexSection({ project, update }: SectionProps) {
         columns={columns}
         onCellChange={onChange}
         onCellClicked={onClick}
-        height={280}
+        height={340}
       />
 
-      <h4 className="subhead">Распределение CAPEX по годам</h4>
-      <CapexPaymentsGrid
-        project={project}
-        update={update}
-        items={project.capex}
-        showGroup
-      />
-      <p className="muted small">
-        График платежей заменяет разовый платёж года затрат: если хотя бы одна
-        ячейка заполнена, в денежный поток идут указанные суммы. Пустой график —
-        платёж относится на год актива. Амортизация считается от полной
-        стоимости актива.
-      </p>
+      <div
+        className={`capex-validation${
+          invalidRows.length === 0
+            ? ' is-ok'
+            : hasExceeded
+              ? ' is-error'
+              : ' is-warn'
+        }`}
+      >
+        <div className="capex-validation-head">
+          <strong>
+            {invalidRows.length === 0
+              ? '✓ Все суммы CAPEX распределены по годам'
+              : 'Проверка распределения CAPEX'}
+          </strong>
+          <span>
+            Распределено: {fmt(totalDistributed)} из {fmt(totalCapex)}
+          </span>
+        </div>
+        {invalidRows.length > 0 && (
+          <ul className="capex-validation-list">
+            {invalidRows.map(({ item, state }) => (
+              <li key={item.id}>
+                <strong>{item.asset || item.id}</strong>{' '}
+                {state.status === 'incomplete'
+                  ? `— осталось распределить ${fmt(
+                      state.remainingAmount,
+                    )} (${formatCapexPercent(state.remainingPercent)})`
+                  : `— превышение на ${fmt(
+                      Math.abs(state.remainingAmount),
+                    )} (${formatCapexPercent(
+                      Math.abs(state.remainingPercent),
+                    )})`}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="muted small">
+          В режиме «Проценты» сумма по годам должна быть 100%; в режиме «Сумма»
+          — равна сумме актива. Ввод по году ограничен остатком, чтобы
+          распределение не превышало сумму актива. Если распределение не задано
+          явно, вся сумма относится на год актива.
+        </p>
+      </div>
 
       <p className="muted small">
         Итого CAPEX (база): {capexNumber.format(totalCapex)} · амортизация в

@@ -18,6 +18,10 @@ import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
 import { ReportsPanel } from './ui/ReportsPanel';
 import { ModulePlaceholder, StartPage } from './ui/StartPage';
+import {
+  FinanceStartPage,
+  type FinanceSection,
+} from './ui/FinanceStartPage';
 import { TechnicalPanel } from './ui/TechnicalPanel';
 import { yearsOf } from './ui/utils';
 
@@ -79,6 +83,7 @@ function Workspace({
   const [tool, setTool] = useState<
     'home' | 'portfolio' | 'finance' | 'crm' | 'operations'
   >('home');
+  const [financeSection, setFinanceSection] = useState<FinanceSection>('home');
   const [financeTab, setFinanceTab] = useState<
     'reports' | 'inputs' | 'master' | 'technical'
   >('reports');
@@ -413,7 +418,10 @@ function Workspace({
           </button>
           <button
             className={tool === 'finance' ? 'active' : ''}
-            onClick={() => setTool('finance')}
+            onClick={() => {
+              setTool('finance');
+              setFinanceSection('home');
+            }}
           >
             Финансовый модуль
           </button>
@@ -440,59 +448,79 @@ function Workspace({
         </div>
       </header>
 
-      {tool === 'finance' && (
-        <nav className="finance-subnav" aria-label="Разделы финансового модуля">
-          <div className="finance-subnav-tabs">
+      {tool === 'finance' && financeSection === 'investment' && (
+        <>
+          <div className="finance-section-bar">
             <button
-              className={financeTab === 'reports' ? 'active' : ''}
-              onClick={() => setFinanceTab('reports')}
+              type="button"
+              className="finance-section-back"
+              onClick={() => setFinanceSection('home')}
             >
-              Отчёты
+              ← Финансовый модуль
             </button>
-            <button
-              className={financeTab === 'inputs' ? 'active' : ''}
-              onClick={() => setFinanceTab('inputs')}
-            >
-              Ввод данных
-            </button>
-            <button
-              className={financeTab === 'master' ? 'active' : ''}
-              onClick={() => setFinanceTab('master')}
-            >
-              Мастер-данные
-            </button>
-            <button
-              className={financeTab === 'technical' ? 'active' : ''}
-              onClick={() => setFinanceTab('technical')}
-            >
-              Техническая
-            </button>
-          </div>
-          <div className="finance-subnav-actions">
-            <span className="finance-project-name">
-              {project.project.name}
-              <small>
-                {years[0]}–{years[years.length - 1]} · {project.project.currency} ·{' '}
-                {project.project.unit}
-              </small>
+            <span className="finance-section-divider" aria-hidden="true">
+              /
             </span>
-            <select
-              className="scenario"
-              value={scenarioId}
-              onChange={(event) => changeScenario(event.target.value)}
-              title="Сценарий"
-            >
-              {(project.scenarios ?? []).map((scenario) => (
-                <option key={scenario.id} value={scenario.id}>
-                  {scenario.name}
-                </option>
-              ))}
-            </select>
-            <button className="ghost" onClick={resetProject}>
-              Сбросить проект
-            </button>
+            <span className="finance-section-current">
+              Расчет инвестиционных проектов
+            </span>
           </div>
-        </nav>
+          <nav
+            className="finance-subnav"
+            aria-label="Разделы расчета инвестиционных проектов"
+          >
+            <div className="finance-subnav-tabs">
+              <button
+                className={financeTab === 'reports' ? 'active' : ''}
+                onClick={() => setFinanceTab('reports')}
+              >
+                Отчёты
+              </button>
+              <button
+                className={financeTab === 'inputs' ? 'active' : ''}
+                onClick={() => setFinanceTab('inputs')}
+              >
+                Ввод данных
+              </button>
+              <button
+                className={financeTab === 'master' ? 'active' : ''}
+                onClick={() => setFinanceTab('master')}
+              >
+                Мастер-данные
+              </button>
+              <button
+                className={financeTab === 'technical' ? 'active' : ''}
+                onClick={() => setFinanceTab('technical')}
+              >
+                Техническая
+              </button>
+            </div>
+            <div className="finance-subnav-actions">
+              <span className="finance-project-name">
+                {project.project.name}
+                <small>
+                  {years[0]}–{years[years.length - 1]} · {project.project.currency} ·{' '}
+                  {project.project.unit}
+                </small>
+              </span>
+              <select
+                className="scenario"
+                value={scenarioId}
+                onChange={(event) => changeScenario(event.target.value)}
+                title="Сценарий"
+              >
+                {(project.scenarios ?? []).map((scenario) => (
+                  <option key={scenario.id} value={scenario.id}>
+                    {scenario.name}
+                  </option>
+                ))}
+              </select>
+              <button className="ghost" onClick={resetProject}>
+                Сбросить проект
+              </button>
+            </div>
+          </nav>
+        </>
       )}
 
       {saveError && (
@@ -505,8 +533,41 @@ function Workspace({
         <StartPage
           onOpen={(nextTool) => {
             setTool(nextTool);
-            if (nextTool === 'finance') setFinanceTab('reports');
+            if (nextTool === 'finance') {
+              setFinanceSection('home');
+              setFinanceTab('reports');
+            }
           }}
+        />
+      )}
+
+      {tool === 'finance' && financeSection === 'home' && (
+        <FinanceStartPage
+          onBackHome={() => setTool('home')}
+          onOpen={(section) => {
+            setFinanceSection(section);
+            if (section === 'investment') setFinanceTab('reports');
+          }}
+        />
+      )}
+
+      {tool === 'finance' && financeSection === 'budgeting' && (
+        <ModulePlaceholder
+          eyebrow="Финансовый модуль · Бюджетирование"
+          title="Бюджетирование"
+          description="Раздел пока пуст. Здесь появится планирование и контроль бюджета: доходы и расходы, бюджеты ЦФО, план-факт и сценарии бюджета."
+          backLabel="← Финансовый модуль"
+          onBack={() => setFinanceSection('home')}
+        />
+      )}
+
+      {tool === 'finance' && financeSection === 'operational' && (
+        <ModulePlaceholder
+          eyebrow="Финансовый модуль · Оперативная отчетность"
+          title="Оперативная отчетность"
+          description="Раздел пока пуст. Здесь появится управленческая отчётность по операционной деятельности: ключевые показатели, отклонения, динамика и расшифровки."
+          backLabel="← Финансовый модуль"
+          onBack={() => setFinanceSection('home')}
         />
       )}
 
@@ -535,13 +596,14 @@ function Workspace({
             onOpenModel={(projectId) => {
               switchProject(projectId);
               setTool('finance');
+              setFinanceSection('investment');
               setFinanceTab('reports');
             }}
           />
         </main>
       )}
 
-      {tool === 'finance' && (
+      {tool === 'finance' && financeSection === 'investment' && (
         <div className="workspace">
           <ProjectSidebar
             store={store}

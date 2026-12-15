@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { runModel } from '../engine';
 import { ReportKpiSummary } from './ReportKpiSummary';
+import { GanttSchedule } from './GanttSchedule';
 import type {
   EngineResult,
   PortfolioData,
@@ -164,7 +165,8 @@ function hasFinancialModel(record: ProjectRecord): boolean {
     record.data.products.length > 0 ||
     record.data.capex.length > 0 ||
     record.data.funding.equity.length > 0 ||
-    record.data.funding.debt.length > 0
+    record.data.funding.debt.length > 0 ||
+    record.data.funding.grants.length > 0
   );
 }
 
@@ -741,21 +743,13 @@ function ProjectCard({
     result.totals.revenue !== 0
       ? (totalEbit / result.totals.revenue) * 100
       : 0;
-  const totalMarginalProfit = result.rows.reduce(
-    (sum, row) => sum + row.marginalProfit,
-    0,
-  );
-  const marginalMarginPct =
-    result.totals.revenue !== 0
-      ? (totalMarginalProfit / result.totals.revenue) * 100
-      : 0;
   const riskCount = p.risks.length;
-  const milestoneCount = p.milestones.length;
+  const scheduleCount = p.gantt?.tasks.length ?? 0;
 
   const tabs: Array<{ id: CardTab; label: string; count?: number }> = [
     { id: 'overview', label: 'Общая информация' },
     { id: 'economics', label: 'Экономика' },
-    { id: 'schedule', label: 'План-график', count: milestoneCount },
+    { id: 'schedule', label: 'План-график', count: scheduleCount },
     { id: 'risks', label: 'Риски', count: riskCount },
   ];
 
@@ -834,17 +828,6 @@ function ProjectCard({
                 </div>
                 <div className="portfolio-hero-kpi-hint">
                   доля EBIT в выручке
-                </div>
-              </div>
-              <div className="portfolio-hero-kpi">
-                <div className="portfolio-hero-kpi-label">
-                  Рентабельность по маржинальной прибыли
-                </div>
-                <div className="portfolio-hero-kpi-value">
-                  {fmtPct(marginalMarginPct)}
-                </div>
-                <div className="portfolio-hero-kpi-hint">
-                  доля маржинальной прибыли в выручке
                 </div>
               </div>
             </div>
@@ -1110,8 +1093,8 @@ function RoadmapTimeline({
           type="button"
           className="portfolio-gallery-edit"
           onClick={onEdit}
-          title="Редактировать вехи во вкладке «План-график»"
-          aria-label="Редактировать вехи во вкладке «План-график»"
+          title="Редактировать вехи дорожной карты"
+          aria-label="Редактировать вехи дорожной карты"
         >
           ✎
         </button>
@@ -1125,7 +1108,7 @@ function RoadmapTimeline({
         {header}
         <div className="portfolio-roadmap-empty">
           <div>Ключевые вехи пока не добавлены</div>
-          <span>Добавьте их во вкладке «План-график»</span>
+          <span>Добавьте их кнопкой редактирования</span>
         </div>
       </section>
     );
@@ -1223,8 +1206,8 @@ function RoadmapTimeline({
             type="button"
             className="portfolio-gallery-edit"
             onClick={onEdit}
-            title="Редактировать вехи во вкладке «План-график»"
-            aria-label="Редактировать вехи во вкладке «План-график»"
+            title="Редактировать вехи дорожной карты"
+            aria-label="Редактировать вехи дорожной карты"
           >
             ✎
           </button>
@@ -1474,7 +1457,7 @@ function MilestonesModal({
           {error && <div className="portfolio-form-error">{error}</div>}
           <p className="portfolio-milestones-hint muted small">
             Добавьте ключевые этапы проекта: название, дату и статус. Они
-            отобразятся на дорожной карте и во вкладке «План-график».
+            отобразятся на дорожной карте проекта.
           </p>
 
           {draft.length > 0 ? (
@@ -1749,10 +1732,7 @@ function RisksModal({
           {draft.length > 0 ? (
             <div className="portfolio-risk-list portfolio-risks-list">
               {draft.map((risk, index) => (
-                <div
-                  className="portfolio-risk-card"
-                  key={`${index}-${risk.title}`}
-                >
+                <div className="portfolio-risk-card" key={index}>
                   <div className="portfolio-risk-row">
                     <label>
                       Риск
@@ -2613,110 +2593,16 @@ function ScheduleTab({
   record: ProjectRecord;
   onUpdate: (updater: (portfolio: PortfolioData) => void) => void;
 }) {
-  const p = record.portfolio;
-  const addMilestone = () => {
-    onUpdate((portfolio) => {
-      const milestone: PortfolioMilestone = {
-        title: 'Новый этап',
-        date: portfolio.startDate || new Date().toISOString().slice(0, 10),
-        status: 'Предстоит',
-      };
-      portfolio.milestones = [...portfolio.milestones, milestone];
-    });
-  };
-  const updateMilestone = (
-    index: number,
-    field: keyof PortfolioMilestone,
-    value: string,
-  ) => {
-    onUpdate((portfolio) => {
-      const item = portfolio.milestones[index];
-      if (item) item[field] = value;
-    });
-  };
-  const removeMilestone = (index: number) => {
-    onUpdate((portfolio) => {
-      portfolio.milestones = portfolio.milestones.filter((_, i) => i !== index);
-    });
-  };
   return (
-    <div className="portfolio-overview">
-      <section className="portfolio-panel">
-        <div className="portfolio-panel-head">
-          <div>
-            <h3>План-график</h3>
-            <p className="muted small">
-              Контрольные точки и статус их выполнения.
-            </p>
-          </div>
-          <button type="button" className="portfolio-secondary" onClick={addMilestone}>
-            + Добавить этап
-          </button>
-        </div>
-        {p.milestones.length === 0 ? (
-          <p className="muted">Этапы пока не добавлены.</p>
-        ) : (
-          <div className="portfolio-edit-table-wrap">
-            <table className="portfolio-edit-table">
-              <thead>
-                <tr>
-                  <th>Этап</th>
-                  <th>Дата</th>
-                  <th>Статус</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {p.milestones.map((milestone, index) => (
-                  <tr key={`${index}-${milestone.title}`}>
-                    <td>
-                      <input
-                        value={milestone.title}
-                        onChange={(event) =>
-                          updateMilestone(index, 'title', event.target.value)
-                        }
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="date"
-                        value={milestone.date}
-                        onChange={(event) =>
-                          updateMilestone(index, 'date', event.target.value)
-                        }
-                      />
-                    </td>
-                    <td>
-                      <select
-                        value={milestone.status}
-                        onChange={(event) =>
-                          updateMilestone(index, 'status', event.target.value)
-                        }
-                      >
-                        {MILESTONE_STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="portfolio-danger-link"
-                        onClick={() => removeMilestone(index)}
-                      >
-                        Удалить
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
+    <GanttSchedule
+      key={record.id}
+      ganttData={record.portfolio.gantt}
+      onChange={(nextGantt) => {
+        onUpdate((portfolio) => {
+          portfolio.gantt = nextGantt;
+        });
+      }}
+    />
   );
 }
 

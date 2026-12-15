@@ -11,10 +11,12 @@ export interface SectionProps {
 export function SectionShell({
   title,
   hint,
+  action,
   children,
 }: {
   title: string;
   hint?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -24,6 +26,7 @@ export function SectionShell({
           <h3>{title}</h3>
           {hint && <p className="muted small">{hint}</p>}
         </div>
+        {action && <div className="section-head-action">{action}</div>}
       </div>
       {children}
     </section>

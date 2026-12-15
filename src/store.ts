@@ -4,6 +4,7 @@ import type {
   PriceRule,
   SampleProject,
 } from './types';
+import { fundingYears, normalizeFundingData } from './fundingSources';
 import { inferOverheadCategory } from './overheadCategories';
 import { inferSgaCategory } from './sgaCategories';
 import {
@@ -11,6 +12,7 @@ import {
   createDefaultPortfolio,
   normalizePortfolio,
 } from './portfolioData';
+import { DEMO_GANTT_VERSION, createDemoGantt } from './ganttData';
 
 type LegacyPriceRule = PriceRule & {
   inflatable_share_pct?: number;
@@ -70,6 +72,7 @@ export function createProjectRecord(
   const id = newId();
   const data = structuredClone(source);
   data.project.name = name;
+  normalizeFundingData(data.funding, fundingYears(data));
   return {
     id,
     data,
@@ -186,7 +189,19 @@ export function createBlankProjectRecord(
   data.sga = [];
   data.capex = [];
   data.tooling_assets = [];
-  data.funding = { equity: [], debt: [], grants: [] };
+  data.funding = {
+    equity: [],
+    debt: [],
+    grants: [],
+    rows: [],
+    source_rates: {
+      bank_credit: 0,
+      intragroup_loan: 0,
+      equity: 0,
+      frp_loan: 0,
+      grant: 0,
+    },
+  };
   data.other_income = [];
   data.other_expense = [];
   data.launch_dev = [];
@@ -234,6 +249,7 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 }
 
 function migrateProject(project: SampleProject): void {
+  normalizeFundingData(project.funding, fundingYears(project));
   const scalePriceInputs = !project.project.price_inputs_in_rub;
 
   project.products.forEach((product) => {
@@ -329,41 +345,61 @@ function migrateProject(project: SampleProject): void {
   });
 }
 
+function withGanttSeed(store: ProjectStore): ProjectStore {
+  const first = store.projects[0];
+  if (!first) return store;
+  const currentVersion =
+    first.portfolio.ganttDemoVersion !== undefined
+      ? Number(first.portfolio.ganttDemoVersion)
+      : 0;
+  if (first.portfolio.gantt && currentVersion >= DEMO_GANTT_VERSION) {
+    return store;
+  }
+  return {
+    ...store,
+    projects: store.projects.map((record, index) =>
+      index === 0
+        ? {
+            ...record,
+            portfolio: {
+              ...record.portfolio,
+              gantt: createDemoGantt(),
+              ganttDemoVersion: DEMO_GANTT_VERSION,
+            },
+          }
+        : record,
+    ),
+  };
+}
+
 export function loadStore(template: SampleProject): ProjectStore {
-  if (typeof localStorage === 'undefined') {
-    return withPortfolioSeed(
-      withStubProjects(createInitialStore(template), template),
-      template,
+  const finalize = (store: ProjectStore): ProjectStore =>
+    withGanttSeed(
+      withPortfolioSeed(withStubProjects(store, template), template),
     );
+
+  if (typeof localStorage === 'undefined') {
+    return finalize(createInitialStore(template));
   }
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return withPortfolioSeed(
-        withStubProjects(createInitialStore(template), template),
-        template,
-      );
+      return finalize(createInitialStore(template));
     }
 
     const parsed = JSON.parse(raw) as ProjectStore;
     if (!parsed.projects?.length || !parsed.activeId) {
-      return withPortfolioSeed(
-        withStubProjects(createInitialStore(template), template),
-        template,
-      );
+      return finalize(createInitialStore(template));
     }
     if (!parsed.projects.some((project) => project.id === parsed.activeId)) {
       parsed.activeId = parsed.projects[0].id;
     }
 
     parsed.projects.forEach(migrateRecord);
-    return withPortfolioSeed(withStubProjects(parsed, template), template);
+    return finalize(parsed);
   } catch {
-    return withPortfolioSeed(
-      withStubProjects(createInitialStore(template), template),
-      template,
-    );
+    return finalize(createInitialStore(template));
   }
 }
 

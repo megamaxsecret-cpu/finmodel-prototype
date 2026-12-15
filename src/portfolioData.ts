@@ -5,6 +5,7 @@ import type {
   PortfolioMilestone,
   PortfolioRisk,
 } from './types';
+import { normalizeGanttData } from './ganttData';
 
 export const PORTFOLIO_DIRECTIONS = [
   'Новая продукция',
@@ -288,6 +289,8 @@ export function normalizePortfolio(
       }))
     : [];
   const now = new Date().toISOString();
+  const gantt = normalizeGanttData(raw.gantt);
+  const ganttDemoVersionRaw = Number(raw.ganttDemoVersion);
   return {
     externalId: raw.externalId ? String(raw.externalId) : raw.id ? String(raw.id) : undefined,
     code: String(raw.code || 'FM-NEW'),
@@ -321,6 +324,10 @@ export function normalizePortfolio(
     criteria,
     productImages: normalizeImages(raw.productImages ?? raw.productItems),
     programImages: normalizeImages(raw.programImages),
+    ...(gantt ? { gantt } : {}),
+    ...(Number.isFinite(ganttDemoVersionRaw) && ganttDemoVersionRaw > 0
+      ? { ganttDemoVersion: ganttDemoVersionRaw }
+      : {}),
     updatedAt: String(raw.updatedAt || now),
   };
 }

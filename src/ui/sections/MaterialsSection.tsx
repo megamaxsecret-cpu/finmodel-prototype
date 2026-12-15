@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
+import { projectUnitScale } from '../../units';
 
 const MATERIAL_CATEGORIES = [
   'Закупной компонент',
@@ -29,6 +30,8 @@ export function MaterialsSection({ project, update }: SectionProps) {
     Object.values(project.bom).flatMap((items) => items.map((b) => b.material)),
   );
 
+  const unitScale = projectUnitScale(project.project.unit);
+
   const materialRows: GridRow[] = project.materials.map((m) => ({
     id: m.id,
     __selected: selectedMaterial?.id === m.id ? 1 : 0,
@@ -36,7 +39,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
     category: m.category ?? '',
     uom: m.uom,
     currency: m.currency,
-    base_price: m.base_price,
+    base_price: m.base_price * unitScale,
     index: m.index,
     used: usedMaterials.has(m.id) ? 'Да' : 'Нет',
     __duplicate: '',
@@ -64,10 +67,10 @@ export function MaterialsSection({ project, update }: SectionProps) {
     },
     {
       field: 'base_price',
-      header: 'Базовая цена',
+      header: 'Базовая цена, ед.',
       editable: true,
       numeric: true,
-      width: 140,
+      width: 150,
     },
     {
       field: 'index',
@@ -134,7 +137,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
         fxToProject(material?.currency ?? project.project.currency);
       return sum + price * b.qty * (1 + b.scrap_pct / 100);
     }, 0);
-    return [p.id, p.name, cost];
+    return [p.id, p.name, cost * unitScale];
   });
 
   const onMaterialChange = (id: string, field: string, value: unknown) => {
@@ -145,8 +148,12 @@ export function MaterialsSection({ project, update }: SectionProps) {
       else if (field === 'category') material.category = String(value);
       else if (field === 'uom') material.uom = String(value);
       else if (field === 'currency') material.currency = String(value);
-      else if (field === 'base_price') material.base_price = Number(value);
-      else if (field === 'index') material.index = String(value);
+      else if (field === 'base_price') {
+        const next = Number(value);
+        material.base_price = Number.isFinite(next)
+          ? next / projectUnitScale(p.project.unit)
+          : 0;
+      } else if (field === 'index') material.index = String(value);
     });
   };
 
@@ -276,10 +283,12 @@ export function MaterialsSection({ project, update }: SectionProps) {
   };
 
   return (
-    <SectionShell
-      title="Материалы и БОМ"
-      hint="Цена указывается в валюте материала; для отчётов пересчитывается в валюту проекта по курсу."
-    >
+    <SectionShell title="Материалы и БОМ">
+      <div className="price-unit-note">
+        <strong>Цена указывается за единицу измерения (UoM).</strong> Стоимость
+        материалов вводится в валюте материала в единицах, а не в тысячах; для
+        отчётов пересчитывается в валюту проекта по курсу.
+      </div>
       <div className="toolbar">
         <button onClick={addMaterial}>Добавить материал</button>
         <button
@@ -346,7 +355,9 @@ export function MaterialsSection({ project, update }: SectionProps) {
         height={260}
       />
 
-      <h4 className="subhead">Материалы на единицу (валюта проекта, курс 2026)</h4>
+      <h4 className="subhead">
+        Материалы на единицу (валюта проекта, ед., курс 2026)
+      </h4>
       <ReadOnlyTable
         headers={['Код', 'Продукт', 'Стоимость материалов']}
         rows={costRows}
