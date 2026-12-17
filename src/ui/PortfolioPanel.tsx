@@ -9,6 +9,7 @@ import {
 import { runModel } from '../engine';
 import { ReportKpiSummary } from './ReportKpiSummary';
 import { GanttSchedule } from './GanttSchedule';
+import { MethodologyPanel } from './MethodologyPanel';
 import type {
   EngineResult,
   PortfolioData,
@@ -55,7 +56,12 @@ interface PortfolioMetrics {
   source: 'model' | 'passport';
 }
 
-type CardTab = 'overview' | 'economics' | 'schedule' | 'risks';
+type CardTab =
+  | 'overview'
+  | 'economics'
+  | 'schedule'
+  | 'risks'
+  | 'methodology';
 
 const numberFmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
@@ -347,19 +353,6 @@ export function PortfolioPanel({
       .includes(normalizedQuery);
   });
 
-  const stats = store.projects.reduce(
-    (acc, record) => {
-      const m = metricsFor(record, results.get(record.id));
-      acc.capex += m.budget;
-      acc.npv += m.npv;
-      if (record.portfolio.status !== 'Черновик') {
-        acc.active += 1;
-      }
-      return acc;
-    },
-    { active: 0, capex: 0, npv: 0 },
-  );
-
   const openCard = (id: string) => {
     onSwitch(id);
     setSelectedId(id);
@@ -446,29 +439,6 @@ export function PortfolioPanel({
           <button className="portfolio-primary" onClick={openNew}>
             + Новый проект
           </button>
-        </div>
-
-        <div className="portfolio-kpi-grid">
-          <div className="portfolio-kpi">
-            <div className="portfolio-kpi-label">Проектов в портфеле</div>
-            <div className="portfolio-kpi-value">{store.projects.length}</div>
-            <div className="portfolio-kpi-hint">реестр и карточки</div>
-          </div>
-          <div className="portfolio-kpi">
-            <div className="portfolio-kpi-label">Утверждено расчётов</div>
-            <div className="portfolio-kpi-value">{stats.active}</div>
-            <div className="portfolio-kpi-hint">в ПАК или БЦ</div>
-          </div>
-          <div className="portfolio-kpi">
-            <div className="portfolio-kpi-label">CAPEX портфеля</div>
-            <div className="portfolio-kpi-value">{fmtMln(stats.capex)}</div>
-            <div className="portfolio-kpi-hint">по финмодели или паспорту</div>
-          </div>
-          <div className="portfolio-kpi">
-            <div className="portfolio-kpi-label">NPV портфеля</div>
-            <div className="portfolio-kpi-value">{fmtMln(stats.npv)}</div>
-            <div className="portfolio-kpi-hint">суммарно по проектам</div>
-          </div>
         </div>
 
         <div className="portfolio-filters">
@@ -751,6 +721,7 @@ function ProjectCard({
     { id: 'economics', label: 'Экономика' },
     { id: 'schedule', label: 'План-график', count: scheduleCount },
     { id: 'risks', label: 'Риски', count: riskCount },
+    { id: 'methodology', label: 'Методика расчётов' },
   ];
 
   return (
@@ -970,6 +941,11 @@ function ProjectCard({
           <ScheduleTab record={record} onUpdate={onUpdate} />
         )}
         {tab === 'risks' && <RisksTab record={record} onUpdate={onUpdate} />}
+        {tab === 'methodology' && (
+          <div className="portfolio-methodology">
+            <MethodologyPanel />
+          </div>
+        )}
       </div>
       {milestonesOpen && (
         <MilestonesModal

@@ -21,6 +21,8 @@
     { "id": "upside",   "name": "Upside",   "volume_multiplier": 1.10, "price_multiplier": 1.03, "cost_multiplier": 0.98, "capex_multiplier": 1.00, "discount_rate_delta_pct": -1 }
   ],
 
+  "applications": [],
+
   "wacc": {
     "risk_free_pct": 9.5,
     "equity_premium_pct": 5,
@@ -180,14 +182,16 @@
   ],
 
   "capex": [
-    { "id": "A1", "asset": "Equipment",     "group": "equipment",   "year": 2026, "amount": 150000, "life": 10, "commissioning_year": 2026 },
-    { "id": "A3", "asset": "Building",      "group": "building",    "year": 2026, "amount": 50000,  "life": 20, "commissioning_year": 2026 },
-    { "id": "A4", "asset": "Certification", "group": "intangibles", "year": 2027, "amount": 3000,   "life": 5,  "commissioning_year": 2027 }
+    { "id": "A1", "asset": "Equipment",     "group": "equipment",   "amount": 150000, "life": 10, "commissioning_year": 2026, "payments": { "2026": 150000 } },
+    { "id": "A3", "asset": "Building",      "group": "building",    "amount": 50000,  "life": 20, "commissioning_year": 2026, "payments": { "2026": 50000 } },
+    { "id": "A4", "asset": "Certification", "group": "intangibles", "amount": 3000,   "life": 5,  "commissioning_year": 2027, "payments": { "2027": 3000 } }
   ],
 
   "tooling_assets": [
-    { "id": "T1", "asset": "Tooling", "group": "tooling", "year": 2026, "amount": 20000, "life": 5, "commissioning_year": 2026, "payments": { "2026": 20000 } }
+    { "id": "T1", "asset": "Tooling", "group": "tooling", "amount": 20000, "life": 5, "commissioning_year": 2026, "payments": { "2026": 20000 } }
   ],
+
+  "tooling_groups": ["Штампы", "Пресс-формы", "Приспособления", "Кондукторы", "Калибры", "Измерительная оснастка", "Тара", "ГЗП", "Другое", "Скиды"],
 
   "depreciation": {
     "method": "straight_line",

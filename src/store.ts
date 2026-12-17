@@ -1,4 +1,5 @@
 import type {
+  CapexItem,
   EngineResult,
   PortfolioData,
   PriceRule,
@@ -13,6 +14,11 @@ import {
   normalizePortfolio,
 } from './portfolioData';
 import { DEMO_GANTT_VERSION, createDemoGantt } from './ganttData';
+import { ensureCapexPayments } from './capexDistribution';
+import {
+  DEFAULT_TOOLING_GROUPS,
+  toolingGroupLabel,
+} from './toolingGroups';
 
 type LegacyPriceRule = PriceRule & {
   inflatable_share_pct?: number;
@@ -183,12 +189,14 @@ export function createBlankProjectRecord(
   data.routing = [];
   data.tech_process_documents = [];
   data.price_documents = [];
+  data.applications = [];
   data.machine_hours = [];
   data.payroll = { direct: [], indirect: [], sga: [] };
   data.overhead = [];
   data.sga = [];
   data.capex = [];
   data.tooling_assets = [];
+  data.tooling_groups = [...DEFAULT_TOOLING_GROUPS];
   data.funding = {
     equity: [],
     debt: [],
@@ -213,6 +221,18 @@ export function createBlankProjectRecord(
   return createProjectRecord(data, name);
 }
 
+function stripCapexAttachments(items: CapexItem[] | undefined): CapexItem[] | undefined {
+  if (!items) return items;
+  return items.map((item) =>
+    item.attachments && item.attachments.length > 0
+      ? {
+          ...item,
+          attachments: item.attachments.map(({ data_url: _dataUrl, ...meta }) => meta),
+        }
+      : item,
+  );
+}
+
 function stripDocumentContent(data: SampleProject): SampleProject {
   return {
     ...data,
@@ -231,6 +251,8 @@ function stripDocumentContent(data: SampleProject): SampleProject {
       uploaded_at: doc.uploaded_at,
       document_type: doc.document_type,
     })),
+    capex: stripCapexAttachments(data.capex) ?? [],
+    tooling_assets: stripCapexAttachments(data.tooling_assets),
   };
 }
 
@@ -302,18 +324,33 @@ function migrateProject(project: SampleProject): void {
       ...toolingFromCapex,
     ];
   }
+  project.capex = project.capex.map((item) =>
+    ensureCapexPayments(
+      item as typeof item & { year?: number },
+      project.project.start_year,
+    ),
+  );
   project.tooling_assets = (project.tooling_assets ?? []).map((item) => {
-    const hasPayments =
-      item.payments != null &&
-      Object.values(item.payments).some((value) => value !== 0);
+    const normalized = ensureCapexPayments(
+      item as typeof item & { year?: number },
+      project.project.start_year,
+    );
     return {
-      ...item,
-      group: 'tooling',
-      payments: hasPayments || item.amount <= 0
-        ? item.payments
-        : { ...(item.payments ?? {}), [String(item.year)]: item.amount },
+      ...normalized,
+      group: toolingGroupLabel(normalized.group),
+      customer: normalized.customer ?? '',
+      technology: normalized.technology ?? '',
     };
   });
+  project.tooling_groups = [...DEFAULT_TOOLING_GROUPS];
+
+  project.applications = (project.applications ?? []).map((item) => ({
+    id: item.id || newId(),
+    document_type: item.document_type || 'Номинация',
+    customer: item.customer ?? '',
+    description: item.description ?? '',
+    date: item.date ?? '',
+  }));
 
   project.personnel_overhead = {
     incentives: project.personnel_overhead?.incentives ?? 0,

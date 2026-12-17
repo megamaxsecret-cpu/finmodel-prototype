@@ -6,6 +6,7 @@ import type {
   GanttTask,
   GanttTaskType,
 } from './types';
+import { normalizeGanttBaseline } from './ganttBaseline';
 
 const DAY_MS = 86_400_000;
 
@@ -200,7 +201,11 @@ function normalizeIsoDate(value: unknown): string | undefined {
 
 export function normalizeGanttData(raw: unknown): GanttData | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
-  const source = raw as { tasks?: unknown; links?: unknown };
+  const source = raw as {
+    tasks?: unknown;
+    links?: unknown;
+    baseline?: unknown;
+  };
   if (!Array.isArray(source.tasks) && !Array.isArray(source.links)) {
     return undefined;
   }
@@ -295,5 +300,6 @@ export function normalizeGanttData(raw: unknown): GanttData | undefined {
     }
   }
 
-  return { tasks, links };
+  const baseline = normalizeGanttBaseline(source.baseline);
+  return baseline ? { tasks, links, baseline } : { tasks, links };
 }

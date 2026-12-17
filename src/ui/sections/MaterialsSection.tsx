@@ -111,7 +111,7 @@ export function MaterialsSection({ project, update }: SectionProps) {
     { field: 'uom', header: 'UoM', width: 70 },
     { field: 'category', header: 'Категория', width: 180 },
     { field: 'qty', header: 'Кол-во на ед.', editable: true, numeric: true, width: 140 },
-    { field: 'scrap_pct', header: 'Scrap, %', editable: true, numeric: true, width: 110 },
+    { field: 'scrap_pct', header: 'Scrap, %', editable: true, numeric: true, percent: true, width: 110 },
     { field: '__delete', header: '', width: 100 },
   ];
 

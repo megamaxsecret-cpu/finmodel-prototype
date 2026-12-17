@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import type { PersonnelOverheadConfig, WaccConfig } from '../../types';
+import { useRef, useState } from 'react';
+import type { ChangeEvent, DragEvent } from 'react';
+import * as XLSX from 'xlsx';
+import type {
+  CapexAttachment,
+  CapexItem,
+  PersonnelOverheadConfig,
+  WaccConfig,
+} from '../../types';
 import {
   InputGrid,
   type CellPaste,
@@ -7,45 +14,60 @@ import {
   type GridRow,
 } from '../InputGrid';
 import { fmt, yearsOf } from '../utils';
+import { shiftProjectStartYear } from '../../projectYears';
 import {
+  CAPEX_GROUP_OPTIONS,
+  capexGroupCode,
+  capexGroupLabel,
   changeCapexAmount,
   changeCapexPaymentMode,
   changeCapexYearValue,
   getCapexRowState,
 } from '../../capexDistribution';
+import {
+  buildCapexExportWorkbook,
+  buildCapexTemplateWorkbook,
+  CAPEX_TEMPLATE_FILENAME,
+  capexExportFilename,
+  parseCapexWorkbook,
+} from '../../capexExcel';
 import { FieldList, SectionShell, type SectionProps } from './common';
+import { CapexGroupIcon } from './CapexGroupIcon';
 
-export function ProjectSection({ project, update }: SectionProps) {
+export function ProjectSection({ project, update, customers }: SectionProps) {
   const p = project.project;
-  const years = yearsOf(project);
   const scenarios = project.scenarios ?? [];
+  const applications = project.applications ?? [];
+  const applicationCustomers = customers ?? [];
+  const firstYearOptions = Array.from(
+    { length: Math.max(2045, p.start_year) - 2020 + 1 },
+    (_, index) => 2020 + index,
+  );
 
   const updateProject = (
     field:
-      | 'name'
       | 'currency'
       | 'unit'
       | 'discount_rate_pct'
-      | 'use_wacc'
-      | 'labor_method'
-      | 'hourly_rate',
+      | 'use_wacc',
     value: string | number | boolean,
   ) => {
     update((prev) => {
-      if (field === 'name') prev.project.name = String(value);
-      else if (field === 'currency') prev.project.currency = String(value);
+      if (field === 'currency') prev.project.currency = String(value);
       else if (field === 'unit') prev.project.unit = String(value);
       else if (field === 'discount_rate_pct') {
         prev.project.discount_rate_pct = Number(value);
       } else if (field === 'use_wacc') {
         prev.project.use_wacc = Boolean(value);
-      } else if (field === 'labor_method') {
-        prev.project.labor_method = String(value) as
-          | 'headcount'
-          | 'routing';
-      } else if (field === 'hourly_rate') {
-        prev.project.hourly_rate = Number(value);
       }
+    });
+  };
+
+  const changeStartYear = (value: string) => {
+    const nextYear = Number(value);
+    if (!Number.isFinite(nextYear)) return;
+    update((prev) => {
+      shiftProjectStartYear(prev, nextYear);
     });
   };
 
@@ -119,19 +141,94 @@ export function ProjectSection({ project, update }: SectionProps) {
     },
   ];
 
+  const applicationRows: GridRow[] = applications.map((item) => ({
+    id: item.id,
+    document_type: item.document_type,
+    customer: item.customer,
+    description: item.description,
+    date: item.date,
+  }));
+
+  const applicationColumns: GridColumn[] = [
+    {
+      field: 'document_type',
+      header: 'Тип документа',
+      editable: true,
+      options: ['Номинация', 'LOI', 'Протокол'],
+      width: 170,
+    },
+    {
+      field: 'customer',
+      header: 'Заказчик',
+      editable: applicationCustomers.length > 0,
+      options: applicationCustomers,
+      width: 220,
+    },
+    {
+      field: 'description',
+      header: 'Описание',
+      editable: true,
+    },
+    {
+      field: 'date',
+      header: 'Дата',
+      editable: true,
+      width: 130,
+    },
+    { field: '__delete', header: '', width: 56, minWidth: 40 },
+  ];
+
+  const addApplicationRow = () => {
+    const id = `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      '0',
+    )}-${String(now.getDate()).padStart(2, '0')}`;
+    update((prev) => {
+      prev.applications = [
+        ...(prev.applications ?? []),
+        {
+          id,
+          document_type: 'Номинация',
+          customer: applicationCustomers[0] ?? '',
+          description: '',
+          date: today,
+        },
+      ];
+    });
+  };
+
+  const onApplicationChange = (
+    id: string,
+    field: string,
+    value: unknown,
+  ) => {
+    update((prev) => {
+      const item = (prev.applications ?? []).find((row) => row.id === id);
+      if (!item) return;
+      if (field === 'document_type') item.document_type = String(value);
+      else if (field === 'customer') item.customer = String(value);
+      else if (field === 'description') item.description = String(value);
+      else if (field === 'date') item.date = String(value);
+    });
+  };
+
+  const deleteApplicationRow = (id: string) => {
+    update((prev) => {
+      prev.applications = (prev.applications ?? []).filter(
+        (row) => row.id !== id,
+      );
+    });
+  };
+
   return (
-    <SectionShell
-      title="Проект и сценарии"
-      hint="Базовые параметры проекта и множители сценариев. Значения можно редактировать."
-    >
-      <div className="edit-form-grid">
-        <label className="edit-field">
-          <span>Название проекта</span>
-          <input
-            value={p.name}
-            onChange={(event) => updateProject('name', event.target.value)}
-          />
-        </label>
+    <>
+      <SectionShell
+        title="Проект и сценарии"
+        hint="Базовые параметры проекта и множители сценариев. Значения можно редактировать."
+      >
+      <div className="edit-form-grid project-params-grid">
         <label className="edit-field">
           <span>Валюта проекта</span>
           <select
@@ -158,12 +255,19 @@ export function ProjectSection({ project, update }: SectionProps) {
             <option value="unit">единицы (unit)</option>
           </select>
         </label>
-        <div className="edit-field edit-field-readonly">
-          <span>Горизонт</span>
-          <div>
-            {p.start_year}–{p.end_year} · {years.length} лет
-          </div>
-        </div>
+        <label className="edit-field">
+          <span>Первый год расчёта</span>
+          <select
+            value={p.start_year}
+            onChange={(event) => changeStartYear(event.target.value)}
+          >
+            {firstYearOptions.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="edit-field">
           <span>Ставка дисконтирования, %</span>
           <input
@@ -187,33 +291,11 @@ export function ProjectSection({ project, update }: SectionProps) {
             <option value="no">Нет</option>
           </select>
         </label>
-        <label className="edit-field">
-          <span>Метод труда</span>
-          <select
-            value={p.labor_method ?? 'headcount'}
-            onChange={(event) =>
-              updateProject('labor_method', event.target.value)
-            }
-          >
-            <option value="headcount">headcount — по численности</option>
-            <option value="routing">routing — по техпроцессу</option>
-          </select>
-        </label>
-        <label className="edit-field">
-          <span>Ставка часа</span>
-          <input
-            type="number"
-            step="0.01"
-            value={p.hourly_rate ?? 0}
-            onChange={(event) =>
-              updateProject('hourly_rate', event.target.value)
-            }
-          />
-        </label>
       </div>
       <p className="muted small">
-        Горизонт проекта задаётся при создании. Для его изменения потребуется
-        перестроить годовые ряды данных.
+        При изменении первого года расчёта все годовые привязки (CAPEX,
+        финансирование, запуск, терминальная стоимость) сдвигаются вместе с ним;
+        длительность расчёта сохраняется.
       </p>
 
       <h4 className="subhead">Сценарии</h4>
@@ -227,7 +309,57 @@ export function ProjectSection({ project, update }: SectionProps) {
         Множители применяются к базовым объёмам, ценам, затратам и CAPEX.
         Δ ставки — изменение ставки дисконтирования в процентных пунктах.
       </p>
-    </SectionShell>
+      </SectionShell>
+
+      <section className="input-section project-applications-section">
+        <div className="section-head">
+          <div>
+            <h3>Приложения</h3>
+            <p className="muted small">
+              Реестр документов по проекту: номинация, LOI, протокол. Дата — в
+              формате ГГГГ-ММ-ДД.
+            </p>
+          </div>
+          <div className="section-head-action">
+            <button
+              type="button"
+              className="app-add-row-btn"
+              onClick={addApplicationRow}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Добавить строку
+            </button>
+          </div>
+        </div>
+        {applicationCustomers.length === 0 && (
+          <p className="muted small">
+            В карточке проекта не выбраны заказчики — список для выбора
+            заказчика пуст.
+          </p>
+        )}
+        <InputGrid
+          rows={applicationRows}
+          columns={applicationColumns}
+          onCellChange={onApplicationChange}
+          onCellClicked={(id, field) => {
+            if (field === '__delete') deleteApplicationRow(id);
+          }}
+          autoHeight
+        />
+      </section>
+    </>
   );
 }
 
@@ -371,12 +503,13 @@ export function VolumesSection({ project, update }: SectionProps) {
     { field: 'uom', header: 'UoM', width: 70 },
   ];
 
-  const yearColumns = (prefix: string): GridColumn[] =>
+  const yearColumns = (prefix: string, percent = false): GridColumn[] =>
     years.map((year) => ({
       field: `${prefix}${year}`,
       header: String(year),
       editable: true,
       numeric: true,
+      percent,
       width: 90,
     }));
 
@@ -417,7 +550,7 @@ export function VolumesSection({ project, update }: SectionProps) {
   const probabilityColumns: GridColumn[] = [
     { field: 'customer', header: 'Заказчик', width: 140 },
     ...baseProductColumns(),
-    ...yearColumns('p'),
+    ...yearColumns('p', true),
   ];
 
   return (
@@ -648,6 +781,7 @@ export function PersonnelSection({ project, update }: SectionProps) {
       header: 'Соц. взносы, %',
       editable: true,
       numeric: true,
+      percent: true,
       width: 140,
     },
     {
@@ -655,6 +789,7 @@ export function PersonnelSection({ project, update }: SectionProps) {
       header: 'Распределение, %',
       editable: true,
       numeric: true,
+      percent: true,
       width: 150,
     },
     ...years.map((y) => ({
@@ -928,8 +1063,6 @@ export function PersonnelSection({ project, update }: SectionProps) {
   );
 }
 
-const CAPEX_GROUPS = ['equipment', 'building', 'intangibles', 'other'];
-
 const capexNumber = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 0,
 });
@@ -942,10 +1075,60 @@ function formatCapexPercent(value: number): string {
   return `${capexPercentNumber.format(Number.isFinite(value) ? value : 0)}%`;
 }
 
+function formatAttachmentSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
+  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1,
+  );
+  const value = bytes / 1024 ** index;
+  return `${index === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${
+    units[index]
+  }`;
+}
+
+function readCapexAttachment(file: File): Promise<CapexAttachment> {
+  return new Promise((resolve) => {
+    const base: CapexAttachment = {
+      id:
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      size: file.size,
+      type: file.type || 'application/octet-stream',
+      uploaded_at: new Date().toISOString(),
+    };
+    const reader = new FileReader();
+    reader.onload = () =>
+      resolve({
+        ...base,
+        data_url: typeof reader.result === 'string' ? reader.result : undefined,
+      });
+    reader.onerror = () => resolve(base);
+    reader.readAsDataURL(file);
+  });
+}
+
 export function CapexSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
-  const [selectedId, setSelectedId] = useState(project.capex[0]?.id ?? '');
-  const selectedItem = project.capex.find((c) => c.id === selectedId);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(project.capex[0] ? [project.capex[0].id] : []),
+  );
+  const [attachmentsItemId, setAttachmentsItemId] = useState<string | null>(
+    null,
+  );
+  const [isAttachmentsDragging, setIsAttachmentsDragging] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const selectedCount = selectedIds.size;
+  const attachmentsItem =
+    attachmentsItemId === null
+      ? undefined
+      : project.capex.find((c) => c.id === attachmentsItemId);
 
   const contingencyRate = project.contingency.capex_pct / 100;
   const annualDepreciation = (amount: number, life: number) =>
@@ -959,15 +1142,17 @@ export function CapexSection({ project, update }: SectionProps) {
   const rows: GridRow[] = rowStates.map(({ item, state }) => {
     const row: GridRow = {
       id: item.id,
-      __selected: item.id === selectedId ? 1 : 0,
+      __selected: selectedIds.has(item.id) ? 1 : 0,
       asset: item.asset,
-      group: item.group,
-      year: item.year,
-      commissioning_year: item.commissioning_year ?? item.year,
+      group: capexGroupLabel(item.group),
+      group_code: item.group,
+      commissioning_year: item.commissioning_year,
       amount: item.amount,
       life: item.life,
       depreciation_year: annualDepreciation(item.amount, item.life),
       payment_mode: state.mode === 'percent' ? 'Проценты' : 'Сумма',
+      payment_is_percent: state.mode === 'percent' ? 1 : 0,
+      attachments_count: (item.attachments ?? []).length,
       distributed: state.totalDistributed,
       status_kind: state.status,
       status:
@@ -980,8 +1165,6 @@ export function CapexSection({ project, update }: SectionProps) {
             : state.mode === 'percent'
               ? `Превышение ${formatCapexPercent(Math.abs(state.remainingPercent))}`
               : `Превышение ${fmt(Math.abs(state.remainingAmount))}`,
-      __duplicate: '',
-      __delete: '',
     };
     for (const year of years) {
       row[`p${year}`] = state.values[String(year)] ?? 0;
@@ -996,43 +1179,103 @@ export function CapexSection({ project, update }: SectionProps) {
       width: 48,
       minWidth: 40,
       pinned: 'left',
+      selectAll: true,
     },
     {
-      field: 'asset',
-      header: 'Актив',
-      editable: true,
-      width: 170,
+      field: 'group_icon',
+      header: '',
+      width: 40,
+      minWidth: 36,
       pinned: 'left',
+      renderCell: (_value, data) => (
+        <CapexGroupIcon group={String(data.group_code ?? 'other')} />
+      ),
     },
     {
       field: 'group',
       header: 'Группа',
       editable: true,
-      width: 115,
-      options: CAPEX_GROUPS,
+      width: 215,
+      pinned: 'left',
+      sortable: true,
+      filter: true,
+      options: CAPEX_GROUP_OPTIONS.map((item) => item.label),
     },
     {
-      field: 'year',
-      header: 'Год',
+      field: 'asset',
+      header: 'Актив',
       editable: true,
-      numeric: true,
-      width: 75,
-      groupDigits: false,
+      sortable: true,
+      filter: true,
+      width: 170,
+    },
+    {
+      field: 'attachments',
+      header: 'Вложения',
+      width: 112,
+      renderCell: (_value, data) => {
+        const count = Number(data.attachments_count) || 0;
+        return (
+          <button
+            type="button"
+            className={`capex-attach-btn${count > 0 ? ' has-files' : ''}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setAttachmentsItemId(String(data.id));
+            }}
+            title={
+              count > 0
+                ? `Вложения (${count}) — открыть список`
+                : 'Прикрепить вложения'
+            }
+            aria-label={`Вложения — ${String(data.asset ?? '')}`}
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+            {count > 0 && (
+              <span className="capex-attach-count">{count}</span>
+            )}
+          </button>
+        );
+      },
     },
     {
       field: 'commissioning_year',
       header: 'Ввод в экспл.',
       editable: true,
       numeric: true,
+      sortable: true,
+      filter: true,
       width: 100,
       groupDigits: false,
     },
-    { field: 'amount', header: 'Сумма', editable: true, numeric: true, width: 120 },
+    {
+      field: 'amount',
+      header: 'Сумма',
+      editable: true,
+      numeric: true,
+      sortable: true,
+      filter: true,
+      width: 120,
+    },
     {
       field: 'life',
       header: 'Срок, лет',
       editable: true,
       numeric: true,
+      sortable: true,
+      filter: true,
       width: 80,
       groupDigits: false,
     },
@@ -1040,6 +1283,8 @@ export function CapexSection({ project, update }: SectionProps) {
       field: 'depreciation_year',
       header: 'Амортизация/год',
       numeric: true,
+      sortable: true,
+      filter: true,
       width: 130,
     },
     {
@@ -1054,6 +1299,9 @@ export function CapexSection({ project, update }: SectionProps) {
       header: String(year),
       editable: true,
       numeric: true,
+      sortable: true,
+      filter: true,
+      percent: (data: GridRow) => data.payment_is_percent === 1,
       width: 95,
     })),
     {
@@ -1065,16 +1313,31 @@ export function CapexSection({ project, update }: SectionProps) {
     {
       field: 'status',
       header: 'Проверка',
-      width: 170,
-      cellClass: (_value, data) => {
-        const kind = data?.status_kind;
-        if (kind === 'valid') return 'capex-status-ok';
-        if (kind === 'exceeded') return 'capex-status-error';
-        return 'capex-status-warn';
-      },
+      width: 112,
+      cellClass: 'capex-status-cell',
+      renderCell: (_value, data) =>
+        data.status_kind === 'valid' ? (
+          <span
+            className="capex-status-check"
+            title="Распределение корректно"
+            aria-label="Распределение корректно"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7" />
+            </svg>
+          </span>
+        ) : null,
     },
-    { field: '__duplicate', header: '', width: 55, minWidth: 40 },
-    { field: '__delete', header: '', width: 55, minWidth: 40 },
   ];
 
   const onChange = (id: string, field: string, value: unknown) => {
@@ -1084,8 +1347,7 @@ export function CapexSection({ project, update }: SectionProps) {
       const item = p.capex[index];
       const projectYears = yearsOf(p);
       if (field === 'asset') item.asset = String(value);
-      else if (field === 'group') item.group = String(value);
-      else if (field === 'year') item.year = Number(value);
+      else if (field === 'group') item.group = capexGroupCode(String(value));
       else if (field === 'commissioning_year') {
         item.commissioning_year = Number(value);
       } else if (field === 'amount') {
@@ -1120,50 +1382,207 @@ export function CapexSection({ project, update }: SectionProps) {
 
   const addItem = () => {
     const id = nextId();
-    const year = project.project.start_year;
+    const commissioningYear = project.project.start_year;
     update((p) => {
       p.capex.push({
         id,
         asset: `Новый актив ${p.capex.length + 1}`,
         group: 'equipment',
-        year,
         amount: 0,
         life: 10,
-        commissioning_year: year,
+        commissioning_year: commissioningYear,
         payment_mode: 'percent',
       });
     });
-    setSelectedId(id);
+    setSelectedIds(new Set([id]));
   };
 
-  const duplicateItem = (id: string) => {
-    const source = project.capex.find((c) => c.id === id);
-    if (!source) return;
-
-    const newId = nextId();
-    update((p) => {
-      p.capex.push({
-        ...structuredClone(source),
-        id: newId,
-        asset: `${source.asset} (копия)`,
+  const duplicateSelected = () => {
+    if (selectedIds.size === 0) return;
+    const existingIds = new Set(project.capex.map((c) => c.id));
+    let maxNumber = project.capex.reduce((max, c) => {
+      const match = /^A(\d+)$/.exec(c.id);
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, project.capex.length);
+    const newIds: string[] = [];
+    const additions = project.capex
+      .filter((item) => selectedIds.has(item.id))
+      .map((source) => {
+        let newId = '';
+        do {
+          maxNumber += 1;
+          newId = `A${maxNumber}`;
+        } while (existingIds.has(newId));
+        existingIds.add(newId);
+        newIds.push(newId);
+        return {
+          ...structuredClone(source),
+          id: newId,
+          asset: `${source.asset} (копия)`,
+        };
       });
+    if (additions.length === 0) return;
+    update((p) => {
+      p.capex.push(...structuredClone(additions));
     });
-    setSelectedId(newId);
+    setSelectedIds(new Set(newIds));
   };
 
-  const deleteItem = (id: string) => {
-    if (!project.capex.some((c) => c.id === id)) return;
-
+  const deleteSelected = () => {
+    if (selectedIds.size === 0) return;
+    const idsToDelete = new Set(selectedIds);
     update((p) => {
-      p.capex = p.capex.filter((c) => c.id !== id);
+      p.capex = p.capex.filter((c) => !idsToDelete.has(c.id));
     });
-    setSelectedId('');
+    if (attachmentsItemId !== null && idsToDelete.has(attachmentsItemId)) {
+      setAttachmentsItemId(null);
+    }
+    setSelectedIds(new Set());
   };
 
   const onClick = (id: string, field: string) => {
-    if (field === '__select') setSelectedId(id);
-    else if (field === '__duplicate') duplicateItem(id);
-    else if (field === '__delete') deleteItem(id);
+    if (field === '__select') {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    }
+  };
+
+  const selectionWord =
+    selectedCount === 0
+      ? 'выбранные'
+      : selectedCount === 1
+        ? 'выбранный'
+        : `выбранные (${selectedCount})`;
+
+  const exportCapexToExcel = () => {
+    const workbook = buildCapexExportWorkbook(project.capex, years);
+    XLSX.writeFile(workbook, capexExportFilename(project.project.name));
+  };
+
+  const downloadCapexTemplate = () => {
+    const workbook = buildCapexTemplateWorkbook(years);
+    XLSX.writeFile(workbook, CAPEX_TEMPLATE_FILENAME);
+  };
+
+  const closeImportModal = () => {
+    setImportModalOpen(false);
+    setImportErrors([]);
+    if (importFileRef.current) importFileRef.current.value = '';
+  };
+
+  const onImportFileSelected = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImportErrors([]);
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = parseCapexWorkbook(buffer, years);
+      if (parsed.errors.length > 0) {
+        setImportErrors(parsed.errors);
+        return;
+      }
+      const newIds: string[] = [];
+      update((p) => {
+        const existing = importMode === 'append' ? p.capex : [];
+        const existingIds = new Set(existing.map((item) => item.id));
+        let maxNumber = existing.reduce((max, item) => {
+          const match = /^A(\d+)$/.exec(item.id);
+          return match ? Math.max(max, Number(match[1])) : max;
+        }, existing.length);
+        const imported: CapexItem[] = parsed.rows.map((row) => {
+          let id = '';
+          do {
+            maxNumber += 1;
+            id = `A${maxNumber}`;
+          } while (existingIds.has(id));
+          existingIds.add(id);
+          newIds.push(id);
+          return { id, ...row };
+        });
+        p.capex =
+          importMode === 'append' ? [...p.capex, ...imported] : imported;
+      });
+      setSelectedIds(new Set(newIds));
+      closeImportModal();
+    } catch (error) {
+      setImportErrors([
+        error instanceof Error
+          ? error.message
+          : 'Не удалось импортировать файл Excel.',
+      ]);
+    }
+  };
+
+  const addAttachments = async (files: File[]) => {
+    if (files.length === 0 || attachmentsItemId === null) return;
+    const uploaded = await Promise.all(
+      files.map((file) => readCapexAttachment(file)),
+    );
+    const targetId = attachmentsItemId;
+    update((p) => {
+      const item = p.capex.find((c) => c.id === targetId);
+      if (!item) return;
+      item.attachments = [...(item.attachments ?? []), ...uploaded];
+    });
+  };
+
+  const onAttachmentsSelected = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    await addAttachments(files);
+  };
+
+  const hasDraggedFiles = (event: DragEvent<HTMLElement>) =>
+    Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+  const onModalDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsAttachmentsDragging(true);
+  };
+
+  const onModalDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    if (!isAttachmentsDragging) setIsAttachmentsDragging(true);
+  };
+
+  const onModalDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) return;
+    const nextTarget = event.relatedTarget as Node | null;
+    if (nextTarget && event.currentTarget.contains(nextTarget)) return;
+    setIsAttachmentsDragging(false);
+  };
+
+  const onModalDrop = async (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsAttachmentsDragging(false);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    await addAttachments(files);
+  };
+
+  const removeAttachment = (itemId: string, attachmentId: string) => {
+    update((p) => {
+      const item = p.capex.find((c) => c.id === itemId);
+      if (!item) return;
+      item.attachments = (item.attachments ?? []).filter(
+        (attachment) => attachment.id !== attachmentId,
+      );
+    });
   };
 
   const totalCapex = project.capex.reduce((sum, c) => sum + c.amount, 0);
@@ -1178,31 +1597,185 @@ export function CapexSection({ project, update }: SectionProps) {
   const invalidRows = rowStates.filter(({ state }) => state.status !== 'valid');
   const hasExceeded = rowStates.some(({ state }) => state.status === 'exceeded');
 
+  const totalByYear = years.map((year) =>
+    rowStates.reduce(
+      (sum, { state }) => sum + (state.payments[String(year)] ?? 0),
+      0,
+    ),
+  );
+  const summaryRow: GridRow = {
+    id: '',
+    __summary: 1,
+    __selected: 0,
+    group: 'Итого',
+    group_code: '',
+    asset: '',
+    attachments_count: '',
+    commissioning_year: '',
+    amount: totalCapex,
+    life: '',
+    depreciation_year: totalDepreciation,
+    payment_mode: '',
+    payment_is_percent: 0,
+    distributed: totalDistributed,
+    status: '',
+  };
+  years.forEach((year, index) => {
+    summaryRow[`p${year}`] = totalByYear[index] ?? 0;
+  });
+
   return (
     <SectionShell
       title="CAPEX и амортизация"
-      hint="Сумма, срок службы, ввод в эксплуатацию и распределение платежей по годам. Contingency капитализируется; амортизация считается автоматически."
-    >
-      <div className="toolbar">
-        <button onClick={addItem}>Добавить актив</button>
+      action={
+        <div className="toolbar capex-toolbar">
         <button
-          onClick={() => duplicateItem(selectedId)}
-          disabled={!selectedItem}
+          type="button"
+          className="icon-tool-btn"
+          onClick={addItem}
+          title="Добавить актив"
+          aria-label="Добавить актив"
         >
-          Дублировать выбранный
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
         </button>
-        <button onClick={() => deleteItem(selectedId)} disabled={!selectedItem}>
-          Удалить выбранный
+        <button
+          type="button"
+          className="icon-tool-btn"
+          onClick={duplicateSelected}
+          disabled={selectedCount === 0}
+          title={`Дублировать ${selectionWord}`}
+          aria-label={`Дублировать ${selectionWord}`}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="9" y="9" width="13" height="13" rx="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
         </button>
+        <button
+          type="button"
+          className="icon-tool-btn icon-tool-btn-danger"
+          onClick={deleteSelected}
+          disabled={selectedCount === 0}
+          title={`Удалить ${selectionWord}`}
+          aria-label={`Удалить ${selectionWord}`}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          </svg>
+        </button>
+        <span className="capex-toolbar-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="icon-tool-btn"
+          onClick={() => {
+            setImportErrors([]);
+            setImportModalOpen(true);
+          }}
+          title="Импорт из Excel"
+          aria-label="Импорт из Excel"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12" />
+            <path d="M7 10l5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="icon-tool-btn"
+          onClick={exportCapexToExcel}
+          title="Экспорт в Excel"
+          aria-label="Экспорт в Excel"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 15V3" />
+            <path d="M7 8l5-5 5 5" />
+            <path d="M5 21h14" />
+          </svg>
+        </button>
+        </div>
+      }
+    >
+      <div className="capex-grid-scope">
+        <InputGrid
+          rows={rows}
+          columns={columns}
+          onCellChange={onChange}
+          onCellClicked={onClick}
+          onSelectAllChange={(selectAll) => {
+            setSelectedIds(
+              selectAll
+                ? new Set(project.capex.map((item) => item.id))
+                : new Set(),
+            );
+          }}
+          pinnedBottomRowData={rowStates.length > 0 ? [summaryRow] : []}
+          height={544}
+          headerHeight={42}
+        />
       </div>
 
-      <InputGrid
-        rows={rows}
-        columns={columns}
-        onCellChange={onChange}
-        onCellClicked={onClick}
-        height={340}
-      />
+      <p className="capex-policy-note">
+        Политика амортизации: метод — {project.depreciation.method} ·
+        конвенция — {project.depreciation.convention} · Contingency CAPEX —{' '}
+        {fmt(project.contingency.capex_pct)}%
+      </p>
 
       <div
         className={`capex-validation${
@@ -1249,21 +1822,258 @@ export function CapexSection({ project, update }: SectionProps) {
         </p>
       </div>
 
-      <p className="muted small">
-        Итого CAPEX (база): {capexNumber.format(totalCapex)} · амортизация в
-        год: {capexNumber.format(totalDepreciation)}. Амортизация/год =
-        сумма × (1 + contingency) / срок; начинается с года ввода в
-        эксплуатацию.
-      </p>
+      {attachmentsItem && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setAttachmentsItemId(null);
+            }
+          }}
+        >
+          <div
+            className={`capex-attachments-modal${
+              isAttachmentsDragging ? ' is-dragover' : ''
+            }`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Вложения актива"
+            onDragEnter={onModalDragEnter}
+            onDragOver={onModalDragOver}
+            onDragLeave={onModalDragLeave}
+            onDrop={onModalDrop}
+          >
+            {isAttachmentsDragging && (
+              <div className="capex-attachments-dropzone" aria-hidden="true">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 16V4" />
+                  <path d="M7 9l5-5 5 5" />
+                  <path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3" />
+                </svg>
+                <span>Отпустите файлы, чтобы прикрепить их к активу</span>
+              </div>
+            )}
+            <div className="capex-attachments-head">
+              <div>
+                <div className="eyebrow">Вложения CAPEX</div>
+                <h3>{attachmentsItem.asset || attachmentsItem.id}</h3>
+              </div>
+              <button
+                type="button"
+                className="capex-attachments-close"
+                onClick={() => setAttachmentsItemId(null)}
+                aria-label="Закрыть"
+              >
+                ×
+              </button>
+            </div>
+            <div className="capex-attachments-body">
+              <label className="capex-attachments-add">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Добавить вложения
+                <input
+                  type="file"
+                  multiple
+                  onChange={onAttachmentsSelected}
+                />
+              </label>
 
-      <h4 className="subhead">Политика амортизации</h4>
-      <FieldList
-        items={[
-          { label: 'Метод', value: project.depreciation.method },
-          { label: 'Конвенция', value: project.depreciation.convention },
-          { label: 'Contingency CAPEX', value: `${fmt(project.contingency.capex_pct)}%` },
-        ]}
-      />
+              {(attachmentsItem.attachments ?? []).length > 0 ? (
+                <ul className="document-list capex-attachments-list">
+                  {(attachmentsItem.attachments ?? []).map((attachment) => (
+                    <li key={attachment.id}>
+                      {attachment.data_url ? (
+                        <a
+                          href={attachment.data_url}
+                          download={attachment.name}
+                          className="capex-attachment-name"
+                        >
+                          {attachment.name}
+                        </a>
+                      ) : (
+                        <span className="capex-attachment-name">
+                          {attachment.name}
+                        </span>
+                      )}
+                      <span className="doc-size">
+                        {formatAttachmentSize(attachment.size)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          removeAttachment(attachmentsItem.id, attachment.id)
+                        }
+                      >
+                        Удалить
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted small capex-attachments-empty">
+                  Вложений пока нет. Перетащите файлы сюда или нажмите
+                  «Добавить вложения», чтобы прикрепить их к активу.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {importModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeImportModal();
+          }}
+        >
+          <div
+            className="capex-attachments-modal capex-import-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Импорт CAPEX из Excel"
+          >
+            <div className="capex-attachments-head">
+              <div>
+                <div className="eyebrow">Импорт CAPEX</div>
+                <h3>Импорт из Excel</h3>
+              </div>
+              <button
+                type="button"
+                className="capex-attachments-close"
+                onClick={closeImportModal}
+                aria-label="Закрыть"
+              >
+                ×
+              </button>
+            </div>
+            <div className="capex-import-body">
+              <p className="capex-import-text">
+                Скачайте шаблон, заполните лист CAPEX и загрузите файл Excel.
+                Годовые колонки шаблона соответствуют годам проекта:{' '}
+                {years[0]}–{years[years.length - 1]}.
+              </p>
+              <div className="capex-import-template">
+                <button
+                  type="button"
+                  className="capex-import-template-btn"
+                  onClick={downloadCapexTemplate}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3v12" />
+                    <path d="M7 10l5 5 5-5" />
+                    <path d="M5 21h14" />
+                  </svg>
+                  Скачать шаблон Excel
+                </button>
+                <span className="capex-import-template-note">
+                  Шаблон содержит листы «CAPEX», «Пример» и «Подсказка».
+                </span>
+              </div>
+
+              <fieldset className="capex-import-modes">
+                <legend>Режим импорта</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="capex-import-mode"
+                    checked={importMode === 'replace'}
+                    onChange={() => setImportMode('replace')}
+                  />
+                  <span>Заменить текущую таблицу CAPEX</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="capex-import-mode"
+                    checked={importMode === 'append'}
+                    onChange={() => setImportMode('append')}
+                  />
+                  <span>Добавить строки к текущим активам</span>
+                </label>
+              </fieldset>
+
+              {importErrors.length > 0 && (
+                <div className="capex-import-errors" role="alert">
+                  <strong>Импорт не выполнен:</strong>
+                  <ul>
+                    {importErrors.slice(0, 12).map((error, index) => (
+                      <li key={`${index}-${error}`}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="capex-import-actions">
+                <label className="capex-import-upload">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 15V3" />
+                    <path d="M7 8l5-5 5 5" />
+                    <path d="M5 21h14" />
+                  </svg>
+                  Выбрать файл Excel
+                  <input
+                    ref={importFileRef}
+                    type="file"
+                    accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    onChange={onImportFileSelected}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="capex-import-cancel"
+                  onClick={closeImportModal}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </SectionShell>
   );
 }

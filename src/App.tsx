@@ -13,6 +13,7 @@ import {
 import { projectStorage } from './storage';
 import { InputsPanel } from './ui/InputsPanel';
 import { MasterDataPanel } from './ui/MasterDataPanel';
+import { MethodologyPanel } from './ui/MethodologyPanel';
 import { PortfolioPanel } from './ui/PortfolioPanel';
 import { ProjectManager } from './ui/ProjectManager';
 import { ProjectSidebar } from './ui/ProjectSidebar';
@@ -85,7 +86,7 @@ function Workspace({
   >('home');
   const [financeSection, setFinanceSection] = useState<FinanceSection>('home');
   const [financeTab, setFinanceTab] = useState<
-    'reports' | 'inputs' | 'master' | 'technical'
+    'reports' | 'inputs' | 'master' | 'methodology' | 'technical'
   >('reports');
   const [scenarioId, setScenarioId] = useState(
     activeProject.scenarioId ?? 'base',
@@ -394,13 +395,6 @@ function Workspace({
           title="На главную"
         >
           <img className="brand-logo" src={logoRa} alt="" aria-hidden="true" />
-          <span className="brand-text">
-            <strong className="brand-title">
-              <span className="brand-title-gray">ТОЧНЫЕ</span>{' '}
-              <span className="brand-title-red">АВТОКОМПОНЕНТЫ</span>
-            </strong>
-            <small>Экосистема</small>
-          </span>
         </button>
 
         <nav className="topnav" aria-label="Инструменты">
@@ -449,22 +443,29 @@ function Workspace({
       </header>
 
       {tool === 'finance' && financeSection === 'investment' && (
-        <>
-          <div className="finance-section-bar">
-            <button
-              type="button"
-              className="finance-section-back"
-              onClick={() => setFinanceSection('home')}
+        <div className="finance-invest-top">
+          <button
+            type="button"
+            className="finance-section-back finance-section-back-icon"
+            onClick={() => setFinanceSection('home')}
+            title="Назад в Финансовый модуль"
+            aria-label="Назад в Финансовый модуль"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              ← Финансовый модуль
-            </button>
-            <span className="finance-section-divider" aria-hidden="true">
-              /
-            </span>
-            <span className="finance-section-current">
-              Расчет инвестиционных проектов
-            </span>
-          </div>
+              <path d="M19 12H5" />
+              <path d="M12 19l-7-7 7-7" />
+            </svg>
+          </button>
           <nav
             className="finance-subnav"
             aria-label="Разделы расчета инвестиционных проектов"
@@ -487,6 +488,12 @@ function Workspace({
                 onClick={() => setFinanceTab('master')}
               >
                 Мастер-данные
+              </button>
+              <button
+                className={financeTab === 'methodology' ? 'active' : ''}
+                onClick={() => setFinanceTab('methodology')}
+              >
+                Методика расчётов
               </button>
               <button
                 className={financeTab === 'technical' ? 'active' : ''}
@@ -520,7 +527,7 @@ function Workspace({
               </button>
             </div>
           </nav>
-        </>
+        </div>
       )}
 
       {saveError && (
@@ -621,6 +628,7 @@ function Workspace({
                 project={project}
                 update={update}
                 result={result}
+                customers={activeProject.portfolio.customers}
               />
             ) : financeTab === 'master' ? (
               <MasterDataPanel
@@ -628,6 +636,8 @@ function Workspace({
                 update={update}
                 result={result}
               />
+            ) : financeTab === 'methodology' ? (
+              <MethodologyPanel />
             ) : (
               <TechnicalPanel />
             )}

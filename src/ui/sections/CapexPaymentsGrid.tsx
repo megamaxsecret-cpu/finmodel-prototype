@@ -1,4 +1,5 @@
 import type { CapexItem, SampleProject } from '../../types';
+import { capexGroupLabel } from '../../capexDistribution';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { yearsOf } from '../utils';
 
@@ -23,7 +24,7 @@ export function CapexPaymentsGrid({
     const row: GridRow = {
       id: c.id,
       asset: c.asset,
-      group: c.group,
+      group: capexGroupLabel(c.group),
       amount: c.amount,
       payments_total: years.reduce(
         (sum, year) => sum + (c.payments?.[String(year)] ?? 0),

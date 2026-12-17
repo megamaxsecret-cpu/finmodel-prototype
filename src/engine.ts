@@ -828,7 +828,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
         if (payment !== 0) capex[i] += payment * capexMul;
       }
     } else {
-      const i = iy(c.year);
+      const i = iy(c.commissioning_year);
       if (i >= 0 && i < n) capex[i] += c.amount * capexMul;
     }
   }
@@ -841,7 +841,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
   const productionGroups = new Set(['equipment', 'building']);
 
   for (const c of depreciableCapex) {
-    const startDep = c.commissioning_year ?? c.year;
+    const startDep = c.commissioning_year;
     const cost = c.amount * capexMul * (1 + contingencyRate);
     const annual = cost / c.life;
     const target = productionGroups.has(c.group)
@@ -871,7 +871,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     let assetsNbv = 0;
     for (const c of depreciableCapex) {
       const cost = c.amount * capexMul * (1 + contingencyRate);
-      const startDep = c.commissioning_year ?? c.year;
+      const startDep = c.commissioning_year;
       if (years[i] < startDep) continue;
       const annual = cost / c.life;
       const depThrough = Math.min(Math.max(0, years[i] - startDep + 1), c.life) * annual;
@@ -886,7 +886,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       if (paidThrough > 0) {
         assetsNbv += paidThrough * costRate;
       } else {
-        const startDep = c.commissioning_year ?? c.year;
+        const startDep = c.commissioning_year;
         if (years[i] >= startDep) assetsNbv += c.amount * costRate;
       }
     }
@@ -904,7 +904,7 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
       for (const c of depreciableCapex) {
         if (c.group === 'intangibles') continue;
         const cost = c.amount * capexMul * (1 + contingencyRate);
-        const startDep = c.commissioning_year ?? c.year;
+        const startDep = c.commissioning_year;
         if (yearValue < startDep) continue;
         const annual = cost / c.life;
         const depBefore = Math.min(Math.max(0, yearValue - startDep), c.life) * annual;

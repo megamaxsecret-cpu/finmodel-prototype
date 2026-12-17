@@ -13,6 +13,27 @@ function hasScheduleMap(map: Record<string, number> | undefined): boolean {
   return Boolean(map && Object.keys(map).length > 0);
 }
 
+export const CAPEX_GROUP_OPTIONS = [
+  { value: 'equipment', label: 'Оборудование' },
+  { value: 'building', label: 'Здания и сооружения' },
+  { value: 'intangibles', label: 'Нематериальные активы' },
+  { value: 'other', label: 'Прочее' },
+] as const;
+
+export function capexGroupLabel(value: string): string {
+  const found = CAPEX_GROUP_OPTIONS.find((item) => item.value === value);
+  if (found) return found.label;
+  if (value === 'tooling') return 'Оснастка';
+  return value;
+}
+
+export function capexGroupCode(label: string): string {
+  const found = CAPEX_GROUP_OPTIONS.find((item) => item.label === label);
+  if (found) return found.value;
+  if (label === 'Оснастка') return 'tooling';
+  return label;
+}
+
 export function capexPaymentMode(item: CapexItem): CapexPaymentMode {
   if (item.payment_mode === 'percent' || item.payment_mode === 'amount') {
     return item.payment_mode;
@@ -24,6 +45,36 @@ export function capexPaymentMode(item: CapexItem): CapexPaymentMode {
 
 export function hasExplicitCapexSchedule(item: CapexItem): boolean {
   return hasScheduleMap(item.payments) || hasScheduleMap(item.payment_percents);
+}
+
+/**
+ * Совместимость со старыми данными: если у актива ещё нет явного графика
+ * платежей, переносит сумму в год из устаревшего поля year (если оно было)
+ * или в год ввода в эксплуатацию. Используется при загрузке/миграции данных.
+ */
+export function ensureCapexPayments<
+  T extends CapexItem & { year?: number },
+>(item: T, fallbackYear: number): CapexItem {
+  const legacyYear =
+    item.year !== undefined && Number.isFinite(Number(item.year))
+      ? Number(item.year)
+      : undefined;
+  if (
+    item.commissioning_year === undefined ||
+    item.commissioning_year === null ||
+    !Number.isFinite(Number(item.commissioning_year))
+  ) {
+    item.commissioning_year = legacyYear ?? fallbackYear;
+  }
+  const hasPayments = hasScheduleMap(item.payments);
+  const hasPercents = hasScheduleMap(item.payment_percents);
+  if (!hasPayments && !hasPercents && Number(item.amount) > 0) {
+    item.payments = {
+      [String(legacyYear ?? item.commissioning_year)]: Number(item.amount),
+    };
+  }
+  delete item.year;
+  return item;
 }
 
 export interface CapexRowState {
@@ -49,7 +100,12 @@ export function getCapexRowState(
   const mode = capexPaymentMode(item);
   const explicit = hasExplicitCapexSchedule(item);
   const amount = Math.max(0, Number(item.amount) || 0);
-  const assetYear = String(item.year);
+  const commissioningYear = Number(item.commissioning_year);
+  const defaultYear = years.includes(commissioningYear)
+    ? String(commissioningYear)
+    : years[0] !== undefined
+      ? String(years[0])
+      : '';
   const values: Record<string, number> = {};
   const payments: Record<string, number> = {};
   const percents: Record<string, number> = {};
@@ -58,12 +114,12 @@ export function getCapexRowState(
     const key = String(year);
     if (!explicit) {
       if (mode === 'percent') {
-        const pct = key === assetYear ? 100 : 0;
+        const pct = key === defaultYear ? 100 : 0;
         values[key] = pct;
         percents[key] = pct;
         payments[key] = roundTo((amount * pct) / 100);
       } else {
-        const paid = key === assetYear ? amount : 0;
+        const paid = key === defaultYear ? amount : 0;
         values[key] = paid;
         payments[key] = paid;
         percents[key] = amount > 0 ? (paid / amount) * 100 : 0;
@@ -185,14 +241,17 @@ export function changeCapexYearValue(
   }
 
   if (!state.explicit) {
-    const assetYear = String(item.year);
+    const commissioningYear = Number(item.commissioning_year);
+    const defaultYear = years.includes(commissioningYear)
+      ? String(commissioningYear)
+      : String(years[0] ?? '');
     const next = clamp(input, 0, target);
-    if (key === assetYear) {
+    if (key === defaultYear) {
       values[key] = next;
     } else {
       values[key] = next;
-      if (Object.prototype.hasOwnProperty.call(values, assetYear)) {
-        values[assetYear] = Math.max(0, target - next);
+      if (Object.prototype.hasOwnProperty.call(values, defaultYear)) {
+        values[defaultYear] = Math.max(0, target - next);
       }
     }
   } else {

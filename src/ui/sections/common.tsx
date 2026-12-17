@@ -6,6 +6,7 @@ export interface SectionProps {
   project: SampleProject;
   update: (fn: (p: SampleProject) => void) => void;
   result?: EngineResult;
+  customers?: string[];
 }
 
 export function SectionShell({

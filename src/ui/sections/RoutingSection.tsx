@@ -157,6 +157,7 @@ export function RoutingSection({ project, update }: SectionProps) {
       header: 'OEE, %',
       editable: true,
       numeric: true,
+      percent: true,
       width: 90,
     },
     {

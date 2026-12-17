@@ -49,7 +49,7 @@ export function FinanceStartPage({
             Flow, баланс, мастер-данные и техническая информация
           </span>
           <span className="finance-home-card-sections">
-            Отчёты · Ввод данных · Мастер-данные · Техническая
+            Отчёты · Ввод данных · Мастер-данные · Методика расчётов · Техническая
           </span>
           <span className="start-module-arrow">Открыть →</span>
         </button>

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Gantt, type GanttStatic } from 'dhtmlx-gantt';
 import 'dhtmlx-gantt/codebase/dhtmlxgantt.css';
 import type {
+  GanttBaseline,
   GanttData,
   GanttLink,
   GanttMeetingStatus,
@@ -9,6 +10,14 @@ import type {
   GanttTask,
   GanttTaskType,
 } from '../types';
+import {
+  attachBaselineFields,
+  computeBaselineSummaries,
+  createGanttBaseline,
+  formatBaselineIsoDate,
+  formatBaselineSavedAt,
+  type BaselineSummary,
+} from '../ganttBaseline';
 import type { CriticalPathResult } from '../ganttCriticalPath';
 import {
   computeAutoShift,
@@ -163,6 +172,71 @@ function minColumnWidthFor(mode: ScaleMode): number {
 
 const ZOOM_LEVELS = [0.75, 0.9, 1, 1.2, 1.45, 1.75, 2.1];
 const DEFAULT_ZOOM_INDEX = 2;
+const GANTT_HIDDEN_COLUMNS_KEY = 'finmodel-gantt-hidden-columns-v1';
+
+interface GanttColumnCatalogItem {
+  name: string;
+  label: string;
+  locked?: boolean;
+}
+
+function availableGanttColumns(
+  mode: GanttViewMode,
+  showBaseline: boolean,
+): GanttColumnCatalogItem[] {
+  const items: GanttColumnCatalogItem[] = [
+    { name: 'text', label: 'Задача', locked: true },
+    { name: 'start_date', label: 'Начало' },
+    { name: 'end_date', label: 'Окончание' },
+    { name: 'owner', label: 'Ответственный' },
+    { name: 'progress', label: 'Готово' },
+  ];
+  if (mode !== 'detail') {
+    items.push({ name: 'meeting_status', label: 'Статус' });
+  }
+  if (showBaseline) {
+    items.push(
+      { name: 'baseline_start', label: 'База: начало' },
+      { name: 'baseline_end', label: 'База: окончание' },
+      { name: 'baseline_delta', label: 'Δ, дн.' },
+    );
+  }
+  return items;
+}
+
+function readHiddenColumns(): Set<string> {
+  try {
+    if (typeof localStorage === 'undefined') return new Set();
+    const raw = localStorage.getItem(GANTT_HIDDEN_COLUMNS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter(
+        (value): value is string =>
+          typeof value === 'string' && value !== '' && value !== 'text',
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function persistHiddenColumns(hidden: Set<string>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (hidden.size === 0) {
+      localStorage.removeItem(GANTT_HIDDEN_COLUMNS_KEY);
+    } else {
+      localStorage.setItem(
+        GANTT_HIDDEN_COLUMNS_KEY,
+        JSON.stringify([...hidden]),
+      );
+    }
+  } catch {
+    // Preferences can be unavailable in private mode.
+  }
+}
 
 function columnWidthFor(mode: ScaleMode, zoomIndex: number): number {
   const factor = ZOOM_LEVELS[zoomIndex] ?? 1;
@@ -230,7 +304,11 @@ function setsEqual(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
-function buildColumns(mode: GanttViewMode) {
+function buildColumns(
+  mode: GanttViewMode,
+  showBaseline: boolean,
+  hiddenColumns: Set<string>,
+) {
   const columns: Array<Record<string, unknown>> = [
     { name: 'text', label: 'Задача', tree: true, width: 225, resize: true },
     {
@@ -274,15 +352,89 @@ function buildColumns(mode: GanttViewMode) {
         formatMeetingStatus(task.meeting_status),
     });
   }
-  return columns;
+  if (showBaseline) {
+    columns.push(
+      {
+        name: 'baseline_start',
+        label: 'База: начало',
+        align: 'center',
+        width: 82,
+        template: (task: Record<string, unknown>) => {
+          const value = task.baseline_start;
+          if (!value) return '<span class="gantt-baseline-na">—</span>';
+          return `<span class="gantt-baseline-date" title="Базовый план: начало">${formatBaselineIsoDate(
+            String(value),
+          )}</span>`;
+        },
+      },
+      {
+        name: 'baseline_end',
+        label: 'База: окончание',
+        align: 'center',
+        width: 86,
+        template: (task: Record<string, unknown>) => {
+          const value = task.baseline_end;
+          if (!value) return '<span class="gantt-baseline-na">—</span>';
+          return `<span class="gantt-baseline-date" title="Базовый план: окончание">${formatBaselineIsoDate(
+            String(value),
+          )}</span>`;
+        },
+      },
+      {
+        name: 'baseline_delta',
+        label: 'Δ, дн.',
+        align: 'center',
+        width: 58,
+        template: (task: Record<string, unknown>) => {
+          const raw = task.baseline_delta;
+          if (
+            raw === null ||
+            raw === undefined ||
+            raw === '' ||
+            !Number.isFinite(Number(raw))
+          ) {
+            return '<span class="gantt-baseline-delta na">—</span>';
+          }
+          const delta = Number(raw);
+          const kind = delta > 0 ? 'late' : delta < 0 ? 'early' : 'zero';
+          const label =
+            delta > 0
+              ? `+${delta}`
+              : delta < 0
+                ? `−${Math.abs(delta)}`
+                : '0';
+          const title =
+            delta > 0
+              ? `Отставание от базового плана: +${delta} дн.`
+              : delta < 0
+                ? `Опережение базового плана: ${Math.abs(delta)} дн.`
+                : 'Отклонение отсутствует: 0 дн.';
+          return `<span class="gantt-baseline-delta ${kind}" title="${title}">${label}</span>`;
+        },
+      },
+    );
+  }
+  const visibleColumns = columns.filter((column) => {
+    const name = String(column.name ?? '');
+    return name === 'text' || !hiddenColumns.has(name);
+  });
+  return visibleColumns;
 }
 
-function applyChartViewConfig(chart: GanttStatic, mode: GanttViewMode): void {
+function applyChartViewConfig(
+  chart: GanttStatic,
+  mode: GanttViewMode,
+  showBaseline: boolean,
+  hiddenColumns: Set<string> = new Set(),
+): void {
   const editable = mode === 'detail';
-  chart.config.columns = buildColumns(
-    mode,
-  ) as unknown as GanttStatic['config']['columns'];
-  chart.config.grid_width = editable ? 560 : 660;
+  const columns = buildColumns(mode, showBaseline, hiddenColumns);
+  chart.config.columns = columns as unknown as GanttStatic['config']['columns'];
+  const totalWidth = columns.reduce(
+    (sum, column) => sum + (Number(column.width) || 0),
+    0,
+  );
+  chart.config.grid_width = Math.max(160, totalWidth);
   chart.config.drag_move = editable;
   chart.config.drag_resize = editable;
   chart.config.drag_progress = editable;
@@ -405,6 +557,8 @@ function configureChart(
   criticalPathRef: { current: CriticalPathResult | null },
   overdueActiveRef: { current: boolean },
   overdueIdsRef: { current: Set<string> },
+  showBaseline: boolean,
+  hiddenColumns: Set<string>,
 ): void {
   chart.config.date_format = '%d.%m.%Y';
   chart.config.xml_date = '%d.%m.%Y';
@@ -487,7 +641,7 @@ function configureChart(
     date: Date,
   ) => formatDate(date);
 
-  applyChartViewConfig(chart, 'detail');
+  applyChartViewConfig(chart, 'detail', showBaseline, hiddenColumns);
 
   chart.config.lightbox.sections =
     buildTaskSections() as unknown as GanttStatic['config']['lightbox']['sections'];
@@ -611,6 +765,16 @@ function parseChartData(chart: GanttStatic, data: GanttData): void {
     }
     if (task.meeting_status) item.meeting_status = task.meeting_status;
     if (task.status_note) item.status_note = task.status_note;
+    const derived = task as GanttTask & {
+      baseline_start?: string | null;
+      baseline_end?: string | null;
+      baseline_delta?: number | null;
+      baseline_duration?: number | null;
+    };
+    item.baseline_start = derived.baseline_start ?? null;
+    item.baseline_end = derived.baseline_end ?? null;
+    item.baseline_delta = derived.baseline_delta ?? null;
+    item.baseline_duration = derived.baseline_duration ?? null;
     return item;
   });
   const links = data.links.map((link) => ({
@@ -689,6 +853,13 @@ interface ViewStats {
   overdueLeafCount: number;
 }
 
+function withBaseline(
+  data: GanttData,
+  baseline: GanttBaseline | undefined,
+): GanttData {
+  return baseline ? { ...data, baseline } : data;
+}
+
 function computeViewStats(source: GanttData): ViewStats {
   const top = buildGanttView(source, 1);
   const mid = buildGanttView(source, 2);
@@ -724,6 +895,22 @@ export function GanttSchedule({
   const initialSource: GanttData = ganttData ?? { tasks: [], links: [] };
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<GanttStatic | null>(null);
+  const baselineSummaryRef = useRef<Map<string, BaselineSummary>>(new Map());
+  const baselineRef = useRef<GanttBaseline | undefined>(initialSource.baseline);
+  const baselineVisibleRef = useRef(Boolean(initialSource.baseline));
+  const [baseline, setBaseline] = useState<GanttBaseline | undefined>(
+    initialSource.baseline,
+  );
+  const [baselineVisible, setBaselineVisible] = useState(
+    Boolean(initialSource.baseline),
+  );
+  const [confirmBaselineUpdate, setConfirmBaselineUpdate] = useState(false);
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(() =>
+    readHiddenColumns(),
+  );
+  const hiddenColumnsRef = useRef<Set<string>>(hiddenColumns);
+  const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
+  const columnsWrapRef = useRef<HTMLDivElement | null>(null);
   const pendingNewTaskIdRef = useRef<string | number | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -785,6 +972,7 @@ export function GanttSchedule({
   } | null>(null);
   const nowMarkerRef = useRef<HTMLDivElement | null>(null);
   const updateNowMarkerRef = useRef<() => void>(() => {});
+  const updateBaselineLayerRef = useRef<() => void>(() => {});
   const [limitMessage, setLimitMessage] = useState('');
   const [statusDraft, setStatusDraft] = useState<StatusDraft | null>(null);
   const [autoShiftActive, setAutoShiftActive] = useState(true);
@@ -831,7 +1019,14 @@ export function GanttSchedule({
     overdueIdsRef.current = new Set(
       initialView.overdueIds.map((id) => String(id)),
     );
-    configureChart(chart, criticalPathRef, overdueActiveRef, overdueIdsRef);
+    configureChart(
+      chart,
+      criticalPathRef,
+      overdueActiveRef,
+      overdueIdsRef,
+      Boolean(baselineRef.current),
+      hiddenColumnsRef.current,
+    );
 
     const updateNowMarker = () => {
       const currentChart = chartRef.current;
@@ -975,7 +1170,10 @@ export function GanttSchedule({
       const currentChart = chartRef.current;
       const mode = viewModeRef.current;
       if (mode === 'detail') {
-        const next = collectChartData(currentChart);
+        const next = withBaseline(
+          collectChartData(currentChart),
+          baselineRef.current,
+        );
         sourceDataRef.current = next;
         setStats(computeViewStats(next));
         updateOverdueIds(next, 'detail', true);
@@ -983,8 +1181,9 @@ export function GanttSchedule({
         applyCriticalPath(next);
       } else {
         const edited = collectChartData(currentChart);
-        const merged = mergeAggregatedEdits(sourceDataRef.current, edited);
-        if (merged !== sourceDataRef.current) {
+        const mergedRaw = mergeAggregatedEdits(sourceDataRef.current, edited);
+        if (mergedRaw !== sourceDataRef.current) {
+          const merged = withBaseline(mergedRaw, baselineRef.current);
           sourceDataRef.current = merged;
           setStats(computeViewStats(merged));
           updateOverdueIds(merged, mode, true);
@@ -1486,6 +1685,14 @@ export function GanttSchedule({
         sourceDataRef.current,
         GANTT_VIEW_LEVEL[mode],
       );
+      const summaries = computeBaselineSummaries(
+        sourceDataRef.current,
+        view.data.tasks,
+        baselineRef.current,
+        mode !== 'detail',
+      );
+      baselineSummaryRef.current = summaries;
+      const viewData = attachBaselineFields(view.data, summaries);
       overdueIdsRef.current = new Set(
         view.overdueIds.map((id) => String(id)),
       );
@@ -1504,14 +1711,19 @@ export function GanttSchedule({
       } catch {
         // The lightbox may not be open.
       }
-      applyChartViewConfig(currentChart, mode);
+      applyChartViewConfig(
+        currentChart,
+        mode,
+        Boolean(baselineRef.current),
+        hiddenColumnsRef.current,
+      );
       try {
         currentChart.clearAll();
       } catch {
         // Ignore clear errors while re-rendering.
       }
       try {
-        parseChartData(currentChart, view.data);
+        parseChartData(currentChart, viewData);
       } catch (error) {
         console.error('Не удалось построить представление плана', error);
       }
@@ -1556,15 +1768,144 @@ export function GanttSchedule({
         }
         applyCriticalPath(sourceDataRef.current, true);
         updateNowMarker();
+        updateBaselineLayerRef.current();
       }, 0);
     };
     renderViewRef.current = renderView;
 
+    const initialSummaries = computeBaselineSummaries(
+      sourceDataRef.current,
+      initialView.data.tasks,
+      baselineRef.current,
+      false,
+    );
+    baselineSummaryRef.current = initialSummaries;
+    const initialViewData = attachBaselineFields(
+      initialView.data,
+      initialSummaries,
+    );
+
     chart.init(container);
     readyRef.current = false;
     switchingViewRef.current = true;
+
+    let baselineLayer: HTMLDivElement | null = null;
+    const updateBaselineLayer = () => {
+      const currentChart = chartRef.current;
+      const currentContainer = containerRef.current;
+      if (!currentChart || !currentContainer) return;
+      const dataArea = currentContainer.querySelector(
+        '.gantt_data_area',
+      ) as HTMLElement | null;
+      if (!dataArea) return;
+      if (
+        !baselineLayer ||
+        !baselineLayer.isConnected ||
+        baselineLayer.parentElement !== dataArea
+      ) {
+        dataArea
+          .querySelectorAll('.gantt-baseline-layer')
+          .forEach((node) => node.remove());
+        baselineLayer = document.createElement('div');
+        baselineLayer.className = 'gantt-baseline-layer';
+        const barsArea = dataArea.querySelector('.gantt_bars_area');
+        if (barsArea && barsArea.parentElement === dataArea) {
+          dataArea.insertBefore(baselineLayer, barsArea);
+        } else {
+          dataArea.appendChild(baselineLayer);
+        }
+      }
+      baselineLayer.innerHTML = '';
+      baselineLayer.style.display = baselineVisibleRef.current
+        ? 'block'
+        : 'none';
+      if (!baselineVisibleRef.current) return;
+      const summaries = baselineSummaryRef.current;
+      if (summaries.size === 0) return;
+      for (const [taskId, summary] of summaries) {
+        if (!summary.baseline_start) continue;
+        let rawTask: Record<string, unknown> | undefined;
+        try {
+          rawTask = currentChart.getTask(taskId) as unknown as
+            | Record<string, unknown>
+            | undefined;
+        } catch {
+          rawTask = undefined;
+        }
+        if (!rawTask) continue;
+        let isVisible = true;
+        try {
+          isVisible = currentChart.isTaskVisible(taskId);
+        } catch {
+          isVisible = true;
+        }
+        if (!isVisible) continue;
+        const startDate = isoToLocalDate(summary.baseline_start);
+        if (!startDate) continue;
+        const duration = Math.max(
+          0,
+          Number(summary.baseline_duration) || 0,
+        );
+        const isMilestone =
+          duration === 0 || rawTask.type === 'milestone';
+        const endExclusive = new Date(
+          startDate.getFullYear(),
+          startDate.getMonth(),
+          startDate.getDate() + Math.max(1, duration),
+        );
+        let pos: {
+          left?: number;
+          top?: number;
+          width?: number;
+          height?: number;
+        };
+        try {
+          pos = currentChart.getTaskPosition(
+            rawTask as never,
+            startDate,
+            endExclusive,
+          );
+        } catch {
+          continue;
+        }
+        if (
+          !pos ||
+          !Number.isFinite(Number(pos.left)) ||
+          !Number.isFinite(Number(pos.top))
+        ) {
+          continue;
+        }
+        const element = document.createElement('div');
+        element.className = 'gantt-baseline-bar';
+        if (isMilestone) {
+          element.classList.add('gantt-baseline-milestone');
+        }
+        if (rawTask.type === 'project') {
+          element.classList.add('gantt-baseline-summary');
+        }
+        const barHeight = Number(pos.height) || 20;
+        const rowHeight = Number(currentChart.config.row_height) || 36;
+        const barTop =
+          (Number(pos.top) || 0) + Math.max(0, (rowHeight - barHeight) / 2);
+        const top = barTop + barHeight + 1;
+        const left = Number(pos.left) || 0;
+        element.style.left = `${Math.round(
+          isMilestone ? left - 4 : left,
+        )}px`;
+        element.style.top = `${Math.round(top)}px`;
+        element.style.width = isMilestone
+          ? '8px'
+          : `${Math.max(2, Math.round(Number(pos.width) || 0))}px`;
+        element.title = `Базовый план: ${formatBaselineIsoDate(
+          summary.baseline_start,
+        )} — ${formatBaselineIsoDate(summary.baseline_end ?? '')}`;
+        baselineLayer.appendChild(element);
+      }
+    };
+    updateBaselineLayerRef.current = updateBaselineLayer;
+
     try {
-      parseChartData(chart, initialView.data);
+      parseChartData(chart, initialViewData);
     } catch (error) {
       console.error('Не удалось построить план-график', error);
     }
@@ -1572,18 +1913,26 @@ export function GanttSchedule({
       switchingViewRef.current = false;
       readyRef.current = true;
       updateNowMarker();
+      updateBaselineLayer();
     }, 0);
 
     ganttApi.attachEvent('onGanttScroll', () => {
       updateNowMarker();
+      updateBaselineLayer();
       return true;
     });
     ganttApi.attachEvent('onGanttRender', () => {
-      window.setTimeout(updateNowMarker, 0);
+      window.setTimeout(() => {
+        updateNowMarker();
+        updateBaselineLayer();
+      }, 0);
       return true;
     });
     ganttApi.attachEvent('onAfterRefreshAll', () => {
-      window.setTimeout(updateNowMarker, 0);
+      window.setTimeout(() => {
+        updateNowMarker();
+        updateBaselineLayer();
+      }, 0);
       return true;
     });
     const nowMarkerTimer = window.setInterval(updateNowMarker, 30000);
@@ -1604,7 +1953,10 @@ export function GanttSchedule({
       window.removeEventListener('resize', onResize);
       window.clearInterval(milestoneClassTimer);
       window.clearInterval(nowMarkerTimer);
+      if (baselineLayer?.isConnected) baselineLayer.remove();
+      baselineLayer = null;
       updateNowMarkerRef.current = () => {};
+      updateBaselineLayerRef.current = () => {};
       renderViewRef.current = () => {};
       if (syncTimer !== null) window.clearTimeout(syncTimer);
       if (cascadeTimer !== null) window.clearTimeout(cascadeTimer);
@@ -1674,7 +2026,10 @@ export function GanttSchedule({
     chart.config.min_column_width = columnWidthFor(mode, zoomIndexRef.current);
     chart.render();
     restoreTimelineFocus(chart, width, centerDate, scrollState.y);
-    window.setTimeout(() => updateNowMarkerRef.current(), 0);
+    window.setTimeout(() => {
+      updateNowMarkerRef.current();
+      updateBaselineLayerRef.current();
+    }, 0);
   };
 
   const applyZoom = (delta: number) => {
@@ -1694,12 +2049,18 @@ export function GanttSchedule({
     );
     chart.render();
     restoreTimelineFocus(chart, width, centerDate, scrollState.y);
-    window.setTimeout(() => updateNowMarkerRef.current(), 0);
+    window.setTimeout(() => {
+      updateNowMarkerRef.current();
+      updateBaselineLayerRef.current();
+    }, 0);
   };
 
   const scrollToToday = () => {
     chartRef.current?.showDate(new Date());
-    window.setTimeout(() => updateNowMarkerRef.current(), 0);
+    window.setTimeout(() => {
+      updateNowMarkerRef.current();
+      updateBaselineLayerRef.current();
+    }, 0);
   };
 
   const switchView = (
@@ -1801,7 +2162,10 @@ export function GanttSchedule({
     pendingNewTaskIdRef.current = newId;
     window.setTimeout(() => {
       if (!readyRef.current || !chartRef.current) return;
-      const next = collectChartData(chartRef.current);
+      const next = withBaseline(
+        collectChartData(chartRef.current),
+        baselineRef.current,
+      );
       sourceDataRef.current = next;
       setStats(computeViewStats(next));
       overdueIdsRef.current = new Set(
@@ -1839,6 +2203,94 @@ export function GanttSchedule({
       // The chart may be refreshing already.
     }
   };
+
+  const saveBaseline = () => {
+    const source = sourceDataRef.current;
+    const nextBaseline = createGanttBaseline(source.tasks);
+    const nextSource: GanttData = { ...source, baseline: nextBaseline };
+    sourceDataRef.current = nextSource;
+    baselineRef.current = nextBaseline;
+    baselineVisibleRef.current = true;
+    setBaseline(nextBaseline);
+    setBaselineVisible(true);
+    setConfirmBaselineUpdate(false);
+    onChangeRef.current(nextSource);
+    clearLimitMessage();
+    renderViewRef.current(viewModeRef.current, {
+      selectedId: selectedTaskIdRef.current,
+    });
+  };
+
+  const toggleBaselineVisibility = () => {
+    if (!baselineRef.current) return;
+    const next = !baselineVisibleRef.current;
+    baselineVisibleRef.current = next;
+    setBaselineVisible(next);
+    updateBaselineLayerRef.current();
+  };
+
+  const applyHiddenColumns = (next: Set<string>) => {
+    hiddenColumnsRef.current = next;
+    setHiddenColumns(next);
+    persistHiddenColumns(next);
+    const currentChart = chartRef.current;
+    if (!currentChart) return;
+    applyChartViewConfig(
+      currentChart,
+      viewModeRef.current,
+      Boolean(baselineRef.current),
+      next,
+    );
+    try {
+      currentChart.render();
+    } catch {
+      try {
+        currentChart.refreshData();
+      } catch {
+        // The chart may be refreshing already.
+      }
+    }
+    window.setTimeout(() => {
+      updateNowMarkerRef.current();
+      updateBaselineLayerRef.current();
+    }, 0);
+  };
+
+  const toggleColumn = (name: string) => {
+    if (name === 'text') return;
+    const next = new Set(hiddenColumnsRef.current);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    applyHiddenColumns(next);
+  };
+
+  const showAllColumns = () => {
+    if (hiddenColumnsRef.current.size === 0) return;
+    applyHiddenColumns(new Set());
+  };
+
+  useEffect(() => {
+    if (!columnsMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const wrap = columnsWrapRef.current;
+      if (
+        wrap &&
+        event.target instanceof Node &&
+        !wrap.contains(event.target)
+      ) {
+        setColumnsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setColumnsMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [columnsMenuOpen]);
 
   const addTask = () => {
     if (viewModeRef.current !== 'detail') return;
@@ -1928,6 +2380,13 @@ export function GanttSchedule({
     rootIdForUi !== undefined &&
     selectedTaskId !== null &&
     String(rootIdForUi) === String(selectedTaskId);
+  const columnCatalog = availableGanttColumns(
+    viewMode,
+    Boolean(baseline),
+  );
+  const hiddenAvailableCount = columnCatalog.filter(
+    (item) => !item.locked && hiddenColumns.has(item.name),
+  ).length;
 
   return (
     <section className="portfolio-gantt-panel">
@@ -2288,6 +2747,202 @@ export function GanttSchedule({
                 </svg>
               </button>
             )}
+
+            <div className="portfolio-gantt-columns-wrap" ref={columnsWrapRef}>
+              <button
+                type="button"
+                className={`portfolio-gantt-btn columns-toggle${
+                  columnsMenuOpen || hiddenAvailableCount > 0 ? ' active' : ''
+                }`}
+                onClick={() => setColumnsMenuOpen((open) => !open)}
+                aria-expanded={columnsMenuOpen}
+                aria-haspopup="dialog"
+                title="Показать или скрыть колонки левой таблицы"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M9 4v16M15 4v16" />
+                </svg>
+                Колонки
+                {hiddenAvailableCount > 0 && (
+                  <span className="portfolio-gantt-columns-badge">
+                    скрыто: {hiddenAvailableCount}
+                  </span>
+                )}
+              </button>
+              {columnsMenuOpen && (
+                <div
+                  className="portfolio-gantt-columns-popover"
+                  role="dialog"
+                  aria-label="Колонки таблицы"
+                >
+                  <div className="portfolio-gantt-columns-head">
+                    <strong>Колонки таблицы</strong>
+                    <button
+                      type="button"
+                      onClick={showAllColumns}
+                      disabled={hiddenAvailableCount === 0}
+                    >
+                      Показать все
+                    </button>
+                  </div>
+                  <div className="portfolio-gantt-columns-list">
+                    {columnCatalog.map((column) => {
+                      const visible =
+                        column.locked || !hiddenColumns.has(column.name);
+                      return (
+                        <label
+                          key={column.name}
+                          className={`portfolio-gantt-columns-item${
+                            column.locked ? ' locked' : ''
+                          }`}
+                          title={
+                            column.locked
+                              ? 'Колонка «Задача» всегда отображается'
+                              : visible
+                                ? `Скрыть колонку «${column.label}»`
+                                : `Показать колонку «${column.label}»`
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            checked={visible}
+                            disabled={column.locked}
+                            onChange={() => toggleColumn(column.name)}
+                          />
+                          <span>{column.label}</span>
+                          {column.locked && <small>всегда</small>}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <span className="portfolio-gantt-toolbar-divider" aria-hidden="true" />
+
+            <div className="portfolio-gantt-group portfolio-gantt-baseline-group">
+              {baseline ? (
+                <>
+                  <button
+                    type="button"
+                    className={`portfolio-gantt-iconbtn baseline${
+                      baselineVisible ? ' active' : ''
+                    }`}
+                    onClick={toggleBaselineVisibility}
+                    aria-pressed={baselineVisible}
+                    aria-label="Показать или скрыть полосы базового плана"
+                    title={
+                      baselineVisible
+                        ? 'Скрыть полосы базового плана'
+                        : 'Показать полосы базового плана'
+                    }
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="5" width="18" height="4" rx="1" />
+                      <rect
+                        x="3"
+                        y="15"
+                        width="12"
+                        height="4"
+                        rx="1"
+                        opacity="0.45"
+                      />
+                    </svg>
+                  </button>
+                  <span
+                    className="portfolio-gantt-baseline-chip"
+                    title={`Базовый план зафиксирован ${formatBaselineSavedAt(
+                      baseline.savedAt,
+                    )}`}
+                  >
+                    <span className="portfolio-gantt-baseline-chip-text">
+                      Базовый план:{' '}
+                      <strong>{formatBaselineSavedAt(baseline.savedAt)}</strong>
+                    </span>
+                    {confirmBaselineUpdate ? (
+                      <>
+                        <button
+                          type="button"
+                          className="portfolio-gantt-baseline-chip-btn primary"
+                          onClick={saveBaseline}
+                          title="Подтвердить обновление базового плана текущими датами"
+                        >
+                          Подтвердить
+                        </button>
+                        <button
+                          type="button"
+                          className="portfolio-gantt-baseline-chip-btn"
+                          onClick={() => setConfirmBaselineUpdate(false)}
+                        >
+                          Отмена
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="portfolio-gantt-baseline-chip-btn"
+                        onClick={() => setConfirmBaselineUpdate(true)}
+                        title="Зафиксировать текущие даты как новый базовый план"
+                      >
+                        Обновить
+                      </button>
+                    )}
+                  </span>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="portfolio-gantt-btn baseline-save"
+                  onClick={saveBaseline}
+                  title="Зафиксировать текущие даты задач как базовый план"
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="5" width="18" height="4" rx="1" />
+                    <rect
+                      x="3"
+                      y="15"
+                      width="12"
+                      height="4"
+                      rx="1"
+                      opacity="0.45"
+                    />
+                  </svg>
+                  Зафиксировать базовый план
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -2412,6 +3067,11 @@ export function GanttSchedule({
           <span>
             <i className="summary" /> Этап / проект
           </span>
+          {baseline && (
+            <span>
+              <i className="baseline" /> Базовый план
+            </span>
+          )}
           <span>
             <i className="milestone important" /> Важная веха
           </span>

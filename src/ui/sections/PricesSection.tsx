@@ -205,6 +205,7 @@ export function PricesSection({ project, update, result }: SectionProps) {
       header: String(year),
       editable: true,
       numeric: true,
+      percent: true,
       width: 90,
     })),
   ];

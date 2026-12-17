@@ -88,6 +88,16 @@ export interface TechProcessDocument {
   data_url?: string;
 }
 
+export type CapexAttachment = TechProcessDocument;
+
+export interface ProjectApplication {
+  id: string;
+  document_type: string;
+  customer: string;
+  description: string;
+  date: string;
+}
+
 export interface PriceDocument extends TechProcessDocument {
   document_type: string;
 }
@@ -283,13 +293,15 @@ export interface CapexItem {
   id: string;
   asset: string;
   group: string;
-  year: number;
   amount: number;
   life: number;
   commissioning_year: number;
+  customer?: string;
+  technology?: string;
   payments?: Record<string, number>;
   payment_mode?: CapexPaymentMode;
   payment_percents?: Record<string, number>;
+  attachments?: CapexAttachment[];
 }
 
 export interface DebtTranche {
@@ -398,9 +410,20 @@ export interface GanttLink {
   lag?: number;
 }
 
+export interface GanttBaselineTask {
+  start_date: string;
+  duration: number;
+}
+
+export interface GanttBaseline {
+  savedAt: string;
+  tasks: Record<string, GanttBaselineTask>;
+}
+
 export interface GanttData {
   tasks: GanttTask[];
   links: GanttLink[];
+  baseline?: GanttBaseline;
 }
 
 export interface PortfolioRisk {
@@ -454,6 +477,7 @@ export interface PortfolioData {
 export interface SampleProject {
   project: ProjectConfig;
   scenarios?: Scenario[];
+  applications?: ProjectApplication[];
   wacc?: WaccConfig;
   macro: Record<string, number[]>;
   products: Product[];
@@ -473,6 +497,7 @@ export interface SampleProject {
   sga: SgaItem[];
   capex: CapexItem[];
   tooling_assets?: CapexItem[];
+  tooling_groups?: string[];
   depreciation: { method: string; convention: string };
   tax: {
     profit_pct: number;

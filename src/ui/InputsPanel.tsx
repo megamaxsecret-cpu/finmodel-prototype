@@ -33,12 +33,14 @@ interface Props {
   project: SampleProject;
   update: (fn: (p: SampleProject) => void) => void;
   result: EngineResult;
+  customers?: string[];
 }
 
 interface NavItem {
   id: string;
   label: string;
   component: ComponentType<SectionProps>;
+  pale?: boolean;
 }
 
 interface NavGroup {
@@ -60,10 +62,20 @@ const groups: NavGroup[] = [
     items: [
       { id: 'products', label: 'Продукты', component: ProductsSection },
       { id: 'volumes', label: 'Объёмы', component: VolumesSection },
-      { id: 'capacity', label: 'Мощности', component: CapacitySection },
+      {
+        id: 'capacity',
+        label: 'Мощности',
+        component: CapacitySection,
+        pale: true,
+      },
       { id: 'prices', label: 'Цены и индексация', component: PricesSection },
       { id: 'materials', label: 'Материалы и БОМ', component: MaterialsSection },
-      { id: 'routing', label: 'Техпроцесс', component: RoutingSection },
+      {
+        id: 'routing',
+        label: 'Техпроцесс',
+        component: RoutingSection,
+        pale: true,
+      },
     ],
   },
   {
@@ -96,7 +108,7 @@ const groups: NavGroup[] = [
   },
 ];
 
-export function InputsPanel({ project, update, result }: Props) {
+export function InputsPanel({ project, update, result, customers }: Props) {
   const [active, setActive] = useState('project');
   const allItems = groups.flatMap((g) => g.items);
   const Active = allItems.find((item) => item.id === active)?.component ?? ProjectSection;
@@ -110,7 +122,12 @@ export function InputsPanel({ project, update, result }: Props) {
             {group.items.map((item) => (
               <button
                 key={item.id}
-                className={active === item.id ? 'active' : ''}
+                className={[
+                  active === item.id ? 'active' : '',
+                  item.pale ? 'nav-item-pale' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 onClick={() => setActive(item.id)}
               >
                 {item.label}
@@ -121,7 +138,12 @@ export function InputsPanel({ project, update, result }: Props) {
       </aside>
 
       <div className="input-content">
-        <Active project={project} update={update} result={result} />
+        <Active
+          project={project}
+          update={update}
+          result={result}
+          customers={customers}
+        />
       </div>
     </div>
   );

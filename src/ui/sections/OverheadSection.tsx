@@ -149,6 +149,7 @@ export function OverheadSection({ project, update, result }: SectionProps) {
       header: 'Значение',
       editable: true,
       numeric: true,
+      percent: (data) => data.driver === 'pct_of_direct_labor',
       width: 130,
     },
     { field: '__duplicate', header: '', width: 60, minWidth: 40 },

@@ -388,6 +388,10 @@ export function FundingSection({ project, update }: SectionProps) {
     (sum, value) => sum + value,
     0,
   );
+  const totalInterestValue = totalInterest.reduce(
+    (sum, value) => sum + value,
+    0,
+  );
 
   return (
     <SectionShell
@@ -417,21 +421,6 @@ export function FundingSection({ project, update }: SectionProps) {
     >
       {groups.length > 0 && (
         <>
-          <div className="funding-stats-row">
-            <div className="funding-stat">
-              <span>Всего источников</span>
-              <strong>{rows.length}</strong>
-            </div>
-            <div className="funding-stat">
-              <span>Привлечено долговыми источниками</span>
-              <strong>{fmt(totalDebtIssuanceValue)}</strong>
-            </div>
-            <div className="funding-stat">
-              <span>Всего выплат по займам и кредитам</span>
-              <strong>{fmt(totalDebtPaymentsValue)}</strong>
-            </div>
-          </div>
-
           <div className="funding-list-head">
             Активные источники
             <span className="funding-count-pill">{rows.length}</span>
@@ -818,10 +807,7 @@ export function FundingSection({ project, update }: SectionProps) {
                 </b>
               </span>
               <span>
-                Проценты{' '}
-                <b>
-                  {fmt(totalInterest.reduce((sum, value) => sum + value, 0))}
-                </b>
+                Проценты <b>{fmt(totalInterestValue)}</b>
               </span>
               <span>
                 Всего выплат <b>{fmt(totalDebtPaymentsValue)}</b>
