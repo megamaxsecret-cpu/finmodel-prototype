@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
-import type { CapexAttachment, CapexItem } from '../../types';
+import type { CapexAttachment } from '../../types';
 
 export function formatAttachmentSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
@@ -40,12 +40,18 @@ export function readCapexAttachment(file: File): Promise<CapexAttachment> {
 
 export function CapexAttachmentsModal({
   item,
+  title,
   eyebrow = 'Вложения CAPEX',
   onClose,
   onAdd,
   onRemove,
 }: {
-  item: CapexItem;
+  item: {
+    id: string;
+    asset?: string;
+    attachments?: CapexAttachment[];
+  };
+  title?: string;
   eyebrow?: string;
   onClose: () => void;
   onAdd: (attachments: CapexAttachment[]) => void;
@@ -138,7 +144,7 @@ export function CapexAttachmentsModal({
         <div className="capex-attachments-head">
           <div>
             <div className="eyebrow">{eyebrow}</div>
-            <h3>{item.asset || item.id}</h3>
+            <h3>{title || item.asset || item.id}</h3>
           </div>
           <button
             type="button"

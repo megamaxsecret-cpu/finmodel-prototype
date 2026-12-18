@@ -107,9 +107,15 @@
   ],
 
   "materials": [
-    { "id": "M1", "name": "Steel",            "category": "Основной материал",      "uom": "kg", "base_price": 1.2,   "currency": "RUB", "index": "PPI" },
-    { "id": "M2", "name": "Polymer",          "category": "Основной материал",      "uom": "kg", "base_price": 0.8,   "currency": "RUB", "index": "PPI" },
-    { "id": "M3", "name": "Imported polymer", "category": "Закупной компонент",     "uom": "kg", "base_price": 0.005, "currency": "USD", "index": "NONE" }
+    { "id": "M1", "name": "Steel",            "category": "Основной материал",      "uom": "kg", "base_price": 1.2,   "currency": "RUB", "index": "PPI",
+      "make_or_buy": "Buy", "country": "РФ", "incoterms": "EXW", "packaging_type": "", "packaging_cost": 0,
+      "delivery_method": "", "delivery_cost": 0, "customs_clearance": 0, "transaction_costs_pct": 0 },
+    { "id": "M2", "name": "Polymer",          "category": "Основной материал",      "uom": "kg", "base_price": 0.8,   "currency": "RUB", "index": "PPI",
+      "make_or_buy": "Buy", "country": "РФ", "incoterms": "EXW", "packaging_type": "", "packaging_cost": 0,
+      "delivery_method": "", "delivery_cost": 0, "customs_clearance": 0, "transaction_costs_pct": 0 },
+    { "id": "M3", "name": "Imported polymer", "category": "Закупной компонент",     "uom": "kg", "base_price": 0.005, "currency": "USD", "index": "NONE",
+      "make_or_buy": "Buy", "country": "Китай", "incoterms": "DAP", "packaging_type": "Мешок", "packaging_cost": 0,
+      "delivery_method": "Море", "delivery_cost": 0, "customs_clearance": 0, "transaction_costs_pct": 1.5 }
   ],
 
   "bom": {
@@ -132,31 +138,40 @@
 
   "payroll": {
     "direct": [
-      { "role": "Операторы", "headcount": [40, 44, 48, 50, 50, 50, 50, 50, 50, 50],
+      { "role": "Операторы", "personnel_category": "ОПР", "shift": 1, "headcount": [40, 44, 48, 50, 50, 50, 50, 50, 50, 50],
         "monthly_salary": 80, "social_pct": 30 }
     ],
     "indirect": [
-      { "role": "Вспомогательный персонал", "headcount": [10, 10, 11, 11, 11, 11, 11, 11, 11, 11],
+      { "role": "Вспомогательный персонал", "personnel_category": "РПП", "shift": 1, "headcount": [10, 10, 11, 11, 11, 11, 11, 11, 11, 11],
         "monthly_salary": 90, "social_pct": 30, "allocation_pct": 100 }
     ],
     "sga": [
-      { "role": "Коммерческий персонал", "headcount": [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
+      { "role": "Коммерческий персонал", "personnel_category": "РСС", "shift": 1, "headcount": [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
         "monthly_salary": 120, "social_pct": 30, "allocation_pct": 100 },
-      { "role": "Административный персонал", "headcount": [9, 9, 10, 10, 10, 10, 10, 10, 10, 10],
+      { "role": "Административный персонал", "personnel_category": "РСС", "shift": 1, "headcount": [9, 9, 10, 10, 10, 10, 10, 10, 10, 10],
         "monthly_salary": 110, "social_pct": 30, "allocation_pct": 100 }
     ]
   },
 
   "personnel_overhead": {
-    "incentives": 0,
-    "vacation": 0,
-    "vacation_reserve": 0,
-    "non_worked": 0,
-    "other_accruals": 0,
-    "bonus_reserve": 0,
-    "social_override": 0,
-    "other": 0,
-    "index_indicator": "WAGE_INDEX"
+    "incentives": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "vacation": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "vacation_reserve": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "non_worked": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "other_accruals": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "bonus_reserve": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "social_override": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "other": { "ОПР": 0, "РПП": 0, "РСС": 0 },
+    "index_indicators": {
+      "incentives": "WAGE_INDEX",
+      "vacation": "WAGE_INDEX",
+      "vacation_reserve": "WAGE_INDEX",
+      "non_worked": "WAGE_INDEX",
+      "other_accruals": "WAGE_INDEX",
+      "bonus_reserve": "WAGE_INDEX",
+      "social_override": "WAGE_INDEX",
+      "other": "WAGE_INDEX"
+    }
   },
 
   "machine_hours": [

@@ -23,6 +23,7 @@ export interface GridColumn {
   filter?: boolean;
   cellClass?: string | ((value: unknown, data: GridRow) => string);
   renderCell?: (value: unknown, data: GridRow) => ReactNode;
+  renderSummaryCell?: (value: unknown, data: GridRow) => ReactNode;
   pinned?: 'left' | 'right';
   selectAll?: boolean;
 }
@@ -606,13 +607,25 @@ export function InputGrid({
               ? DuplicateCellRenderer
               : c.field === '__delete'
                 ? DeleteCellRenderer
-                : c.renderCell
-                  ? (params: { value?: unknown; data?: GridRow }) => {
-                      if (params.data?.__summary === 1) return null;
-                      return c.renderCell!(
-                        params.value,
-                        (params.data ?? { id: '' }) as GridRow,
-                      );
+                : c.renderCell || c.renderSummaryCell
+                  ? (params: {
+                      value?: unknown;
+                      valueFormatted?: string | null;
+                      data?: GridRow;
+                    }) => {
+                      const rowData = (params.data ?? { id: '' }) as GridRow;
+                      const fallback =
+                        params.valueFormatted ??
+                        (params.value == null ? '' : String(params.value));
+                      if (rowData.__summary === 1) {
+                        if (c.renderSummaryCell) {
+                          return c.renderSummaryCell(params.value, rowData);
+                        }
+                        return c.renderCell ? null : fallback;
+                      }
+                      return c.renderCell
+                        ? c.renderCell(params.value, rowData)
+                        : fallback;
                     }
                   : undefined,
       };

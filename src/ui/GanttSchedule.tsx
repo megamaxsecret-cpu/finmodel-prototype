@@ -173,6 +173,12 @@ function minColumnWidthFor(mode: ScaleMode): number {
 const ZOOM_LEVELS = [0.75, 0.9, 1, 1.2, 1.45, 1.75, 2.1];
 const DEFAULT_ZOOM_INDEX = 2;
 const GANTT_HIDDEN_COLUMNS_KEY = 'finmodel-gantt-hidden-columns-v1';
+const DEFAULT_HIDDEN_GANTT_COLUMNS = [
+  'start_date',
+  'owner',
+  'progress',
+  'baseline_start',
+] as const;
 
 interface GanttColumnCatalogItem {
   name: string;
@@ -204,13 +210,17 @@ function availableGanttColumns(
   return items;
 }
 
+function defaultHiddenColumns(): Set<string> {
+  return new Set(DEFAULT_HIDDEN_GANTT_COLUMNS);
+}
+
 function readHiddenColumns(): Set<string> {
   try {
-    if (typeof localStorage === 'undefined') return new Set();
+    if (typeof localStorage === 'undefined') return defaultHiddenColumns();
     const raw = localStorage.getItem(GANTT_HIDDEN_COLUMNS_KEY);
-    if (!raw) return new Set();
+    if (raw === null) return defaultHiddenColumns();
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return new Set();
+    if (!Array.isArray(parsed)) return defaultHiddenColumns();
     return new Set(
       parsed.filter(
         (value): value is string =>
@@ -218,21 +228,17 @@ function readHiddenColumns(): Set<string> {
       ),
     );
   } catch {
-    return new Set();
+    return defaultHiddenColumns();
   }
 }
 
 function persistHiddenColumns(hidden: Set<string>): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    if (hidden.size === 0) {
-      localStorage.removeItem(GANTT_HIDDEN_COLUMNS_KEY);
-    } else {
-      localStorage.setItem(
-        GANTT_HIDDEN_COLUMNS_KEY,
-        JSON.stringify([...hidden]),
-      );
-    }
+    // Always store the explicit selection (including an empty list) so that
+    // "Показать все" stays in effect after reload instead of falling back to
+    // the default hidden columns.
+    localStorage.setItem(GANTT_HIDDEN_COLUMNS_KEY, JSON.stringify([...hidden]));
   } catch {
     // Preferences can be unavailable in private mode.
   }
@@ -405,7 +411,7 @@ function buildColumns(
                 : '0';
           const title =
             delta > 0
-              ? `Отставание от базового плана: +${delta} дн.`
+              ? `Просрочка относительно базового плана: +${delta} дн.`
               : delta < 0
                 ? `Опережение базового плана: ${Math.abs(delta)} дн.`
                 : 'Отклонение отсутствует: 0 дн.';
@@ -576,6 +582,9 @@ function configureChart(
   chart.config.drag_progress = true;
   chart.config.drag_links = true;
   chart.config.show_links = true;
+  chart.config.link_line_width = 1.25;
+  chart.config.link_arrow_size = 2;
+  chart.config.link_radius = 2;
   chart.config.open_tree_initially = true;
   chart.config.round_dnd_dates = false;
   chart.config.select_task = true;
@@ -973,6 +982,9 @@ export function GanttSchedule({
   const nowMarkerRef = useRef<HTMLDivElement | null>(null);
   const updateNowMarkerRef = useRef<() => void>(() => {});
   const updateBaselineLayerRef = useRef<() => void>(() => {});
+  const updateBaselineFieldsRef = useRef<
+    (source: GanttData, mode: GanttViewMode) => void
+  >(() => {});
   const [limitMessage, setLimitMessage] = useState('');
   const [statusDraft, setStatusDraft] = useState<StatusDraft | null>(null);
   const [autoShiftActive, setAutoShiftActive] = useState(true);
@@ -1163,6 +1175,46 @@ export function GanttSchedule({
       }
     };
 
+    const updateBaselineFields = (
+      source: GanttData,
+      mode: GanttViewMode,
+    ) => {
+      if (!baselineRef.current || !chartRef.current) return;
+      const currentChart = chartRef.current;
+      const view = buildGanttView(source, GANTT_VIEW_LEVEL[mode]);
+      const summaries = computeBaselineSummaries(
+        source,
+        view.data.tasks,
+        baselineRef.current,
+        mode !== 'detail',
+      );
+      baselineSummaryRef.current = summaries;
+      let changed = false;
+      try {
+        currentChart.eachTask((rawTask) => {
+          const taskRecord = rawTask as unknown as Record<string, unknown>;
+          const summary = summaries.get(String(taskRecord.id));
+          if (!summary) return;
+          taskRecord.baseline_start = summary.baseline_start;
+          taskRecord.baseline_end = summary.baseline_end;
+          taskRecord.baseline_delta = summary.baseline_delta;
+          taskRecord.baseline_duration = summary.baseline_duration;
+          changed = true;
+        });
+      } catch {
+        changed = false;
+      }
+      if (changed) {
+        try {
+          currentChart.refreshData();
+        } catch {
+          // The chart may be refreshing already.
+        }
+      }
+      window.setTimeout(() => updateBaselineLayerRef.current(), 0);
+    };
+    updateBaselineFieldsRef.current = updateBaselineFields;
+
     const syncFromChart = () => {
       if (!readyRef.current || switchingViewRef.current || !chartRef.current) {
         return;
@@ -1178,6 +1230,7 @@ export function GanttSchedule({
         setStats(computeViewStats(next));
         updateOverdueIds(next, 'detail', true);
         onChangeRef.current(next);
+        updateBaselineFields(next, 'detail');
         applyCriticalPath(next);
       } else {
         const edited = collectChartData(currentChart);
@@ -1188,6 +1241,7 @@ export function GanttSchedule({
           setStats(computeViewStats(merged));
           updateOverdueIds(merged, mode, true);
           onChangeRef.current(merged);
+          updateBaselineFields(merged, mode);
           applyCriticalPath(merged);
         }
       }
@@ -2172,6 +2226,7 @@ export function GanttSchedule({
         buildGanttView(next, 3).overdueIds.map((id) => String(id)),
       );
       onChangeRef.current(next);
+      updateBaselineFieldsRef.current(next, 'detail');
       applyCriticalPathRef.current?.();
     }, 0);
   };
@@ -2751,17 +2806,22 @@ export function GanttSchedule({
             <div className="portfolio-gantt-columns-wrap" ref={columnsWrapRef}>
               <button
                 type="button"
-                className={`portfolio-gantt-btn columns-toggle${
+                className={`portfolio-gantt-iconbtn columns-toggle${
                   columnsMenuOpen || hiddenAvailableCount > 0 ? ' active' : ''
                 }`}
                 onClick={() => setColumnsMenuOpen((open) => !open)}
                 aria-expanded={columnsMenuOpen}
                 aria-haspopup="dialog"
-                title="Показать или скрыть колонки левой таблицы"
+                aria-label="Колонки таблицы"
+                title={
+                  hiddenAvailableCount > 0
+                    ? `Показать или скрыть колонки левой таблицы (скрыто: ${hiddenAvailableCount})`
+                    : 'Показать или скрыть колонки левой таблицы'
+                }
               >
                 <svg
-                  width="15"
-                  height="15"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -2773,12 +2833,6 @@ export function GanttSchedule({
                   <rect x="3" y="4" width="18" height="16" rx="2" />
                   <path d="M9 4v16M15 4v16" />
                 </svg>
-                Колонки
-                {hiddenAvailableCount > 0 && (
-                  <span className="portfolio-gantt-columns-badge">
-                    скрыто: {hiddenAvailableCount}
-                  </span>
-                )}
               </button>
               {columnsMenuOpen && (
                 <div

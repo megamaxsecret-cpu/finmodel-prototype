@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { EngineResult, SampleProject } from '../../types';
 import { fmt } from '../utils';
+import { SectionIcon } from './SectionIcon';
 
 export interface SectionProps {
   project: SampleProject;
@@ -23,9 +24,12 @@ export function SectionShell({
   return (
     <section className="input-section">
       <div className="section-head">
-        <div>
-          <h3>{title}</h3>
-          {hint && <p className="muted small">{hint}</p>}
+        <div className="section-head-main">
+          <SectionIcon title={title} />
+          <div className="section-head-text">
+            <h3>{title}</h3>
+            {hint && <p className="muted small">{hint}</p>}
+          </div>
         </div>
         {action && <div className="section-head-action">{action}</div>}
       </div>

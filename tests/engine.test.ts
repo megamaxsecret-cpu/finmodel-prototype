@@ -204,14 +204,14 @@ describe('sample project', () => {
   it('adds per-employee personnel overhead to SG&A', () => {
     const overheadInput = structuredClone(input);
     overheadInput.personnel_overhead = {
-      incentives: 10,
-      vacation: 2,
-      vacation_reserve: 1,
-      non_worked: 1,
-      other_accruals: 1,
-      bonus_reserve: 20,
-      social_override: 0,
-      other: 5,
+      incentives: { 'ОПР': 0, 'РПП': 0, 'РСС': 10 },
+      vacation: { 'ОПР': 0, 'РПП': 0, 'РСС': 2 },
+      vacation_reserve: { 'ОПР': 0, 'РПП': 0, 'РСС': 1 },
+      non_worked: { 'ОПР': 0, 'РПП': 0, 'РСС': 1 },
+      other_accruals: { 'ОПР': 0, 'РПП': 0, 'РСС': 1 },
+      bonus_reserve: { 'ОПР': 0, 'РПП': 0, 'РСС': 20 },
+      social_override: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      other: { 'ОПР': 0, 'РПП': 0, 'РСС': 5 },
       index_indicator: 'WAGE_INDEX',
     };
 
@@ -219,7 +219,7 @@ describe('sample project', () => {
     const row = overheadResult.rows[0];
     const base = result.rows[0];
 
-    // 2026 SGA headcount = 6 commercial + 9 admin = 15
+    // 2026 РСС headcount = 6 commercial + 9 admin = 15
     expect(row.sgaIncentives).toBeCloseTo(150, 6);
     expect(row.sgaFot).toBeCloseTo(base.sgaPayrollBase + 225, 6);
     expect(row.sgaBonusReserve).toBeCloseTo(300, 6);
@@ -229,13 +229,118 @@ describe('sample project', () => {
       row.sgaFot + row.sgaBonusReserve + row.sgaSocial + row.sgaOtherPersonnel,
       6,
     );
+    expect(row.directLabor).toBeCloseTo(base.directLabor, 6);
+    expect(row.productionPersonnel).toBeCloseTo(base.productionPersonnel, 6);
 
-    overheadInput.personnel_overhead.social_override = 500;
+    overheadInput.personnel_overhead.social_override = {
+      'ОПР': 0,
+      'РПП': 0,
+      'РСС': 500,
+    };
     const overrideResult = runModel(overheadInput);
     const overrideRow = overrideResult.rows[0];
     expect(overrideRow.sgaSocial).toBeCloseTo(7500, 6);
     expect(overrideRow.sgaPersonnel - row.sgaPersonnel).toBeCloseTo(
       7500 - base.sgaSocial,
+      6,
+    );
+  });
+
+  it('applies per-employee personnel overhead by employee category', () => {
+    const categoryInput = structuredClone(input);
+    categoryInput.personnel_overhead = {
+      incentives: { 'ОПР': 5, 'РПП': 7, 'РСС': 10 },
+      vacation: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      vacation_reserve: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      non_worked: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      other_accruals: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      bonus_reserve: { 'ОПР': 2, 'РПП': 3, 'РСС': 20 },
+      social_override: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      other: { 'ОПР': 1, 'РПП': 4, 'РСС': 5 },
+      index_indicator: 'WAGE_INDEX',
+    };
+
+    const categoryResult = runModel(categoryInput);
+    const row = categoryResult.rows[0];
+    const base = result.rows[0];
+
+    // 2026 headcounts: ОПР = 40, РПП = 10, РСС = 6 + 9 = 15
+    expect(row.directLabor - base.directLabor).toBeCloseTo(
+      (5 + 2 + 1) * 40,
+      6,
+    );
+    expect(row.productionPersonnel - base.productionPersonnel).toBeCloseTo(
+      (7 + 3 + 4) * 10,
+      6,
+    );
+    expect(row.sgaIncentives).toBeCloseTo(10 * 15, 6);
+    expect(row.sgaPersonnel - base.sgaPersonnel).toBeCloseTo(
+      (10 + 20 + 5) * 15,
+      6,
+    );
+    expect(row.cogsCash).toBeCloseTo(
+      base.cogsCash +
+        (5 + 2 + 1) * 40 +
+        (7 + 3 + 4) * 10,
+      6,
+    );
+  });
+
+  it('indexes each personnel overhead row by its own indicator', () => {
+    const indexedInput = structuredClone(input);
+    indexedInput.personnel_overhead = {
+      incentives: { 'ОПР': 0, 'РПП': 0, 'РСС': 10 },
+      vacation: { 'ОПР': 0, 'РПП': 0, 'РСС': 10 },
+      vacation_reserve: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      non_worked: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      other_accruals: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      bonus_reserve: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      social_override: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      other: { 'ОПР': 0, 'РПП': 0, 'РСС': 0 },
+      index_indicators: { incentives: 'CPI', vacation: 'NONE' },
+    };
+    const indexedResult = runModel(indexedInput);
+    const row2027 = indexedResult.rows.find((r) => r.year === 2027)!;
+    // 2027 РСС headcount = 7 + 9 = 16; CPI factor for 2027 = 4%, NONE = 1
+    expect(row2027.sgaIncentives).toBeCloseTo(10 * 16 * 1.04, 6);
+    expect(row2027.sgaVacation).toBeCloseTo(10 * 16, 6);
+
+    // Without per-row indicators the legacy single indicator applies to all rows.
+    const legacyInput = structuredClone(indexedInput);
+    legacyInput.personnel_overhead!.index_indicators = undefined;
+    legacyInput.personnel_overhead!.index_indicator = 'CPI';
+    const legacyResult = runModel(legacyInput);
+    const legacy2027 = legacyResult.rows.find((r) => r.year === 2027)!;
+    expect(legacy2027.sgaIncentives).toBeCloseTo(10 * 16 * 1.04, 6);
+    expect(legacy2027.sgaVacation).toBeCloseTo(10 * 16 * 1.04, 6);
+  });
+
+  it('migrates legacy scalar personnel overhead to the РСС category', () => {
+    const legacyInput = structuredClone(input) as unknown as {
+      personnel_overhead: Record<string, number | string>;
+    };
+    legacyInput.personnel_overhead = {
+      incentives: 10,
+      vacation: 0,
+      vacation_reserve: 0,
+      non_worked: 0,
+      other_accruals: 0,
+      bonus_reserve: 0,
+      social_override: 0,
+      other: 0,
+      index_indicator: 'WAGE_INDEX',
+    };
+
+    const legacyResult = runModel(
+      legacyInput as unknown as SampleProject,
+    );
+    expect(legacyResult.rows[0].sgaIncentives).toBeCloseTo(150, 6);
+    expect(legacyResult.rows[0].directLabor).toBeCloseTo(
+      result.rows[0].directLabor,
+      6,
+    );
+    expect(legacyResult.rows[0].productionPersonnel).toBeCloseTo(
+      result.rows[0].productionPersonnel,
       6,
     );
   });

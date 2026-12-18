@@ -69,7 +69,6 @@ const groups: NavGroup[] = [
         pale: true,
       },
       { id: 'prices', label: 'Цены и индексация', component: PricesSection },
-      { id: 'materials', label: 'Материалы и БОМ', component: MaterialsSection },
       {
         id: 'routing',
         label: 'Техпроцесс',
@@ -81,11 +80,13 @@ const groups: NavGroup[] = [
   {
     title: 'Затраты',
     items: [
+      { id: 'materials', label: 'Материалы и БОМ', component: MaterialsSection },
       { id: 'personnel', label: 'Персонал', component: PersonnelSection },
       { id: 'overhead', label: 'Производственные накладные', component: OverheadSection },
       { id: 'sga', label: 'Коммерческие и административные', component: SgaSection },
       { id: 'capex', label: 'CAPEX и амортизация', component: CapexSection },
       { id: 'tooling_payments', label: 'Оснастка', component: ToolingPaymentsSection },
+      { id: 'taxes', label: 'Налоги', component: TaxesSection },
     ],
   },
   {
@@ -93,17 +94,16 @@ const groups: NavGroup[] = [
     items: [
       { id: 'funding', label: 'Источники финансирования', component: FundingSection },
       { id: 'wc', label: 'Оборотный капитал', component: WorkingCapitalSection },
-      { id: 'taxes', label: 'Налоги', component: TaxesSection },
+      { id: 'grants', label: 'Гранты', component: GrantsSection },
+      { id: 'terminal', label: 'Терминал и контингенси', component: TerminalSection },
     ],
   },
   {
-    title: 'Прочее',
+    title: 'Доходы',
     items: [
       { id: 'other', label: 'Прочие доходы/расходы', component: OtherSection },
       { id: 'launch', label: 'Запуск и разработка', component: LaunchSection },
       { id: 'tooling', label: 'Оснастка и НИОКР', component: ToolingSection },
-      { id: 'grants', label: 'Гранты', component: GrantsSection },
-      { id: 'terminal', label: 'Терминал и контингенси', component: TerminalSection },
     ],
   },
 ];

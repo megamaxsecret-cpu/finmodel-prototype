@@ -163,6 +163,9 @@ export interface ProductMetricYear {
   products: ProductMetric[];
 }
 
+export type MaterialMakeOrBuy = 'Make' | 'Buy';
+export type MaterialCountry = 'РФ' | 'Китай' | 'Другое';
+
 export interface Material {
   id: string;
   name: string;
@@ -171,6 +174,15 @@ export interface Material {
   base_price: number;
   currency: string;
   index: string;
+  make_or_buy?: MaterialMakeOrBuy;
+  country?: MaterialCountry;
+  incoterms?: string;
+  packaging_type?: string;
+  packaging_cost?: number;
+  delivery_method?: string;
+  delivery_cost?: number;
+  customs_clearance?: number;
+  transaction_costs_pct?: number;
 }
 
 export interface BomItem {
@@ -179,8 +191,12 @@ export interface BomItem {
   scrap_pct: number;
 }
 
+export type PersonnelCategory = 'ОПР' | 'РПП' | 'РСС';
+
 export interface PayrollRole {
   role: string;
+  personnel_category?: PersonnelCategory;
+  shift?: 1 | 2 | 3;
   headcount: number[];
   monthly_salary: number;
   social_pct: number;
@@ -241,6 +257,7 @@ export interface OverheadItem {
     | 'electricity';
   value: number;
   category?: string;
+  attachments?: CapexAttachment[];
 }
 
 export type SgaCategory =
@@ -267,15 +284,30 @@ export type SgaCategory =
   | 'commissions'
   | 'other_admin';
 
+export type PersonnelOverheadValues = Record<PersonnelCategory, number>;
+
+export type PersonnelOverheadRowKey =
+  | 'incentives'
+  | 'vacation'
+  | 'vacation_reserve'
+  | 'non_worked'
+  | 'other_accruals'
+  | 'bonus_reserve'
+  | 'social_override'
+  | 'other';
+
 export interface PersonnelOverheadConfig {
-  incentives: number;
-  vacation: number;
-  vacation_reserve: number;
-  non_worked: number;
-  other_accruals: number;
-  bonus_reserve: number;
-  social_override: number;
-  other: number;
+  incentives: PersonnelOverheadValues;
+  vacation: PersonnelOverheadValues;
+  vacation_reserve: PersonnelOverheadValues;
+  non_worked: PersonnelOverheadValues;
+  other_accruals: PersonnelOverheadValues;
+  bonus_reserve: PersonnelOverheadValues;
+  social_override: PersonnelOverheadValues;
+  other: PersonnelOverheadValues;
+  /** Per-row indexation indicator (WAGE_INDEX, CPI, NONE, ...). */
+  index_indicators?: Partial<Record<PersonnelOverheadRowKey, string>>;
+  /** @deprecated Legacy single indicator for the whole table. */
   index_indicator?: string;
 }
 

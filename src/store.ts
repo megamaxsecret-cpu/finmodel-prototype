@@ -1,5 +1,5 @@
 import type {
-  CapexItem,
+  CapexAttachment,
   EngineResult,
   PortfolioData,
   PriceRule,
@@ -15,6 +15,7 @@ import {
 } from './portfolioData';
 import { DEMO_GANTT_VERSION, createDemoGantt } from './ganttData';
 import { ensureCapexPayments } from './capexDistribution';
+import { normalizePersonnelOverhead } from './personnelOverhead';
 import {
   DEFAULT_TOOLING_GROUPS,
   toolingGroupLabel,
@@ -221,7 +222,9 @@ export function createBlankProjectRecord(
   return createProjectRecord(data, name);
 }
 
-function stripCapexAttachments(items: CapexItem[] | undefined): CapexItem[] | undefined {
+function stripCapexAttachments<T extends { attachments?: CapexAttachment[] }>(
+  items: T[] | undefined,
+): T[] | undefined {
   if (!items) return items;
   return items.map((item) =>
     item.attachments && item.attachments.length > 0
@@ -253,6 +256,7 @@ function stripDocumentContent(data: SampleProject): SampleProject {
     })),
     capex: stripCapexAttachments(data.capex) ?? [],
     tooling_assets: stripCapexAttachments(data.tooling_assets),
+    overhead: stripCapexAttachments(data.overhead) ?? [],
   };
 }
 
@@ -273,6 +277,26 @@ export function sanitizeForStorage(store: ProjectStore): ProjectStore {
 function migrateProject(project: SampleProject): void {
   normalizeFundingData(project.funding, fundingYears(project));
   const scalePriceInputs = !project.project.price_inputs_in_rub;
+
+  const readNumberOrZero = (value: unknown): number => {
+    const numeric = Number(value ?? 0);
+    return Number.isFinite(numeric) ? numeric : 0;
+  };
+  project.materials = (project.materials ?? []).map((material) => ({
+    ...material,
+    make_or_buy: material.make_or_buy === 'Make' ? 'Make' : 'Buy',
+    country:
+      material.country === 'Китай' || material.country === 'Другое'
+        ? material.country
+        : 'РФ',
+    incoterms: material.incoterms || 'EXW',
+    packaging_type: material.packaging_type ?? '',
+    packaging_cost: readNumberOrZero(material.packaging_cost),
+    delivery_method: material.delivery_method ?? '',
+    delivery_cost: readNumberOrZero(material.delivery_cost),
+    customs_clearance: readNumberOrZero(material.customs_clearance),
+    transaction_costs_pct: readNumberOrZero(material.transaction_costs_pct),
+  }));
 
   project.products.forEach((product) => {
     const rule = product.price_rule as LegacyPriceRule | undefined;
@@ -352,18 +376,32 @@ function migrateProject(project: SampleProject): void {
     date: item.date ?? '',
   }));
 
-  project.personnel_overhead = {
-    incentives: project.personnel_overhead?.incentives ?? 0,
-    vacation: project.personnel_overhead?.vacation ?? 0,
-    vacation_reserve: project.personnel_overhead?.vacation_reserve ?? 0,
-    non_worked: project.personnel_overhead?.non_worked ?? 0,
-    other_accruals: project.personnel_overhead?.other_accruals ?? 0,
-    bonus_reserve: project.personnel_overhead?.bonus_reserve ?? 0,
-    social_override: project.personnel_overhead?.social_override ?? 0,
-    other: project.personnel_overhead?.other ?? 0,
-    index_indicator:
-      project.personnel_overhead?.index_indicator ?? 'WAGE_INDEX',
+  project.personnel_overhead = normalizePersonnelOverhead(
+    project.personnel_overhead,
+  );
+
+  const personnelCategoryByGroup: Record<
+    'direct' | 'indirect' | 'sga',
+    'ОПР' | 'РПП' | 'РСС'
+  > = {
+    direct: 'ОПР',
+    indirect: 'РПП',
+    sga: 'РСС',
   };
+  (['direct', 'indirect', 'sga'] as const).forEach((group) => {
+    project.payroll[group].forEach((role) => {
+      if (
+        role.personnel_category !== 'ОПР' &&
+        role.personnel_category !== 'РПП' &&
+        role.personnel_category !== 'РСС'
+      ) {
+        role.personnel_category = personnelCategoryByGroup[group];
+      }
+      if (role.shift !== 1 && role.shift !== 2 && role.shift !== 3) {
+        role.shift = 1;
+      }
+    });
+  });
 
   project.overhead.forEach((item) => {
     if (!item.category) {

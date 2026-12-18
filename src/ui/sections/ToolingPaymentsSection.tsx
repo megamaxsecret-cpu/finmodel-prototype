@@ -308,6 +308,9 @@ export function ToolingPaymentsSection({
 
   const addItem = () => {
     const id = nextToolingItemId(items);
+    const projectYears = yearsOf(project);
+    const emptyByYear: Record<string, number> = {};
+    for (const year of projectYears) emptyByYear[String(year)] = 0;
     update((p) => {
       const list = p.tooling_assets ?? [];
       p.tooling_assets = [
@@ -322,6 +325,8 @@ export function ToolingPaymentsSection({
           life: 1,
           commissioning_year: p.project.start_year,
           payment_mode: 'percent',
+          payment_percents: { ...emptyByYear },
+          payments: { ...emptyByYear },
         },
       ];
     });
@@ -718,8 +723,9 @@ export function ToolingPaymentsSection({
         )}
         <p className="muted small">
           В режиме «Проценты» сумма по годам должна быть 100%; в режиме «Сумма»
-          — равна сумме строки. Оснастка не амортизируется. Если распределение
-          не задано явно, вся сумма относится на год ввода в эксплуатацию.
+          — равна сумме строки. По умолчанию новая строка оснастки не
+          распределена по годам — заполните годовые колонки. Оснастка не
+          амортизируется.
         </p>
       </div>
 

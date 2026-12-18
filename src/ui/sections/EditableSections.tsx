@@ -1,12 +1,15 @@
-import { useRef, useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import * as XLSX from 'xlsx';
 import type {
   CapexAttachment,
   CapexItem,
-  PersonnelOverheadConfig,
   WaccConfig,
 } from '../../types';
+import {
+  normalizePersonnelOverhead,
+  type PersonnelOverheadRowKey,
+} from '../../personnelOverhead';
 import {
   InputGrid,
   type CellPaste,
@@ -31,8 +34,20 @@ import {
   capexExportFilename,
   parseCapexWorkbook,
 } from '../../capexExcel';
+import {
+  buildPersonnelExportWorkbook,
+  buildPersonnelTemplateWorkbook,
+  PERSONNEL_TEMPLATE_FILENAME,
+  parsePersonnelWorkbook,
+  personnelExportFilename,
+  type PersonnelGroupId,
+} from '../../personnelExcel';
 import { FieldList, SectionShell, type SectionProps } from './common';
+import { SectionIcon } from './SectionIcon';
 import { CapexGroupIcon } from './CapexGroupIcon';
+import { PersonnelGroupIcon } from './PersonnelGroupIcon';
+import { PersonnelHeadcountChart } from './PersonnelHeadcountChart';
+import { SectionAccordion } from './SectionAccordion';
 
 export function ProjectSection({ project, update, customers }: SectionProps) {
   const p = project.project;
@@ -313,12 +328,15 @@ export function ProjectSection({ project, update, customers }: SectionProps) {
 
       <section className="input-section project-applications-section">
         <div className="section-head">
-          <div>
-            <h3>Приложения</h3>
-            <p className="muted small">
-              Реестр документов по проекту: номинация, LOI, протокол. Дата — в
-              формате ГГГГ-ММ-ДД.
-            </p>
+          <div className="section-head-main">
+            <SectionIcon title="Приложения" />
+            <div className="section-head-text">
+              <h3>Приложения</h3>
+              <p className="muted small">
+                Реестр документов по проекту: номинация, LOI, протокол. Дата — в
+                формате ГГГГ-ММ-ДД.
+              </p>
+            </div>
           </div>
           <div className="section-head-action">
             <button
@@ -700,119 +718,334 @@ export function MacroSection({ project, update }: SectionProps) {
 }
 
 const PAYROLL_GROUPS = [
-  { id: 'direct', label: 'Прямые' },
-  { id: 'indirect', label: 'Производственные накладные' },
-  { id: 'sga', label: 'Коммерческие и административные' },
+  { id: 'direct', label: 'Прямые', shortLabel: 'Прямые' },
+  {
+    id: 'indirect',
+    label: 'Производственные накладные',
+    shortLabel: 'ПНР',
+  },
+  {
+    id: 'sga',
+    label: 'Коммерческие и административные',
+    shortLabel: 'КиАР',
+  },
 ] as const;
 
 type PayrollGroupId = (typeof PAYROLL_GROUPS)[number]['id'];
 
-const PAYROLL_FILTERS = [
-  { id: 'all', label: 'Весь персонал' },
-  ...PAYROLL_GROUPS,
-] as const;
+const PERSONNEL_CATEGORIES = ['ОПР', 'РПП', 'РСС'] as const;
+type PersonnelCategory = (typeof PERSONNEL_CATEGORIES)[number];
 
-type PayrollFilter = (typeof PAYROLL_FILTERS)[number]['id'];
+function defaultPersonnelCategory(group: PayrollGroupId): PersonnelCategory {
+  if (group === 'direct') return 'ОПР';
+  if (group === 'indirect') return 'РПП';
+  return 'РСС';
+}
 
-const PERSONNEL_OVERHEAD_DEFAULTS: PersonnelOverheadConfig = {
-  incentives: 0,
-  vacation: 0,
-  vacation_reserve: 0,
-  non_worked: 0,
-  other_accruals: 0,
-  bonus_reserve: 0,
-  social_override: 0,
-  other: 0,
-  index_indicator: 'WAGE_INDEX',
+const PERSONNEL_OVERHEAD_ROWS: Array<{
+  id: PersonnelOverheadRowKey;
+  name: string;
+}> = [
+  { id: 'incentives', name: 'Поощрительные выплаты' },
+  { id: 'vacation', name: 'Оплата отпусков' },
+  { id: 'vacation_reserve', name: 'Резерв на отпуска' },
+  {
+    id: 'non_worked',
+    name: 'Оплата за неотработанное время (кроме отпусков)',
+  },
+  { id: 'other_accruals', name: 'Прочие виды начислений' },
+  { id: 'bonus_reserve', name: 'Резерв на премию по итогам года с ЕСН' },
+  { id: 'social_override', name: 'Страховые взносы' },
+  { id: 'other', name: 'Прочие расходы на персонал' },
+];
+
+const PERSONNEL_OVERHEAD_COLUMN_CATEGORY: Record<
+  'opr' | 'rpp' | 'rss',
+  PersonnelCategory
+> = {
+  opr: 'ОПР',
+  rpp: 'РПП',
+  rss: 'РСС',
 };
+
+const PERSONNEL_OVERHEAD_INDEX_OPTIONS = ['WAGE_INDEX', 'CPI', 'NONE'] as const;
+
+const personnelCountFormat = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 0,
+});
 
 export function PersonnelSection({ project, update }: SectionProps) {
   const years = yearsOf(project);
-  const [filter, setFilter] = useState<PayrollFilter>('all');
-  const [selectedKey, setSelectedKey] = useState('direct|0');
+  const initialSelected = (() => {
+    for (const group of PAYROLL_GROUPS) {
+      if (project.payroll[group.id].length > 0) {
+        return new Set([`${group.id}|0`]);
+      }
+    }
+    return new Set<string>();
+  })();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(initialSelected);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [newRoleGroup, setNewRoleGroup] = useState<PayrollGroupId>('direct');
+  const [newRoleName, setNewRoleName] = useState('');
+  const [staffOpen, setStaffOpen] = useState(true);
+  const [headcountMode, setHeadcountMode] = useState(false);
+  const [overheadOpen, setOverheadOpen] = useState(true);
+  const [chartOpen, setChartOpen] = useState(true);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
-  const visibleGroups: PayrollGroupId[] =
-    filter === 'all' ? PAYROLL_GROUPS.map((item) => item.id) : [filter];
+  const selectedCount = selectedIds.size;
 
-  const rows: GridRow[] = visibleGroups.flatMap((groupId) => {
-    const groupLabel =
-      PAYROLL_GROUPS.find((item) => item.id === groupId)?.label ?? groupId;
-    return project.payroll[groupId].map((role, index) => {
-      const key = `${groupId}|${index}`;
+  const rows: GridRow[] = PAYROLL_GROUPS.flatMap((group) =>
+    project.payroll[group.id].map((role, index) => {
+      const key = `${group.id}|${index}`;
       const row: GridRow = {
         id: key,
-        __selected: key === selectedKey ? 1 : 0,
-        ...(filter === 'all' ? { group_label: groupLabel } : {}),
+        __selected: selectedIds.has(key) ? 1 : 0,
+        group_code: group.id,
+        group_icon: '',
+        group_label: group.shortLabel,
+        personnel_category: role.personnel_category ?? defaultPersonnelCategory(group.id),
         role: role.role,
+        shift: String(role.shift ?? 1),
         salary: role.monthly_salary,
         social_pct: role.social_pct,
         allocation_pct: role.allocation_pct ?? 100,
-        __duplicate: '',
-        __delete: '',
       };
       years.forEach((y, i) => {
         row[`h${y}`] = role.headcount[i] ?? 0;
       });
       return row;
-    });
-  });
+    }),
+  );
 
-  const selectedRole = (() => {
-    if (!selectedKey) return undefined;
-    const [groupId, indexStr] = selectedKey.split('|');
-    return project.payroll[groupId as PayrollGroupId]?.[Number(indexStr)];
-  })();
+  const allRoles = PAYROLL_GROUPS.flatMap((group) => project.payroll[group.id]);
+  const headcountTotals = years.map((_, yearIndex) =>
+    allRoles.reduce((sum, role) => sum + (role.headcount[yearIndex] ?? 0), 0),
+  );
+  const averageSalary =
+    allRoles.length > 0
+      ? Math.round(
+          (allRoles.reduce(
+            (sum, role) => sum + (Number(role.monthly_salary) || 0),
+            0,
+          ) /
+            allRoles.length) *
+            10,
+        ) / 10
+      : 0;
+
+  const renderHeadcountSummaryCell = (value: unknown, yearIndex: number) => {
+    const total = Number(value) || 0;
+    const previous =
+      yearIndex > 0 ? (headcountTotals[yearIndex - 1] ?? 0) : null;
+    const diff = previous === null ? 0 : total - previous;
+    const previousYear = yearIndex > 0 ? years[yearIndex - 1] : '';
+    return (
+      <span className="personnel-summary-headcount">
+        <span>{personnelCountFormat.format(total)}</span>
+        {previous !== null && diff !== 0 && (
+          <span
+            className={`personnel-trend-icon ${diff > 0 ? 'is-up' : 'is-down'}`}
+            title={`${diff > 0 ? '+' : '−'}${personnelCountFormat.format(
+              Math.abs(diff),
+            )} к ${previousYear} г.`}
+            aria-label={`${
+              diff > 0 ? 'Увеличение' : 'Снижение'
+            } на ${personnelCountFormat.format(Math.abs(diff))} к ${previousYear} г.`}
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              {diff > 0 ? (
+                <path d="M5 8.2V1.8M5 1.8 2 4.8M5 1.8l3 3" />
+              ) : (
+                <path d="M5 1.8v6.4M5 8.2 2 5.2M5 8.2l3-3" />
+              )}
+            </svg>
+          </span>
+        )}
+      </span>
+    );
+  };
+
+  const groupColumns: GridColumn[] = headcountMode
+    ? []
+    : [
+        {
+          field: 'group_icon',
+          header: '',
+          width: 40,
+          minWidth: 36,
+          pinned: 'left',
+          renderCell: (_value, data) => (
+            <PersonnelGroupIcon
+              group={String(data.group_code ?? 'direct')}
+              label={String(data.group_label ?? '')}
+            />
+          ),
+        },
+        {
+          field: 'group_label',
+          header: 'Группа',
+          editable: true,
+          options: PAYROLL_GROUPS.map((group) => group.shortLabel),
+          width: 225,
+          pinned: 'left',
+          sortable: true,
+          filter: true,
+        },
+      ];
+
+  const payrollDetailColumns: GridColumn[] = headcountMode
+    ? []
+    : [
+        {
+          field: 'salary',
+          header: 'Оклад/мес',
+          editable: true,
+          numeric: true,
+          width: 120,
+          sortable: true,
+          filter: true,
+        },
+        {
+          field: 'social_pct',
+          header: 'Соц. взносы, %',
+          editable: true,
+          numeric: true,
+          percent: true,
+          width: 140,
+          sortable: true,
+          filter: true,
+        },
+        {
+          field: 'allocation_pct',
+          header: 'Распределение, %',
+          editable: true,
+          numeric: true,
+          percent: true,
+          width: 150,
+          sortable: true,
+          filter: true,
+        },
+      ];
 
   const columns: GridColumn[] = [
-    { field: '__select', header: '', width: 48, minWidth: 40 },
-    ...(filter === 'all'
-      ? [{ field: 'group_label', header: 'Группа', width: 220 }]
-      : []),
-    { field: 'role', header: 'Роль', editable: true, width: 190 },
     {
-      field: 'salary',
-      header: 'Оклад/мес',
+      field: '__select',
+      header: '',
+      width: 48,
+      minWidth: 40,
+      pinned: 'left',
+      selectAll: true,
+    },
+    ...groupColumns,
+    {
+      field: 'personnel_category',
+      header: 'Категория персонала',
       editable: true,
-      numeric: true,
-      width: 120,
+      options: [...PERSONNEL_CATEGORIES],
+      width: headcountMode ? 185 : 195,
+      sortable: true,
+      filter: true,
     },
     {
-      field: 'social_pct',
-      header: 'Соц. взносы, %',
+      field: 'role',
+      header: 'Роль',
       editable: true,
-      numeric: true,
-      percent: true,
-      width: 140,
+      width: headcountMode ? 175 : 200,
+      sortable: true,
+      filter: true,
     },
     {
-      field: 'allocation_pct',
-      header: 'Распределение, %',
+      field: 'shift',
+      header: 'Смена',
       editable: true,
-      numeric: true,
-      percent: true,
-      width: 150,
+      options: ['1', '2', '3'],
+      width: headcountMode ? 85 : 100,
+      sortable: true,
+      filter: true,
     },
-    ...years.map((y) => ({
+    ...payrollDetailColumns,
+    ...years.map((y, yearIndex) => ({
       field: `h${y}`,
       header: String(y),
       editable: true,
       numeric: true,
-      width: 95,
+      sortable: true,
+      filter: true,
+      renderSummaryCell: (value: unknown) =>
+        renderHeadcountSummaryCell(value, yearIndex),
+      ...(headcountMode ? { minWidth: 56 } : { width: 95 }),
     })),
-    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
-    { field: '__delete', header: '', width: 60, minWidth: 40 },
   ];
+
+  const personnelSummaryRow: GridRow = {
+    id: '',
+    __summary: 1,
+    __selected: 0,
+    group_code: '',
+    group_icon: '',
+    group_label: headcountMode ? '' : 'Итого',
+    personnel_category: headcountMode ? 'Итого' : '',
+    role: '',
+    shift: '',
+    salary: averageSalary,
+  };
+  years.forEach((y, index) => {
+    personnelSummaryRow[`h${y}`] = headcountTotals[index] ?? 0;
+  });
 
   const onChange = (rowId: string, field: string, value: unknown) => {
     const [groupId, indexStr] = rowId.split('|');
     const index = Number(indexStr);
+    const groupIdTyped = groupId as PayrollGroupId;
+
+    if (field === 'group_label') {
+      const targetGroup = PAYROLL_GROUPS.find(
+        (group) => group.shortLabel === String(value),
+      );
+      const source = project.payroll[groupIdTyped]?.[index];
+      if (!targetGroup || !source || targetGroup.id === groupIdTyped) return;
+      const newIndex = project.payroll[targetGroup.id].length;
+      update((p) => {
+        const [moved] = p.payroll[groupIdTyped].splice(index, 1);
+        if (!moved) return;
+        p.payroll[targetGroup.id].push(moved);
+      });
+      setSelectedIds(new Set([`${targetGroup.id}|${newIndex}`]));
+      return;
+    }
+
     update((p) => {
-      const list = p.payroll[groupId as PayrollGroupId];
+      const list = p.payroll[groupIdTyped];
       const role = list[index];
       if (!role) return;
 
       if (field === 'role') role.role = String(value);
-      else if (field === 'salary') role.monthly_salary = Number(value);
+      else if (field === 'personnel_category') {
+        const next = String(value) as PersonnelCategory;
+        if ((PERSONNEL_CATEGORIES as readonly string[]).includes(next)) {
+          role.personnel_category = next;
+        }
+      } else if (field === 'shift') {
+        const next = Number(value);
+        if (next === 1 || next === 2 || next === 3) {
+          role.shift = next;
+        }
+      } else if (field === 'salary') role.monthly_salary = Number(value);
       else if (field === 'social_pct') role.social_pct = Number(value);
       else if (field === 'allocation_pct') role.allocation_pct = Number(value);
       else if (field.startsWith('h')) {
@@ -824,122 +1057,208 @@ export function PersonnelSection({ project, update }: SectionProps) {
     });
   };
 
+  const openAddRoleModal = () => {
+    const selectedKey = selectedIds.values().next().value as string | undefined;
+    const preferredGroup = selectedKey?.split('|')[0] as
+      | PayrollGroupId
+      | undefined;
+    setNewRoleGroup(
+      preferredGroup && PAYROLL_GROUPS.some((g) => g.id === preferredGroup)
+        ? preferredGroup
+        : 'direct',
+    );
+    setNewRoleName('');
+    setAddModalOpen(true);
+  };
+
   const addRole = () => {
-    const targetGroup: PayrollGroupId =
-      filter === 'all'
-        ? selectedKey
-          ? (selectedKey.split('|')[0] as PayrollGroupId)
-          : 'direct'
-        : filter;
+    const targetGroup = newRoleGroup;
     const index = project.payroll[targetGroup].length;
+    const name = newRoleName.trim() || `Новая роль ${index + 1}`;
 
     update((p) => {
       p.payroll[targetGroup].push({
-        role: `Новая роль ${index + 1}`,
+        role: name,
+        personnel_category: defaultPersonnelCategory(targetGroup),
+        shift: 1,
         headcount: years.map(() => 0),
         monthly_salary: 0,
         social_pct: 30,
         allocation_pct: 100,
       });
     });
-    setSelectedKey(`${targetGroup}|${index}`);
+    setSelectedIds(new Set([`${targetGroup}|${index}`]));
+    setAddModalOpen(false);
+    setNewRoleName('');
   };
 
-  const duplicateRole = (rowId: string) => {
-    const [groupId, indexStr] = rowId.split('|');
-    const groupIdTyped = groupId as PayrollGroupId;
-    const list = project.payroll[groupIdTyped];
-    const source = list[Number(indexStr)];
-    if (!source) return;
-
-    const newIndex = list.length;
+  const duplicateSelected = () => {
+    if (selectedIds.size === 0) return;
+    const newKeys: string[] = [];
     update((p) => {
-      p.payroll[groupIdTyped].push({
-        ...structuredClone(source),
-        role: `${source.role} (копия)`,
-      });
+      for (const group of PAYROLL_GROUPS) {
+        const list = p.payroll[group.id];
+        const selectedIndexes = list
+          .map((_, index) => index)
+          .filter((index) => selectedIds.has(`${group.id}|${index}`));
+        for (const index of selectedIndexes) {
+          const source = list[index];
+          if (!source) continue;
+          list.push({
+            ...structuredClone(source),
+            role: `${source.role} (копия)`,
+          });
+          newKeys.push(`${group.id}|${list.length - 1}`);
+        }
+      }
     });
-    setSelectedKey(`${groupId}|${newIndex}`);
+    if (newKeys.length > 0) setSelectedIds(new Set(newKeys));
   };
 
-  const deleteRole = (rowId: string) => {
-    const [groupId, indexStr] = rowId.split('|');
-    const groupIdTyped = groupId as PayrollGroupId;
-    const index = Number(indexStr);
-    if (!project.payroll[groupIdTyped][index]) return;
-
+  const deleteSelected = () => {
+    if (selectedIds.size === 0) return;
     update((p) => {
-      p.payroll[groupIdTyped].splice(index, 1);
+      for (const group of PAYROLL_GROUPS) {
+        p.payroll[group.id] = p.payroll[group.id].filter(
+          (_, index) => !selectedIds.has(`${group.id}|${index}`),
+        );
+      }
     });
-    setSelectedKey('');
+    setSelectedIds(new Set());
   };
 
   const onClick = (rowId: string, field: string) => {
     if (field === '__select') {
-      setSelectedKey(rowId);
-    } else if (field === '__duplicate') {
-      duplicateRole(rowId);
-    } else if (field === '__delete') {
-      deleteRole(rowId);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(rowId)) next.delete(rowId);
+        else next.add(rowId);
+        return next;
+      });
     }
   };
 
-  const personnelOverhead: PersonnelOverheadConfig = {
-    ...PERSONNEL_OVERHEAD_DEFAULTS,
-    ...(project.personnel_overhead ?? {}),
+  const exportPersonnelToExcel = () => {
+    const workbook = buildPersonnelExportWorkbook(project.payroll, years);
+    XLSX.writeFile(workbook, personnelExportFilename(project.project.name));
   };
 
-  const personnelOverheadRows: GridRow[] = [
-    {
-      id: 'incentives',
-      name: 'Поощрительные выплаты',
-      amount: personnelOverhead.incentives ?? 0,
-    },
-    {
-      id: 'vacation',
-      name: 'Оплата отпусков',
-      amount: personnelOverhead.vacation ?? 0,
-    },
-    {
-      id: 'vacation_reserve',
-      name: 'Резерв на отпуска',
-      amount: personnelOverhead.vacation_reserve ?? 0,
-    },
-    {
-      id: 'non_worked',
-      name: 'Оплата за неотработанное время (кроме отпусков)',
-      amount: personnelOverhead.non_worked ?? 0,
-    },
-    {
-      id: 'other_accruals',
-      name: 'Прочие виды начислений',
-      amount: personnelOverhead.other_accruals ?? 0,
-    },
-    {
-      id: 'bonus_reserve',
-      name: 'Резерв на премию по итогам года с ЕСН',
-      amount: personnelOverhead.bonus_reserve ?? 0,
-    },
-    {
-      id: 'social_override',
-      name: 'Страховые взносы',
-      amount: personnelOverhead.social_override ?? 0,
-    },
-    {
-      id: 'other',
-      name: 'Прочие расходы на персонал',
-      amount: personnelOverhead.other ?? 0,
-    },
-  ];
+  const downloadPersonnelTemplate = () => {
+    const workbook = buildPersonnelTemplateWorkbook(years);
+    XLSX.writeFile(workbook, PERSONNEL_TEMPLATE_FILENAME);
+  };
+
+  const closeImportModal = () => {
+    setImportModalOpen(false);
+    setImportErrors([]);
+    if (importFileRef.current) importFileRef.current.value = '';
+  };
+
+  const onImportFileSelected = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImportErrors([]);
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = parsePersonnelWorkbook(buffer, years);
+      if (parsed.errors.length > 0) {
+        setImportErrors(parsed.errors);
+        return;
+      }
+      const counters: Record<PersonnelGroupId, number> =
+        importMode === 'append'
+          ? {
+              direct: project.payroll.direct.length,
+              indirect: project.payroll.indirect.length,
+              sga: project.payroll.sga.length,
+            }
+          : { direct: 0, indirect: 0, sga: 0 };
+      const newKeys: string[] = [];
+      for (const row of parsed.rows) {
+        newKeys.push(`${row.group}|${counters[row.group]}`);
+        counters[row.group] += 1;
+      }
+      update((p) => {
+        if (importMode === 'replace') {
+          p.payroll = { direct: [], indirect: [], sga: [] };
+        }
+        for (const row of parsed.rows) {
+          p.payroll[row.group].push({
+            role: row.role,
+            personnel_category: row.personnel_category,
+            shift: row.shift,
+            headcount: [...row.headcount],
+            monthly_salary: row.monthly_salary,
+            social_pct: row.social_pct,
+            allocation_pct: row.allocation_pct,
+          });
+        }
+      });
+      setSelectedIds(new Set(newKeys));
+      closeImportModal();
+    } catch (error) {
+      setImportErrors([
+        error instanceof Error
+          ? error.message
+          : 'Не удалось импортировать файл Excel.',
+      ]);
+    }
+  };
+
+  const selectionWord =
+    selectedCount === 0
+      ? 'выбранные'
+      : selectedCount === 1
+        ? 'выбранный'
+        : `выбранные (${selectedCount})`;
+
+  const personnelOverhead = normalizePersonnelOverhead(
+    project.personnel_overhead,
+  );
+
+  const personnelOverheadRows: GridRow[] = PERSONNEL_OVERHEAD_ROWS.map(
+    ({ id, name }) => ({
+      id,
+      name,
+      index_indicator: personnelOverhead.index_indicators?.[id] ?? 'WAGE_INDEX',
+      opr: personnelOverhead[id]['ОПР'],
+      rpp: personnelOverhead[id]['РПП'],
+      rss: personnelOverhead[id]['РСС'],
+    }),
+  );
 
   const personnelOverheadColumns: GridColumn[] = [
-    { field: 'name', header: 'Статья', width: 360 },
+    { field: 'name', header: 'Статья', width: 300 },
     {
-      field: 'amount',
-      header: 'На сотрудника, тыс. руб./год',
+      field: 'index_indicator',
+      header: 'Индексация',
+      editable: true,
+      options: [...PERSONNEL_OVERHEAD_INDEX_OPTIONS],
+      width: 150,
+    },
+    {
+      field: 'opr',
+      header: 'ОПР, тыс. руб./год',
       editable: true,
       numeric: true,
-      width: 240,
+      width: 180,
+    },
+    {
+      field: 'rpp',
+      header: 'РПП, тыс. руб./год',
+      editable: true,
+      numeric: true,
+      width: 180,
+    },
+    {
+      field: 'rss',
+      header: 'РСС, тыс. руб./год',
+      editable: true,
+      numeric: true,
+      width: 180,
     },
   ];
 
@@ -948,24 +1267,42 @@ export function PersonnelSection({ project, update }: SectionProps) {
     field: string,
     value: unknown,
   ) => {
-    if (field !== 'amount') return;
-    const key = rowId as keyof PersonnelOverheadConfig;
+    const key = rowId as PersonnelOverheadRowKey;
+    if (field === 'index_indicator') {
+      const nextIndex = String(value);
+      if (
+        !(PERSONNEL_OVERHEAD_INDEX_OPTIONS as readonly string[]).includes(
+          nextIndex,
+        )
+      ) {
+        return;
+      }
+      update((p) => {
+        const current = normalizePersonnelOverhead(p.personnel_overhead);
+        p.personnel_overhead = {
+          ...current,
+          index_indicators: {
+            ...current.index_indicators,
+            [key]: nextIndex,
+          },
+        };
+      });
+      return;
+    }
+    const category =
+      PERSONNEL_OVERHEAD_COLUMN_CATEGORY[
+        field as keyof typeof PERSONNEL_OVERHEAD_COLUMN_CATEGORY
+      ];
+    if (!category) return;
+    const numeric = Number(value);
     update((p) => {
-      const current = {
-        ...PERSONNEL_OVERHEAD_DEFAULTS,
-        ...(p.personnel_overhead ?? {}),
+      const current = normalizePersonnelOverhead(p.personnel_overhead);
+      const next = { ...current };
+      next[key] = {
+        ...current[key],
+        [category]: Number.isFinite(numeric) ? numeric : 0,
       };
-      p.personnel_overhead = { ...current, [key]: Number(value) };
-    });
-  };
-
-  const onPersonnelOverheadIndexChange = (value: string) => {
-    update((p) => {
-      const current = {
-        ...PERSONNEL_OVERHEAD_DEFAULTS,
-        ...(p.personnel_overhead ?? {}),
-      };
-      p.personnel_overhead = { ...current, index_indicator: value };
+      p.personnel_overhead = next;
     });
   };
 
@@ -973,92 +1310,454 @@ export function PersonnelSection({ project, update }: SectionProps) {
     <SectionShell
       title="Персонал"
       hint="Группы соответствуют трём категориям затрат: прямые, производственные накладные, коммерческие и административные. Численность по годам, оклад в месяц (тыс. руб.), страховые взносы и распределение — по каждой роли."
-    >
-      <div className="toolbar">
-        <label className="inline-field">
-          Фильтр:
-          <select
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value as PayrollFilter);
-              setSelectedKey('');
-            }}
+      action={
+        <div className="toolbar capex-toolbar">
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={openAddRoleModal}
+            title="Добавить роль"
+            aria-label="Добавить роль"
           >
-            {PAYROLL_FILTERS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button onClick={addRole}>Добавить роль</button>
-        <button
-          onClick={() => duplicateRole(selectedKey)}
-          disabled={!selectedRole}
-        >
-          Дублировать выбранную
-        </button>
-        <button onClick={() => deleteRole(selectedKey)} disabled={!selectedRole}>
-          Удалить выбранную
-        </button>
-      </div>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={duplicateSelected}
+            disabled={selectedCount === 0}
+            title={`Дублировать ${selectionWord}`}
+            aria-label={`Дублировать ${selectionWord}`}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="icon-tool-btn icon-tool-btn-danger"
+            onClick={deleteSelected}
+            disabled={selectedCount === 0}
+            title={`Удалить ${selectionWord}`}
+            aria-label={`Удалить ${selectionWord}`}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6" />
+              <path d="M14 11v6" />
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </button>
+          <span className="capex-toolbar-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={() => {
+              setImportErrors([]);
+              setImportModalOpen(true);
+            }}
+            title="Импорт из Excel"
+            aria-label="Импорт из Excel"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="M7 10l5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={exportPersonnelToExcel}
+            title="Экспорт в Excel"
+            aria-label="Экспорт в Excel"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 15V3" />
+              <path d="M7 8l5-5 5 5" />
+              <path d="M5 21h14" />
+            </svg>
+          </button>
+          <span className="capex-toolbar-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className={`icon-tool-btn${headcountMode ? ' is-active' : ''}`}
+            onClick={() => setHeadcountMode((value) => !value)}
+            aria-pressed={headcountMode}
+            title={
+              headcountMode
+                ? 'Режим ввода численности: показать все колонки'
+                : 'Режим ввода численности: скрыть лишние колонки и расширить годы'
+            }
+            aria-label="Режим ввода численности"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16M15 4v16" />
+            </svg>
+          </button>
+        </div>
+      }
+    >
+      <SectionAccordion
+        title="Численность и оплата труда"
+        open={staffOpen}
+        onToggle={() => setStaffOpen((value) => !value)}
+      >
+        <div className="capex-grid-scope">
+          <InputGrid
+            key={
+              headcountMode
+                ? 'personnel-headcount-mode'
+                : 'personnel-standard-mode'
+            }
+            rows={rows}
+            columns={columns}
+            onCellChange={onChange}
+            onCellClicked={onClick}
+            onSelectAllChange={(selectAll) => {
+              setSelectedIds(
+                selectAll
+                  ? new Set(
+                      PAYROLL_GROUPS.flatMap((group) =>
+                        project.payroll[group.id].map(
+                          (_, index) => `${group.id}|${index}`,
+                        ),
+                      ),
+                    )
+                  : new Set(),
+              );
+            }}
+            pinnedBottomRowData={allRoles.length > 0 ? [personnelSummaryRow] : []}
+            height={420}
+            headerHeight={42}
+          />
+        </div>
 
-      <InputGrid
-        rows={rows}
-        columns={columns}
-        onCellChange={onChange}
-        onCellClicked={onClick}
-        height={320}
-      />
-
-      <p className="muted small">
-        Оклад индексируется по индикатору <code>WAGE_INDEX</code> из раздела
-        «Макро». Распределение — доля роли, относимая на проект (100% — вся).
-        {project.project.labor_method === 'routing' &&
-          ' Для прямого труда выбран метод по техпроцессу, поэтому прямой ФОТ в расчёте не используется.'}
-      </p>
-
-      {rows.length === 0 && (
         <p className="muted small">
-          {filter === 'all'
-            ? 'Список персонала пуст.'
-            : 'В этой группе пока нет ролей.'}
+          Оклад индексируется по индикатору <code>WAGE_INDEX</code> из раздела
+          «Макро». Распределение — доля роли, относимая на проект (100% — вся).
+          {project.project.labor_method === 'routing' &&
+            ' Для прямого труда выбран метод по техпроцессу, поэтому прямой ФОТ в расчёте не используется.'}
         </p>
+
+        {rows.length === 0 && (
+          <p className="muted small">Список персонала пуст.</p>
+        )}
+      </SectionAccordion>
+
+      {addModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setAddModalOpen(false);
+          }}
+        >
+          <div
+            className="capex-attachments-modal capex-import-modal personnel-add-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Добавить роль"
+          >
+            <div className="capex-attachments-head">
+              <div>
+                <div className="eyebrow">Персонал</div>
+                <h3>Добавить роль</h3>
+              </div>
+              <button
+                type="button"
+                className="capex-attachments-close"
+                onClick={() => setAddModalOpen(false)}
+                aria-label="Закрыть"
+              >
+                ×
+              </button>
+            </div>
+            <div className="personnel-add-body">
+              <label className="personnel-add-field">
+                <span>Группа персонала</span>
+                <select
+                  value={newRoleGroup}
+                  onChange={(event) =>
+                    setNewRoleGroup(event.target.value as PayrollGroupId)
+                  }
+                >
+                  {PAYROLL_GROUPS.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="personnel-add-field">
+                <span>Название роли</span>
+                <input
+                  type="text"
+                  value={newRoleName}
+                  placeholder={`Новая роль ${
+                    project.payroll[newRoleGroup].length + 1
+                  }`}
+                  onChange={(event) => setNewRoleName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      addRole();
+                    }
+                  }}
+                />
+              </label>
+              <div className="personnel-add-actions">
+                <button
+                  type="button"
+                  className="capex-import-cancel"
+                  onClick={() => setAddModalOpen(false)}
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  className="capex-import-upload"
+                  onClick={addRole}
+                >
+                  Добавить
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
-      <h4 className="subhead">Накладные расходы на персонал (SG&A)</h4>
-      <div className="toolbar">
-        <label className="inline-field">
-          Индексация:
-          <select
-            value={personnelOverhead.index_indicator ?? 'WAGE_INDEX'}
-            onChange={(event) =>
-              onPersonnelOverheadIndexChange(event.target.value)
-            }
+      {importModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeImportModal();
+          }}
+        >
+          <div
+            className="capex-attachments-modal capex-import-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Импорт персонала из Excel"
           >
-            <option value="WAGE_INDEX">WAGE_INDEX</option>
-            <option value="CPI">CPI</option>
-            <option value="NONE">NONE</option>
-          </select>
-        </label>
-      </div>
+            <div className="capex-attachments-head">
+              <div>
+                <div className="eyebrow">Импорт персонала</div>
+                <h3>Импорт из Excel</h3>
+              </div>
+              <button
+                type="button"
+                className="capex-attachments-close"
+                onClick={closeImportModal}
+                aria-label="Закрыть"
+              >
+                ×
+              </button>
+            </div>
+            <div className="capex-import-body">
+              <p className="capex-import-text">
+                Скачайте шаблон, заполните лист «Персонал» и загрузите файл
+                Excel. Годовые колонки шаблона соответствуют годам проекта:{' '}
+                {years[0]}–{years[years.length - 1]}.
+              </p>
+              <div className="capex-import-template">
+                <button
+                  type="button"
+                  className="capex-import-template-btn"
+                  onClick={downloadPersonnelTemplate}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3v12" />
+                    <path d="M7 10l5 5 5-5" />
+                    <path d="M5 21h14" />
+                  </svg>
+                  Скачать шаблон Excel
+                </button>
+                <span className="capex-import-template-note">
+                  Шаблон содержит листы «Персонал», «Пример» и «Подсказка».
+                </span>
+              </div>
 
-      <InputGrid
-        rows={personnelOverheadRows}
-        columns={personnelOverheadColumns}
-        onCellChange={onPersonnelOverheadChange}
-        height={300}
-      />
+              <fieldset className="capex-import-modes">
+                <legend>Режим импорта</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="personnel-import-mode"
+                    checked={importMode === 'replace'}
+                    onChange={() => setImportMode('replace')}
+                  />
+                  <span>Заменить текущую таблицу персонала</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="personnel-import-mode"
+                    checked={importMode === 'append'}
+                    onChange={() => setImportMode('append')}
+                  />
+                  <span>Добавить строки к текущим ролям</span>
+                </label>
+              </fieldset>
 
-      <p className="muted small">
-        Суммы вводятся в базовом году на одного сотрудника группы
-        «Коммерческие и административные», тыс. руб./год. По годам умножаются
-        на численность группы и индексируются.
-      </p>
-      <p className="muted small">
-        «Страховые взносы»: 0 — использовать расчёт от ФОТ по ролям;
-        положительное значение — задать сумму на сотрудника вручную.
-      </p>
+              {importErrors.length > 0 && (
+                <div className="capex-import-errors" role="alert">
+                  <strong>Импорт не выполнен:</strong>
+                  <ul>
+                    {importErrors.slice(0, 12).map((error, index) => (
+                      <li key={`${index}-${error}`}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="capex-import-actions">
+                <label className="capex-import-upload">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 15V3" />
+                    <path d="M7 8l5-5 5 5" />
+                    <path d="M5 21h14" />
+                  </svg>
+                  Выбрать файл Excel
+                  <input
+                    ref={importFileRef}
+                    type="file"
+                    accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    onChange={onImportFileSelected}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="capex-import-cancel"
+                  onClick={closeImportModal}
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <SectionAccordion
+        title="Накладные расходы на персонал"
+        open={overheadOpen}
+        onToggle={() => setOverheadOpen((value) => !value)}
+      >
+        <InputGrid
+          rows={personnelOverheadRows}
+          columns={personnelOverheadColumns}
+          onCellChange={onPersonnelOverheadChange}
+          height={300}
+        />
+
+        <p className="muted small">
+          Суммы вводятся в базовом году на одного сотрудника категории (ОПР,
+          РПП, РСС), тыс. руб./год. По годам умножаются на численность
+          сотрудников категории и индексируются по индексу, выбранному в
+          строке. Расходы по ОПР включаются в прямой труд, по РПП — в
+          производственный персонал, по РСС — в SG&A.
+        </p>
+        <p className="muted small">
+          «Страховые взносы»: 0 — использовать расчёт от ФОТ по ролям;
+          положительное значение — задать сумму на сотрудника вручную для
+          соответствующей категории.
+        </p>
+      </SectionAccordion>
+
+      <SectionAccordion
+        title="Численность по годам"
+        open={chartOpen}
+        onToggle={() => setChartOpen((value) => !value)}
+      >
+        <PersonnelHeadcountChart years={years} payroll={project.payroll} />
+      </SectionAccordion>
     </SectionShell>
   );
 }

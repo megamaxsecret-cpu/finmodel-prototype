@@ -67,7 +67,7 @@ function addHelpSheet(wb: XLSX.WorkBook, years: number[]): void {
     ['Годовые колонки', yearRange],
     [
       'Годовые колонки',
-      'Если оставить пустыми, вся сумма относится на год ввода в эксплуатацию.',
+      'Если оставить пустыми, строка не распределяется по годам — заполните годовые колонки.',
     ],
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -357,7 +357,6 @@ export function parseToolingWorkbook(
     }
 
     const values: Record<string, number> = {};
-    let hasYearValues = false;
     for (const { year, index } of yearColumns) {
       const raw = row[index];
       if (raw === '' || raw === null || raw === undefined) {
@@ -373,7 +372,6 @@ export function parseToolingWorkbook(
         continue;
       }
       values[String(year)] = roundTo(parsed);
-      if (parsed !== 0) hasYearValues = true;
     }
 
     if (hasRowError) continue;
@@ -389,7 +387,7 @@ export function parseToolingWorkbook(
       payment_mode: modeValue.mode,
     };
 
-    if (yearColumns.length > 0 && hasYearValues) {
+    if (yearColumns.length > 0) {
       if (modeValue.mode === 'percent') {
         const percents: Record<string, number> = {};
         const payments: Record<string, number> = {};

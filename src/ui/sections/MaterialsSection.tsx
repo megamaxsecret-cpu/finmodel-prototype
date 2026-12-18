@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import type { Material } from '../../types';
 import { InputGrid, type GridColumn, type GridRow } from '../InputGrid';
 import { ReadOnlyTable, SectionShell, type SectionProps } from './common';
 import { projectUnitScale } from '../../units';
+import { SectionAccordion } from './SectionAccordion';
+import { MaterialCategoryIcon } from './MaterialCategoryIcon';
 
 const MATERIAL_CATEGORIES = [
   'Закупной компонент',
@@ -9,21 +12,46 @@ const MATERIAL_CATEGORIES = [
   'Вспомогательный материал',
 ];
 
+const MAKE_OR_BUY_OPTIONS = ['Make', 'Buy'];
+const MATERIAL_COUNTRY_OPTIONS = ['РФ', 'Китай', 'Другое'];
+const INCOTERMS_OPTIONS = [
+  'EXW',
+  'FCA',
+  'FAS',
+  'FOB',
+  'CFR',
+  'CIF',
+  'CPT',
+  'CIP',
+  'DAP',
+  'DPU',
+  'DDP',
+];
+
+function nextMaterialNumber(materials: Array<{ id: string }>): number {
+  const numbers = materials
+    .map((material) => /^M(\d+)$/i.exec(material.id)?.[1])
+    .filter((value): value is string => Boolean(value))
+    .map(Number);
+  const max = numbers.length > 0 ? Math.max(...numbers) : 0;
+  return Math.max(max, materials.length);
+}
+
 export function MaterialsSection({ project, update }: SectionProps) {
   const [bomProduct, setBomProduct] = useState(project.products[0]?.id ?? '');
   const [sourceBomProduct, setSourceBomProduct] = useState(
     project.products.find((p) => p.id !== (project.products[0]?.id ?? ''))?.id ??
       '',
   );
-  const [selectedMaterialId, setSelectedMaterialId] = useState(
-    project.materials[0]?.id ?? '',
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(project.materials[0] ? [project.materials[0].id] : []),
   );
+  const [materialsOpen, setMaterialsOpen] = useState(true);
+  const [bomOpen, setBomOpen] = useState(true);
+  const [costOpen, setCostOpen] = useState(true);
+  const [logisticsMode, setLogisticsMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const selectedMaterial =
-    project.materials.find((m) => m.id === selectedMaterialId) ??
-    project.materials[0];
 
   const materialIds = project.materials.map((m) => m.id);
   const usedMaterials = new Set(
@@ -31,57 +59,210 @@ export function MaterialsSection({ project, update }: SectionProps) {
   );
 
   const unitScale = projectUnitScale(project.project.unit);
+  const selectedCount = selectedIds.size;
 
   const materialRows: GridRow[] = project.materials.map((m) => ({
     id: m.id,
-    __selected: selectedMaterial?.id === m.id ? 1 : 0,
+    __selected: selectedIds.has(m.id) ? 1 : 0,
+    category_icon: '',
     name: m.name,
     category: m.category ?? '',
     uom: m.uom,
     currency: m.currency,
     base_price: m.base_price * unitScale,
     index: m.index,
+    make_or_buy: m.make_or_buy ?? 'Buy',
+    country: m.country ?? 'РФ',
+    incoterms: m.incoterms ?? 'EXW',
+    packaging_type: m.packaging_type ?? '',
+    packaging_cost: m.packaging_cost ?? 0,
+    delivery_method: m.delivery_method ?? '',
+    delivery_cost: m.delivery_cost ?? 0,
+    customs_clearance: m.customs_clearance ?? 0,
+    transaction_costs_pct: m.transaction_costs_pct ?? 0,
     used: usedMaterials.has(m.id) ? 'Да' : 'Нет',
-    __duplicate: '',
-    __delete: '',
   }));
 
   const materialColumns: GridColumn[] = [
-    { field: '__select', header: '', width: 48, minWidth: 40 },
-    { field: 'id', header: 'Код', width: 90 },
-    { field: 'name', header: 'Название', editable: true, width: 180 },
     {
-      field: 'category',
-      header: 'Категория',
-      editable: true,
-      options: MATERIAL_CATEGORIES,
-      width: 180,
-    },
-    { field: 'uom', header: 'UoM', editable: true, width: 80 },
-    {
-      field: 'currency',
-      header: 'Валюта',
-      editable: true,
-      options: ['RUB', 'USD', 'EUR', 'CNY'],
-      width: 90,
+      field: '__select',
+      header: '',
+      width: 48,
+      minWidth: 40,
+      pinned: 'left',
+      selectAll: true,
     },
     {
-      field: 'base_price',
-      header: 'Базовая цена, ед.',
+      field: 'id',
+      header: 'Код',
+      width: 80,
+      minWidth: 60,
+      pinned: 'left',
+      sortable: true,
+      filter: true,
+    },
+    ...(logisticsMode
+      ? []
+      : ([
+          {
+            field: 'category_icon',
+            header: '',
+            width: 38,
+            minWidth: 34,
+            pinned: 'left',
+            renderCell: (_value, data) => (
+              <MaterialCategoryIcon category={String(data.category ?? '')} />
+            ),
+          },
+          {
+            field: 'category',
+            header: 'Категория',
+            editable: true,
+            options: MATERIAL_CATEGORIES,
+            width: 195,
+            pinned: 'left',
+            sortable: true,
+            filter: true,
+          },
+        ] satisfies GridColumn[])),
+    {
+      field: 'name',
+      header: 'Название',
+      editable: true,
+      width: 175,
+      sortable: true,
+      filter: true,
+    },
+    ...(logisticsMode
+      ? []
+      : ([
+          {
+            field: 'uom',
+            header: 'UoM',
+            editable: true,
+            width: 95,
+            sortable: true,
+            filter: true,
+          },
+          {
+            field: 'currency',
+            header: 'Валюта',
+            editable: true,
+            options: ['RUB', 'USD', 'EUR', 'CNY'],
+            width: 110,
+            sortable: true,
+            filter: true,
+          },
+          {
+            field: 'base_price',
+            header: 'Базовая цена, ед.',
+            editable: true,
+            numeric: true,
+            width: 175,
+            sortable: true,
+            filter: true,
+          },
+          {
+            field: 'index',
+            header: 'Индекс',
+            editable: true,
+            options: ['CPI', 'PPI', 'NONE'],
+            width: 105,
+            sortable: true,
+            filter: true,
+          },
+        ] satisfies GridColumn[])),
+    {
+      field: 'make_or_buy',
+      header: 'Make or Buy',
+      editable: true,
+      options: MAKE_OR_BUY_OPTIONS,
+      width: 145,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'country',
+      header: 'Страна',
+      editable: true,
+      options: MATERIAL_COUNTRY_OPTIONS,
+      width: 115,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'incoterms',
+      header: 'Incoterms',
+      editable: true,
+      options: INCOTERMS_OPTIONS,
+      width: 130,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'packaging_type',
+      header: 'Тип тары',
+      editable: true,
+      width: 140,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'packaging_cost',
+      header: 'Стоимость тары',
       editable: true,
       numeric: true,
-      width: 150,
+      width: 170,
+      sortable: true,
+      filter: true,
     },
     {
-      field: 'index',
-      header: 'Индекс',
+      field: 'delivery_method',
+      header: 'Метод доставки',
       editable: true,
-      options: ['CPI', 'PPI', 'NONE'],
-      width: 100,
+      width: 175,
+      sortable: true,
+      filter: true,
     },
-    { field: 'used', header: 'В БОМ', width: 80 },
-    { field: '__duplicate', header: '', width: 60, minWidth: 40 },
-    { field: '__delete', header: '', width: 60, minWidth: 40 },
+    {
+      field: 'delivery_cost',
+      header: 'Стоимость доставки',
+      editable: true,
+      numeric: true,
+      width: 195,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'customs_clearance',
+      header: 'Таможенное оформление',
+      editable: true,
+      numeric: true,
+      width: 230,
+      sortable: true,
+      filter: true,
+    },
+    {
+      field: 'transaction_costs_pct',
+      header: 'Транзакционные издержки, %',
+      editable: true,
+      numeric: true,
+      percent: true,
+      width: 270,
+      sortable: true,
+      filter: true,
+    },
+    ...(logisticsMode
+      ? []
+      : ([
+          {
+            field: 'used',
+            header: 'В БОМ',
+            width: 105,
+            sortable: true,
+            filter: true,
+          },
+        ] satisfies GridColumn[])),
   ];
 
   const bomList = project.bom[bomProduct] ?? [];
@@ -154,52 +335,130 @@ export function MaterialsSection({ project, update }: SectionProps) {
           ? next / projectUnitScale(p.project.unit)
           : 0;
       } else if (field === 'index') material.index = String(value);
+      else if (field === 'make_or_buy') {
+        material.make_or_buy = String(value) === 'Make' ? 'Make' : 'Buy';
+      } else if (field === 'country') {
+        material.country = String(value) as Material['country'];
+      } else if (field === 'incoterms') material.incoterms = String(value);
+      else if (field === 'packaging_type') {
+        material.packaging_type = String(value);
+      } else if (field === 'packaging_cost') {
+        const next = Number(value);
+        material.packaging_cost = Number.isFinite(next) ? next : 0;
+      } else if (field === 'delivery_method') {
+        material.delivery_method = String(value);
+      } else if (field === 'delivery_cost') {
+        const next = Number(value);
+        material.delivery_cost = Number.isFinite(next) ? next : 0;
+      } else if (field === 'customs_clearance') {
+        const next = Number(value);
+        material.customs_clearance = Number.isFinite(next) ? next : 0;
+      } else if (field === 'transaction_costs_pct') {
+        const next = Number(value);
+        material.transaction_costs_pct = Number.isFinite(next) ? next : 0;
+      }
     });
   };
 
-  const deleteMaterial = (id: string) => {
-    if (!id) return;
-    if (usedMaterials.has(id)) {
-      setError(`Нельзя удалить ${id}: материал используется в БОМ`);
-      return;
-    }
+  const addMaterial = () => {
+    const next = nextMaterialNumber(project.materials) + 1;
+    const id = `M${next}`;
     update((p) => {
-      p.materials = p.materials.filter((m) => m.id !== id);
+      p.materials.push({
+        id,
+        name: `Материал ${next}`,
+        category: 'Основной материал',
+        uom: 'kg',
+        base_price: 0,
+        currency: 'RUB',
+        index: 'PPI',
+        make_or_buy: 'Buy',
+        country: 'РФ',
+        incoterms: 'EXW',
+        packaging_type: '',
+        packaging_cost: 0,
+        delivery_method: '',
+        delivery_cost: 0,
+        customs_clearance: 0,
+        transaction_costs_pct: 0,
+      });
     });
-    if (selectedMaterial?.id === id) {
-      setSelectedMaterialId(
-        project.materials.find((m) => m.id !== id)?.id ?? '',
-      );
-    }
+    setSelectedIds(new Set([id]));
+    setMaterialsOpen(true);
     setError(null);
   };
 
-  const duplicateMaterial = (sourceId: string) => {
-    const source = project.materials.find((m) => m.id === sourceId);
-    if (!source) return;
+  const duplicateSelected = () => {
+    if (selectedIds.size === 0) return;
+    const sources = project.materials.filter((material) =>
+      selectedIds.has(material.id),
+    );
+    if (sources.length === 0) return;
 
-    const numbers = project.materials
-      .map((m) => Number(m.id.replace(/\D/g, '')))
-      .filter((n) => Number.isFinite(n));
-    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
-    const id = `M${next}`;
-
-    update((p) => {
-      p.materials.push({
+    const existingIds = new Set(project.materials.map((m) => m.id));
+    let nextNumber = nextMaterialNumber(project.materials);
+    const additions = sources.map((source) => {
+      let id = '';
+      do {
+        nextNumber += 1;
+        id = `M${nextNumber}`;
+      } while (existingIds.has(id));
+      existingIds.add(id);
+      return {
         ...structuredClone(source),
         id,
         name: `${source.name} (копия)`,
-      });
+      };
     });
-    setSelectedMaterialId(id);
+
+    update((p) => {
+      p.materials.push(...structuredClone(additions));
+    });
+    setSelectedIds(new Set(additions.map((item) => item.id)));
+    setMaterialsOpen(true);
+    setError(null);
+  };
+
+  const deleteSelected = () => {
+    if (selectedIds.size === 0) return;
+    const idsToDelete = [...selectedIds];
+    const blocked = idsToDelete.filter((id) => usedMaterials.has(id));
+    if (blocked.length > 0) {
+      setError(
+        `Нельзя удалить ${blocked.join(', ')}: ${
+          blocked.length > 1
+            ? 'материалы используются'
+            : 'материал используется'
+        } в БОМ`,
+      );
+      return;
+    }
+
+    update((p) => {
+      p.materials = p.materials.filter(
+        (material) => !selectedIds.has(material.id),
+      );
+    });
+    setSelectedIds(new Set());
     setError(null);
   };
 
   const onMaterialClick = (id: string, field: string) => {
-    if (field === '__select') setSelectedMaterialId(id);
-    else if (field === '__duplicate') duplicateMaterial(id);
-    else if (field === '__delete') deleteMaterial(id);
+    if (field !== '__select') return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
+
+  const selectionWord =
+    selectedCount === 0
+      ? 'выбранные'
+      : selectedCount === 1
+        ? 'выбранный'
+        : `выбранные (${selectedCount})`;
 
   const onBomChange = (rowId: string, field: string, value: unknown) => {
     const [productId, indexStr] = rowId.split('|');
@@ -221,27 +480,6 @@ export function MaterialsSection({ project, update }: SectionProps) {
     update((p) => {
       p.bom[productId] = (p.bom[productId] ?? []).filter((_, i) => i !== index);
     });
-  };
-
-  const addMaterial = () => {
-    const numbers = project.materials
-      .map((m) => Number(m.id.replace(/\D/g, '')))
-      .filter((n) => Number.isFinite(n));
-    const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
-    const id = `M${next}`;
-    update((p) => {
-      p.materials.push({
-        id,
-        name: `Материал ${next}`,
-        category: 'Основной материал',
-        uom: 'kg',
-        base_price: 0,
-        currency: 'RUB',
-        index: 'PPI',
-      });
-    });
-    setSelectedMaterialId(id);
-    setError(null);
   };
 
   const addBomRow = () => {
@@ -283,85 +521,206 @@ export function MaterialsSection({ project, update }: SectionProps) {
   };
 
   return (
-    <SectionShell title="Материалы и БОМ">
-      <div className="price-unit-note">
-        <strong>Цена указывается за единицу измерения (UoM).</strong> Стоимость
-        материалов вводится в валюте материала в единицах, а не в тысячах; для
-        отчётов пересчитывается в валюту проекта по курсу.
-      </div>
-      <div className="toolbar">
-        <button onClick={addMaterial}>Добавить материал</button>
-        <button
-          onClick={() => duplicateMaterial(selectedMaterial?.id ?? '')}
-          disabled={!selectedMaterial}
-        >
-          Дублировать выбранный
-        </button>
-        <button
-          onClick={() => deleteMaterial(selectedMaterial?.id ?? '')}
-          disabled={!selectedMaterial}
-        >
-          Удалить выбранный
-        </button>
-        {error && <span className="error-text">{error}</span>}
-      </div>
-
-      <InputGrid
-        rows={materialRows}
-        columns={materialColumns}
-        onCellChange={onMaterialChange}
-        onCellClicked={onMaterialClick}
-        height={260}
-      />
-
-      <h4 className="subhead">БОМ</h4>
-      <div className="toolbar">
-        <label className="inline-field">
-          Продукт:
-          <select value={bomProduct} onChange={(e) => setBomProduct(e.target.value)}>
-            {project.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button onClick={addBomRow}>Добавить строку</button>
-        <label className="inline-field">
-          Скопировать из:
-          <select
-            value={effectiveSourceId}
-            onChange={(e) => setSourceBomProduct(e.target.value)}
-            disabled={sourceOptions.length === 0}
+    <SectionShell
+      title="Материалы и БОМ"
+      action={
+        <div className="toolbar capex-toolbar">
+          <button
+            type="button"
+            className={`icon-tool-btn${logisticsMode ? ' is-active' : ''}`}
+            onClick={() => setLogisticsMode((value) => !value)}
+            aria-pressed={logisticsMode}
+            title={
+              logisticsMode
+                ? 'Вид для ввода логистики: показать все колонки'
+                : 'Вид для ввода логистики: скрыть лишние колонки'
+            }
+            aria-label="Вид для ввода логистики"
           >
-            {sourceOptions.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button onClick={copyBom} disabled={!effectiveSourceId}>
-          Скопировать БОМ
-        </button>
-        {notice && <span className="muted small">{notice}</span>}
-      </div>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6h11v9H3z" />
+              <path d="M14 9h4l3 3v3h-7z" />
+              <circle cx="7" cy="17.5" r="2" />
+              <circle cx="17" cy="17.5" r="2" />
+            </svg>
+          </button>
+          <span className="capex-toolbar-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={addMaterial}
+            title="Добавить материал"
+            aria-label="Добавить материал"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="icon-tool-btn"
+            onClick={duplicateSelected}
+            disabled={selectedCount === 0}
+            title={`Дублировать ${selectionWord}`}
+            aria-label={`Дублировать ${selectionWord}`}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="icon-tool-btn icon-tool-btn-danger"
+            onClick={deleteSelected}
+            disabled={selectedCount === 0}
+            title={`Удалить ${selectionWord}`}
+            aria-label={`Удалить ${selectionWord}`}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6" />
+              <path d="M14 11v6" />
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </button>
+        </div>
+      }
+    >
+      <SectionAccordion
+        title="Материалы"
+        open={materialsOpen}
+        onToggle={() => setMaterialsOpen((value) => !value)}
+      >
+        <div className="capex-grid-scope">
+          <InputGrid
+            key={
+              logisticsMode
+                ? 'materials-logistics-mode'
+                : 'materials-full-mode'
+            }
+            rows={materialRows}
+            columns={materialColumns}
+            onCellChange={onMaterialChange}
+            onCellClicked={onMaterialClick}
+            onSelectAllChange={(selectAll) => {
+              setSelectedIds(
+                selectAll
+                  ? new Set(project.materials.map((material) => material.id))
+                  : new Set(),
+              );
+            }}
+            height={420}
+            headerHeight={42}
+          />
+        </div>
 
-      <InputGrid
-        rows={bomRows}
-        columns={bomColumns}
-        onCellChange={onBomChange}
-        onCellClicked={onBomClick}
-        height={260}
-      />
+        {error && <p className="error-text materials-error">{error}</p>}
 
-      <h4 className="subhead">
-        Материалы на единицу (валюта проекта, ед., курс 2026)
-      </h4>
-      <ReadOnlyTable
-        headers={['Код', 'Продукт', 'Стоимость материалов']}
-        rows={costRows}
-      />
+        <div className="price-unit-note">
+          <strong>Цена указывается за единицу измерения (UoM).</strong>{' '}
+          Стоимость материалов вводится в валюте материала в единицах, а не в
+          тысячах; для отчётов пересчитывается в валюту проекта по курсу.
+        </div>
+      </SectionAccordion>
+
+      <SectionAccordion
+        title="БОМ"
+        open={bomOpen}
+        onToggle={() => setBomOpen((value) => !value)}
+      >
+        <div className="toolbar">
+          <label className="inline-field">
+            Продукт:
+            <select value={bomProduct} onChange={(e) => setBomProduct(e.target.value)}>
+              {project.products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={addBomRow}>Добавить строку</button>
+          <label className="inline-field">
+            Скопировать из:
+            <select
+              value={effectiveSourceId}
+              onChange={(e) => setSourceBomProduct(e.target.value)}
+              disabled={sourceOptions.length === 0}
+            >
+              {sourceOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={copyBom} disabled={!effectiveSourceId}>
+            Скопировать БОМ
+          </button>
+          {notice && <span className="muted small">{notice}</span>}
+        </div>
+
+        <InputGrid
+          rows={bomRows}
+          columns={bomColumns}
+          onCellChange={onBomChange}
+          onCellClicked={onBomClick}
+          height={520}
+        />
+      </SectionAccordion>
+
+      <SectionAccordion
+        title="Материалы на единицу (валюта проекта, ед., курс 2026)"
+        open={costOpen}
+        onToggle={() => setCostOpen((value) => !value)}
+      >
+        <ReadOnlyTable
+          headers={['Код', 'Продукт', 'Стоимость материалов']}
+          rows={costRows}
+        />
+      </SectionAccordion>
     </SectionShell>
   );
 }

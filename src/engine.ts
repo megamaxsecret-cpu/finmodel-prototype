@@ -10,11 +10,17 @@ import type {
   CashFlowMetrics,
   Product,
   ProductMetricYear,
+  PersonnelCategory,
+  PersonnelOverheadValues,
 } from './types';
 import { overheadCategoryKey } from './overheadCategories';
 import { sgaCategoryKey } from './sgaCategories';
 import { computeDebtSchedule } from './debtMath';
 import { projectUnitScale } from './units';
+import {
+  normalizePersonnelOverhead,
+  type PersonnelOverheadRowKey,
+} from './personnelOverhead';
 
 function yearsOf(start: number, end: number): number[] {
   const out: number[] = [];
@@ -549,61 +555,165 @@ export function runModel(input: SampleProject, scenarioId = 'base'): EngineResul
     routing.length > 0 &&
     input.project.hourly_rate != null;
 
-  const directLabor = useRouting
-    ? laborHours.map(
-        (h, i) => h * (input.project.hourly_rate ?? 0) * wageFactor[i] * costMul,
-      )
-    : laborCost(input.payroll.direct, wageFactor, n).map((v) => v * costMul);
+  const payrollGroups = ['direct', 'indirect', 'sga'] as const;
+  const defaultCategoryByGroup: Record<
+    (typeof payrollGroups)[number],
+    PersonnelCategory
+  > = {
+    direct: 'ОПР',
+    indirect: 'РПП',
+    sga: 'РСС',
+  };
+  const personnelCategories: PersonnelCategory[] = ['ОПР', 'РПП', 'РСС'];
+  const emptyCategorySeries = (): Record<PersonnelCategory, number[]> => ({
+    'ОПР': new Array<number>(n).fill(0),
+    'РПП': new Array<number>(n).fill(0),
+    'РСС': new Array<number>(n).fill(0),
+  });
 
-  const indirectLabor = laborCost(input.payroll.indirect, wageFactor, n).map(
-    (v) => v * costMul,
-  );
-  const sgaPayrollParts = laborCostParts(input.payroll.sga, wageFactor, n);
-
-  const sgaHeadcount = new Array<number>(n).fill(0);
-  for (const role of input.payroll.sga) {
-    for (let i = 0; i < n; i++) {
-      sgaHeadcount[i] += role.headcount[i] ?? 0;
+  // Headcounts and role-level salary/social totals per employee category.
+  // The category defaults to the role's payroll group when not set.
+  const headcountByCategory = emptyCategorySeries();
+  const roleSocialByCategory = emptyCategorySeries();
+  for (const group of payrollGroups) {
+    for (const role of input.payroll[group]) {
+      const category =
+        role.personnel_category &&
+        personnelCategories.includes(role.personnel_category)
+          ? role.personnel_category
+          : defaultCategoryByGroup[group];
+      const alloc = (role.allocation_pct ?? 100) / 100;
+      for (let i = 0; i < n; i++) {
+        const headcount = role.headcount[i] ?? 0;
+        headcountByCategory[category][i] += headcount;
+        const gross =
+          headcount * role.monthly_salary * 12 * wageFactor[i] * alloc;
+        roleSocialByCategory[category][i] +=
+          gross * ((role.social_pct ?? 0) / 100);
+      }
     }
   }
 
-  const personnelOverhead = input.personnel_overhead ?? {
-    incentives: 0,
-    vacation: 0,
-    vacation_reserve: 0,
-    non_worked: 0,
-    other_accruals: 0,
-    bonus_reserve: 0,
-    social_override: 0,
-    other: 0,
-    index_indicator: 'WAGE_INDEX',
-  };
-  const personnelOverheadFactors = cumulativeFactor(
-    input.macro[personnelOverhead.index_indicator ?? 'WAGE_INDEX'],
-    n,
-  );
-  const perEmployeeSeries = (amount: number) =>
-    personnelOverheadFactors.map(
-      (factor, i) => (amount ?? 0) * sgaHeadcount[i] * factor,
-    );
+  const directLaborBase = useRouting
+    ? laborHours.map(
+        (h, i) =>
+          h * (input.project.hourly_rate ?? 0) * wageFactor[i],
+      )
+    : laborCost(input.payroll.direct, wageFactor, n);
+  const indirectLaborBase = laborCost(input.payroll.indirect, wageFactor, n);
+  const sgaPayrollParts = laborCostParts(input.payroll.sga, wageFactor, n);
 
-  const sgaIncentives = perEmployeeSeries(personnelOverhead.incentives);
-  const sgaVacation = perEmployeeSeries(personnelOverhead.vacation);
-  const sgaVacationReserve = perEmployeeSeries(
-    personnelOverhead.vacation_reserve,
+  const personnelOverhead = normalizePersonnelOverhead(
+    input.personnel_overhead,
   );
-  const sgaNonWorked = perEmployeeSeries(personnelOverhead.non_worked);
-  const sgaOtherAccruals = perEmployeeSeries(
-    personnelOverhead.other_accruals,
+  const overheadFactorsCache = new Map<string, number[]>();
+  const overheadFactorsFor = (indicator: string | undefined) => {
+    const code = indicator ?? 'WAGE_INDEX';
+    let factors = overheadFactorsCache.get(code);
+    if (!factors) {
+      factors = cumulativeFactor(input.macro[code], n);
+      overheadFactorsCache.set(code, factors);
+    }
+    return factors;
+  };
+  const overheadByCategory = (
+    key: PersonnelOverheadRowKey,
+  ): Record<PersonnelCategory, number[]> => {
+    const amounts: PersonnelOverheadValues = personnelOverhead[key];
+    const indicator =
+      personnelOverhead.index_indicators?.[key] ??
+      personnelOverhead.index_indicator ??
+      'WAGE_INDEX';
+    const factors = overheadFactorsFor(indicator);
+    const perEmployee = (amount: number, headcount: number[]) =>
+      factors.map((factor, i) => (amount ?? 0) * headcount[i] * factor);
+    return {
+      'ОПР': perEmployee(amounts['ОПР'], headcountByCategory['ОПР']),
+      'РПП': perEmployee(amounts['РПП'], headcountByCategory['РПП']),
+      'РСС': perEmployee(amounts['РСС'], headcountByCategory['РСС']),
+    };
+  };
+
+  const incentivesByCategory = overheadByCategory('incentives');
+  const vacationByCategory = overheadByCategory('vacation');
+  const vacationReserveByCategory = overheadByCategory('vacation_reserve');
+  const nonWorkedByCategory = overheadByCategory('non_worked');
+  const otherAccrualsByCategory = overheadByCategory('other_accruals');
+  const bonusReserveByCategory = overheadByCategory('bonus_reserve');
+  const socialOverrideByCategory = overheadByCategory('social_override');
+  const otherByCategory = overheadByCategory('other');
+
+  const sumCategorySeries = (
+    ...seriesList: Array<Record<PersonnelCategory, number[]>>
+  ): Record<PersonnelCategory, number[]> => {
+    const out = emptyCategorySeries();
+    for (const category of personnelCategories) {
+      for (let i = 0; i < n; i++) {
+        out[category][i] = seriesList.reduce(
+          (sum, series) => sum + (series[category][i] ?? 0),
+          0,
+        );
+      }
+    }
+    return out;
+  };
+
+  const accrualsByCategory = sumCategorySeries(
+    incentivesByCategory,
+    vacationByCategory,
+    vacationReserveByCategory,
+    nonWorkedByCategory,
+    otherAccrualsByCategory,
   );
-  const sgaBonusReserve = perEmployeeSeries(personnelOverhead.bonus_reserve);
-  const sgaOtherPersonnel = perEmployeeSeries(personnelOverhead.other);
-  const sgaSocialOverride = perEmployeeSeries(
-    personnelOverhead.social_override,
+  const personnelOverheadByCategory = sumCategorySeries(
+    accrualsByCategory,
+    bonusReserveByCategory,
+    otherByCategory,
   );
-  const sgaSocial = sgaPayrollParts.social.map((value, i) =>
-    sgaSocialOverride[i] > 0 ? sgaSocialOverride[i] : value,
+
+  // Social contributions are computed from role salaries by default; a
+  // positive per-employee override replaces them for the whole category.
+  const effectiveSocialByCategory = emptyCategorySeries();
+  for (const category of personnelCategories) {
+    const override = socialOverrideByCategory[category];
+    effectiveSocialByCategory[category] = override.map((value, i) =>
+      value > 0 ? value : roleSocialByCategory[category][i],
+    );
+  }
+  const socialDelta = (category: PersonnelCategory) =>
+    effectiveSocialByCategory[category].map(
+      (value, i) => value - roleSocialByCategory[category][i],
+    );
+  const directSocialDelta = useRouting
+    ? socialOverrideByCategory['ОПР']
+    : socialDelta('ОПР');
+  const indirectSocialDelta = socialDelta('РПП');
+
+  // ОПР overheads are part of direct labour, РПП overheads are part of
+  // production personnel (manufacturing overhead), РСС overheads stay in SG&A.
+  const directLabor = directLaborBase.map(
+    (value, i) =>
+      (value +
+        personnelOverheadByCategory['ОПР'][i] +
+        directSocialDelta[i]) *
+      costMul,
   );
+  const indirectLabor = indirectLaborBase.map(
+    (value, i) =>
+      (value +
+        personnelOverheadByCategory['РПП'][i] +
+        indirectSocialDelta[i]) *
+      costMul,
+  );
+
+  const sgaIncentives = incentivesByCategory['РСС'];
+  const sgaVacation = vacationByCategory['РСС'];
+  const sgaVacationReserve = vacationReserveByCategory['РСС'];
+  const sgaNonWorked = nonWorkedByCategory['РСС'];
+  const sgaOtherAccruals = otherAccrualsByCategory['РСС'];
+  const sgaBonusReserve = bonusReserveByCategory['РСС'];
+  const sgaOtherPersonnel = otherByCategory['РСС'];
+  const sgaSocial = effectiveSocialByCategory['РСС'];
   const sgaFot = sgaPayrollParts.base.map(
     (base, i) =>
       base +
